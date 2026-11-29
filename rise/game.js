@@ -1,5 +1,6 @@
 /* SKYRISE – original vertical climbing game (Ya Ya Games) */
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, studioEnv, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch, CONFETTI } from '../lib/kit.js';
+import { makeBoard } from '../lib/ranks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
@@ -274,13 +275,17 @@ function renderTitle() { $('tSub').textContent = T('טפסו הכי גבוה ש�
   $('rec').textContent = `🏆 ${T('שיא גובה', 'Best height')}: ${S.best} / ${Math.round(TOPY)} ${T('מ׳', 'm')}` + (S.wins ? ` · ⛰️ ×${S.wins}` + (S.bestT ? ` · ⏱ ${fmt(S.bestT)}` : '') : '');
   $('goBtn').textContent = S.mode === 'easy' && S.cp >= 0 ? T('▶ להמשיך לטפס', '▶ Keep climbing') : T('▶ להתחיל לטפס', '▶ Start climbing'); $('newBtn').hidden = !(S.mode === 'easy' && S.cp >= 0); $('newBtn').textContent = T('↺ מההתחלה', '↺ Restart'); $('sndChip').textContent = S.mute ? T('🔇 צליל', '🔇 Sound') : T('🔊 צליל', '🔊 Sound'); }
 function win() { state = 'win'; A.stopMusic(); S.wins = (S.wins || 0) + 1; if (!S.bestT || playT < S.bestT) S.bestT = Math.round(playT); S.cp = -1; S.t = 0; S.save(); [523, 659, 784, 1047, 1319].forEach((f, i) => A.tone(f, .25, 'triangle', .09, i * .12)); for (let i = 0; i < 4; i++) setTimeout(() => FX.burst(PL.p.clone().add(V3(0, 2, 0)), 80, CONFETTI, 6, .09, 2, 6), i * 300);
-  setTimeout(() => { $('eT').textContent = T('הגעת לפסגה! 🏔️', 'You reached the top! 🏔️'); $('eP').textContent = T('אלוף/ה! מעטים מגיעים לכאן.', 'Champion! Few climbers make it here.'); $('eS').innerHTML = `<span>⏱ ${fmt(playT)}</span><span>📏 ${Math.round(TOPY)} ${T('מ׳', 'm')}</span>`; $('endS').hidden = false; $('ctl').hidden = true; }, 1600); }
+  setTimeout(() => { $('eT').textContent = T('הגעת לפסגה! 🏔️', 'You reached the top! 🏔️'); $('eP').textContent = T('אלוף/ה! מעטים מגיעים לכאן.', 'Champion! Few climbers make it here.'); $('eS').innerHTML = `<span>⏱ ${fmt(playT)}</span><span>📏 ${Math.round(TOPY)} ${T('מ׳', 'm')}</span>`; BRD.offer($('endS').querySelector('.card'), myRise()); $('endS').hidden = false; $('ctl').hidden = true; }, 1600); }
 $('modes').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; A.ac(); S.mode = b.dataset.m; S.save(); renderTitle(); };
 $('goBtn').onclick = start; $('newBtn').onclick = () => { S.cp = -1; S.t = 0; S.save(); renderTitle(); };
 $('sndChip').onclick = () => { A.setMute(!S.mute); S.save(); renderTitle(); };
-$('pBtn').onclick = () => { if (state !== 'play') return; state = 'pause'; S.t = playT; S.save(); $('pT').textContent = T('הפסקה', 'Paused'); $('pP').textContent = `📏 ${Math.round(curH)} ${T('מ׳', 'm')} · ⏱ ${fmt(playT)}`; $('pauseS').hidden = false; };
-$('pGo').onclick = () => { $('pauseS').hidden = true; state = 'play'; }; $('pMenu').onclick = () => { S.t = playT; S.save(); toTitle(); };
-$('eMenu').onclick = toTitle; $('eAgain').onclick = () => { S.cp = -1; start(); };
+$('pBtn').onclick = () => { if (state !== 'play') return; state = 'pause'; S.t = playT; S.save(); $('pT').textContent = T('הפסקה', 'Paused'); $('pP').textContent = `📏 ${Math.round(curH)} ${T('מ׳', 'm')} · ⏱ ${fmt(playT)}`; if (!S.name && (S.best || 0) >= 5) BRD.offer($('pauseS').querySelector('.card'), myRise()); $('pauseS').hidden = false; };
+$('pGo').onclick = () => { BRD.auto(); $('pauseS').hidden = true; state = 'play'; }; $('pMenu').onclick = () => { BRD.auto(); S.t = playT; S.save(); toTitle(); };
+const myRise = () => (S.wins && S.bestT ? 100000 - S.bestT : (S.best || 0));
+const BRD = makeBoard({ S, A, mine: myRise, minScore: 5, fmt: v => v >= 50000 ? '🏁 ' + fmt(100000 - v) : v + ' ' + T('מ׳', 'm'),
+  rivals: () => { const top = Math.round(TOPY) || 300; return [['SkyKing', '👑', 100000 - 468], ['נועה', '🧗', 100000 - 735], ['CloudHopper', '☁️', 100000 - 1180], ...[['איתי', '🦅', .86], ['Luna', '🌙', .71], ['Peak', '⛰️', .58], ['מאיה', '🌸', .46], ['Jumpy', '🐸', .35], ['עומר', '🎒', .26], ['Kiki', '🐱', .17], ['טל', '🍀', .1], ['Bubbles', '🫧', .05]].map(([n, a, f]) => [n, a, Math.max(3, Math.round(top * f))])]; } });
+BRD.chip($('lbBtn'));
+$('eMenu').onclick = () => { BRD.auto(); toTitle(); }; $('eAgain').onclick = () => { BRD.auto(); S.cp = -1; start(); };
 $('cpBtn').onclick = () => { if (state !== 'play') return; spawnAt(S.cp); A.tone(600, .1, 'sine', .05, 0, 900); };
 for (const [id, he, en] of [['pGo', '▶ המשך', '▶ Resume'], ['pMenu', '🏠 תפריט', '🏠 Menu'], ['eMenu', '🏠 תפריט', '🏠 Menu'], ['eAgain', '↺ שוב מההתחלה', '↺ Climb again']]) $(id).textContent = T(he, en);
 $('bJ').querySelector('small').textContent = T('קפיצה', 'Jump');

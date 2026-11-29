@@ -30,6 +30,7 @@ function dropAt(s) { const k = Math.floor((s - DROP0) / WLEN); if (!isDrop(k)) r
 function dropOff(s) { const k0 = Math.floor((s - DROP0) / WLEN); let off = 0; for (let k = 0; k <= k0; k++) { if (!isDrop(k)) continue; const d = dropStart(k), x = clamp((s - d) / DGL, 0, 1); off -= DH * (x * x * (3 - 2 * x)); } return off; }
 const inGap = s => { const d = dropAt(s); return d !== null && s > d && s < d + DGL; };
 function cen(s, o = V3()) { return o.set(16 * Math.sin(s * .0105) + 7 * Math.sin(s * .026 + 1.3) + 2.4 * Math.sin(s * .057 + .4), -.15 * s + 4 * Math.sin(s * .017 + .7) + 1.3 * Math.sin(s * .044) + dropOff(s), -s); }
+const FH = V3(), FW = V3();
 const _a = V3(), _b = V3(), _t1 = V3(), _t0 = V3(), UP = V3(0, 1, 0);
 function tan(s, o = V3()) { cen(s + .6, _a); cen(s - .6, _b); return o.subVectors(_a, _b).normalize(); }
 function frame(s, F) { F = F || { p: V3(), t: V3(), sd: V3(), up: V3(), bank: 0 }; cen(s, F.p); tan(s, F.t); F.sd.crossVectors(F.t, UP).normalize(); F.up.crossVectors(F.sd, F.t).normalize();
@@ -84,7 +85,7 @@ function applyWorld(s, snap) { const i = worldAt(s), w = WORLDS[i], into = (s % 
   const sd = V3(...w.sunD).lerp(V3(...nx.sunD), bl).normalize(); skyU.sd.value.lerp(sd, snap ? 1 : .05).normalize();
   WU.uA.value.copy(curW.wA); WU.uB.value.copy(curW.wB); WU.uSky.value.copy(curW.top); WU.uHor.value.copy(curW.hor); WU.uSun.value.copy(curW.sun); WU.uSunD.value.copy(skyU.sd.value); WU.uFog.value.copy(scene.fog.color); WU.uFogN.value = scene.fog.near; WU.uFogF.value = scene.fog.far;
   const wi = bl > .5 ? (i + 1) % WORLDS.length : i; if (wi !== envBaked) { envBaked = wi; bakeEnv(WORLDS[wi]); }
-  if (i !== curWi) { const first = curWi < 0; curWi = i; if (!first && G.state === 'run') worldBanner(w); } }
+  if (i !== curWi) { const first = curWi < 0; curWi = i; if (!first && G.state === 'run') { worldBanner(w); const lv = Math.floor(G.dist / WLEN) + 1; setTimeout(() => { pop('⚡ ' + T('שלב {n} – מהר יותר!', 'Level {n} – faster!').replace('{n}', lv), 'gold'); A.tone(440, .25, 'sawtooth', .04, 0, 880); }, 900); } } }
 
 /* ================= WATER ================= */
 const WU = { uT: { value: 0 }, uA: { value: C('#0d6f6a') }, uB: { value: C('#35d6c4') }, uSky: { value: C('#2f8ef0') }, uHor: { value: C('#d8f2ff') }, uSun: { value: C('#fff') }, uSunD: { value: V3(0, 1, 0) }, uFog: { value: C('#fff') }, uFogN: { value: 70 }, uFogF: { value: 300 } };
@@ -357,6 +358,7 @@ function spawnObjects(ch, r, W) { const s0 = ch.ci * CH; const add = (type, s, a
   else if (pat < .62) { const a = (r() - .5) * 1.4; add('rock', sA, a, .36); if (r() < .35) add('rock', sA + 3, a > 0 ? a - 1.05 : a + 1.05, .36); }
   else if (pat < .72 && s0 > 120) add('ramp', sA, (r() - .5) * .6, .55);
   else if (pat < .8) add('ring', sA, (r() - .5) * 1.2, .45);
+  if (s0 > 500 && r() < Math.min(.6, (s0 - 500) / 2500)) { const a2 = (r() < .5 ? -1 : 1) * (.2 + r() * .7); add(r() < .5 ? 'rock' : 'log', s0 + 12 + r() * 5, a2, r() < .5 ? .36 : .62); }
   // oranges: line or arc up a wall
   const style = r(); if (style < .45) { const a = (r() - .5) * 1.6; for (let k = 0; k < 5; k++) add('orange', sB + k * 1.6, a, .3); }
   else if (style < .8) { const dir = r() < .5 ? -1 : 1; for (let k = 0; k < 6; k++) add('orange', sB + k * 1.5, dir * (k / 5) * 1.15, .3); }
@@ -366,7 +368,7 @@ function spawnObjects(ch, r, W) { const s0 = ch.ci * CH; const add = (type, s, a
 /* ================= GAME STATE ================= */
 const G = { state: 'title', s: 0, a: 0, ta: 0, av: 0, h: 0, vh: 0, air: false, spd: 0, base: 15.6, boost: 0, inv: 0, score: 0, or: 0, babies: 0, t: 0, flip: 0, flipV: 0, dist: 0, trick: 0, best: 0, crash: 0, roll: 0, intro: false, fall: null, wall: null, wallCd: 0, fly: 0, mag: 0, shield: false, warned: -1, letters: 0, nextL: 215, lPend: null };
 const FR = frame(0);
-function reset() { for (const ch of [...chunks.values()]) dropChunk(ch); objs.forEach(o => scene.remove(o.mesh)); objs.length = 0; Object.assign(G, { dist: 0, s: 2, a: 0, ta: 0, av: 0, h: 0, vh: 0, air: false, spd: 0, boost: 0, inv: 0, score: 0, or: 0, babies: 0, flip: 0, flipV: 0, trick: 0, crash: 0, roll: 0, intro: false, fall: null, wall: null, wallCd: 0, fly: 0, mag: 0, shield: false, warned: -1, letters: 0, nextL: 215, lPend: null }); curWi = -1; ltrHud(); applyWorld(0, true); syncBabies(); }
+function reset() { for (const ch of [...chunks.values()]) dropChunk(ch); objs.forEach(o => scene.remove(o.mesh)); objs.length = 0; Object.assign(G, { dist: 0, s: 2, a: 0, ta: 0, av: 0, h: 0, vh: 0, air: false, spd: 0, boost: 0, inv: 0, score: 0, or: 0, babies: 0, flip: 0, flipV: 0, trick: 0, crash: 0, roll: 0, intro: false, fall: null, wall: null, wallCd: 0, fly: 0, mag: 0, shield: false, warned: -1, letters: 0, nextL: 215, lPend: null, dip: 0 }); curWi = -1; ltrHud(); applyWorld(0, true); syncBabies(); }
 function ensureChunks() { const c0 = Math.floor(G.s / CH) - (G.state === 'title' || window.__camOv ? 5 : 1), c1 = Math.floor((G.s + (G.state === 'title' ? 140 : 200)) / CH); for (const [ci, ch] of chunks) if (ci < c0 || ci > c1 + 2) { ch.objs.forEach(o => scene.remove(o.mesh)); dropChunk(ch); } for (let ci = Math.max(0, c0); ci <= c1; ci++) if (!chunks.has(ci)) buildChunk(ci); }
 
 /* ================= INPUT ================= */
@@ -398,7 +400,7 @@ function step(dt) { G.t += dt; WU.uT.value += dt; skyU.uT.value += dt;
   if (G.state === 'title') { G.s += dt * 6; G.ta = Math.sin(G.t * .5) * .5; }
   if (G.state === 'run' || G.state === 'title') {
     if (G.state === 'run') { if (inp.keys.ArrowLeft || inp.keys.KeyA) G.ta = clamp(G.ta - dt * 2.4, -1.3, 1.3); if (inp.keys.ArrowRight || inp.keys.KeyD) G.ta = clamp(G.ta + dt * 2.4, -1.3, 1.3);
-      const target = G.intro ? 27 : G.base + Math.min(15, G.dist / 230) + (G.boost > 0 ? 9 : 0); G.spd = lerp(G.spd, target, dt * (G.boost > 0 || G.intro ? 3 : 1.2)); G.boost -= dt; G.inv -= dt; G.wallCd -= dt;
+      const target = G.intro ? 27 : G.base + Math.min(26, G.dist / 170 + 3 * Math.floor(G.dist / WLEN)) + (G.boost > 0 ? 9 : 0); G.spd = lerp(G.spd, target, dt * (G.boost > 0 || G.intro ? 3 : 1.2)); G.boost -= dt; G.inv -= dt; G.wallCd -= dt;
       const sp0 = G.s; frame(G.s, FR); const ds = G.spd * dt / Math.hypot(1, (cen(G.s + .5, _a).x - cen(G.s - .5, _b).x)); G.s += ds; G.dist += ds; G.score += ds * (1 + G.babies) * .5;
       // centrifugal: ride up the outside wall in turns
       const cf = clamp(-FR.k * G.spd * G.spd * .012, -.12, .12); const want = clamp(G.ta + cf, -1.32, 1.32); if (!G.wall) { G.av = lerp(G.av, (want - G.a) * 16, Math.min(1, dt * 22)); G.a = clamp(G.a + G.av * dt, -1.36, 1.36); }
@@ -406,8 +408,8 @@ function step(dt) { G.t += dt; WU.uT.value += dt; skyU.uT.value += dt;
       if (G.intro && G.s >= INTRO_S) { G.intro = false; G.spd = 10.5; G.boost = 0; splash(70, true); G.shake = .45; buzz([20, 30, 40]); A.noise(.8, 'lowpass', 700, .7, .22); A.voice('wow', 1.2); pop(T('עכשיו זה מתחיל!', 'Now the real ride begins!'), 'gold'); const b = objs.find(o => o.type === 'brake'); if (b) { b.done = true; b.k = 0; } }
       // waterfall drop: fly off the lip, fall along the cascade, splash down on the lower track
       const dd = dropAt(G.s); if (dd !== null && G.warned !== dd && G.s > dd - 30 && G.s < dd) { G.warned = dd; pop(T('🌊 מפל!', '🌊 Waterfall!'), 'gold'); A.noise(1.6, 'lowpass', 500, .6, .12); }
-      if (!G.fall && dd !== null && G.s >= dd && G.s < dd + 3) { G.fall = { y: rp.y, vy: 2.2, d: dd }; G.air = true; G.vh = 0; G.fly = 0; A.voice('wow', 1.5); }
-      if (G.fall) { const F = G.fall; F.vy -= 15 * dt; F.y += F.vy * dt; frame(G.s, FR); const sy = surf(FR, G.a, .06, _a).y; G.h = Math.max(0, F.y - sy); if (G.s > F.d + DGL - 1 && F.y <= sy) { G.fall = null; G.air = false; G.h = 0; land(); splash(50, true); G.shake = .5; pop(T('ספלאש!', 'SPLASH!'), 'gold'); G.score += 150 * (1 + G.babies); } }
+      if (!G.fall && dd !== null && G.s >= dd && G.s < dd + 3) { G.fall = { y: rp.y, vy: 1.4, d: dd, t: 0 }; G.air = true; G.vh = 0; G.fly = 0; A.voice('wow', 1.5); }
+      if (G.fall) { const F = G.fall; F.t += dt; F.vy -= (F.t < .18 ? 6 : 19) * dt; F.y += F.vy * dt; frame(G.s, FR); const sy = surf(FR, G.a, .06, _a).y; G.h = Math.max(0, F.y - sy); if (G.s > F.d + DGL - 1 && F.y <= sy) { G.fall = null; G.air = false; G.h = 0; land(); splash(70, true); G.shake = .6; G.dip = 1; A.noise(.9, 'lowpass', 500, .9, .25); pop(T('ספלאש!', 'SPLASH!'), 'gold'); G.score += 150 * (1 + G.babies); } }
       else if (G.fly > 0) { G.fly -= dt; G.air = true; G.h = lerp(G.h, 3.1, dt * 3); G.vh = 0; if (G.fly <= 0) { G.vh = 1; } }
       else if (G.air && !G.wall) { G.vh -= 15 * dt; G.h += G.vh * dt; G.flip += G.flipV * dt; if (G.h <= 0) { G.h = 0; G.air = false; land(); } }
       // riding too high up the wall: the raft shoots up off the lip, hangs, drifts back over the channel and drops in
@@ -453,7 +455,10 @@ function checkObjs(s0, s1) { for (const o of objs) { if (o.done || o.s < s0 - .0
   else if (o.type === 'ramp') { if (da < o.w && !G.air) { o.done = true; o.mesh.visible = true; o.k = -99; G.air = true; G.vh = 9.2; G.trick = 1; G.flipV = TAU / 1.15; A.tone(420, .3, 'triangle', .06, 0, 900); buzz(12); } }
   else if (o.type === 'log') { if (da < o.w && G.h < .55 && G.fly <= 0) { o.done = true; o.k = -99; hurt(); } }
   else if (o.type === 'rock') { if (da < o.w && G.h < 1.3 && G.fly <= 0) { o.done = true; o.k = -99; hurt(); } } } }
-function poseRider(dt) { frame(G.s, FR); const a = G.a; if (G.wall) { surf(FR, a, .06, rp); rp.addScaledVector(UP, G.wall.hy); nrm(FR, a, rn); rn.lerp(UP, clamp(G.wall.hy / 1.5, 0, .85)).normalize(); } else { surf(FR, a, G.h + .06, rp); nrm(FR, a, rn); } X3.crossVectors(rn, FR.t).normalize(); MAT.makeBasis(X3, rn, FR.t); rider.quaternion.setFromRotationMatrix(MAT); if (G.wall) rider.rotateY(G.wall.spin * G.wall.sg); rider.position.copy(rp);
+function poseRider(dt) { frame(G.s, FR); const a = G.a;
+  if (G.fall) { surf(FR, a, .06, rp); rp.y = G.fall.y; FH.copy(FR.t).setY(0).normalize(); const pt = clamp(Math.atan2(G.fall.vy, Math.max(8, G.spd)) * .85, -.95, .35); FW.copy(FH).multiplyScalar(Math.cos(pt)).addScaledVector(UP, Math.sin(pt)); X3.crossVectors(UP, FW).normalize(); rn.crossVectors(FW, X3).normalize(); MAT.makeBasis(X3, rn, FW); rider.quaternion.setFromRotationMatrix(MAT); rider.rotateZ(Math.sin(G.fall.t * 5) * .08); rider.position.copy(rp); }
+  else { if (G.wall) { surf(FR, a, .06, rp); rp.addScaledVector(UP, G.wall.hy); nrm(FR, a, rn); rn.lerp(UP, clamp(G.wall.hy / 1.5, 0, .85)).normalize(); } else { surf(FR, a, G.h + .06, rp); nrm(FR, a, rn); } X3.crossVectors(rn, FR.t).normalize(); MAT.makeBasis(X3, rn, FR.t); rider.quaternion.setFromRotationMatrix(MAT); if (G.wall) rider.rotateY(G.wall.spin * G.wall.sg); rider.position.copy(rp); }
+  if (G.dip > 0) { G.dip = Math.max(0, G.dip - dt * 1.6); rider.position.addScaledVector(rn, -Math.sin(G.dip * Math.PI) * .45); }
   // lean + bob + flip
   const lean = clamp((G.ta - G.a) * .6, -.4, .4); tilt.rotation.set(G.state === 'crash' ? G.roll : -G.flip, 0, -lean + Math.sin(G.t * 7) * .02); tilt.position.y = Math.sin(G.t * 6.5) * .03 + (G.flip ? .9 : 0) * 0;
   if (hero) { hero.head.rotation.y = lerp(hero.head.rotation.y, -lean * 1.2, dt * 6); hero.head.rotation.x = Math.sin(G.t * 2) * .04 - (G.air ? .2 : 0); hero.legs.forEach((l, i) => l.rotation.x = G.air ? (i < 2 ? -.6 : .6) : 0); if (hero.yuzu) hero.yuzu.rotation.z = Math.sin(G.t * 4) * .08; }
@@ -468,8 +473,9 @@ const camP = V3(), camL = V3(), camOff = V3(), camLo = V3(), FC = frame(0); let 
 window.__capyCam = (ds, da, lift) => { frame(G.s + ds, FC); return surf(FC, clamp(G.a + da, -1.2, 1.2), lift); };
 function camTick(dt) { const F = FR; const land = camera.aspect > 1; let back = land ? 5.2 : 7.2, hi = land ? 2.3 : 3.1; if (window.__camOv) { window.__camOv(camera, rp, F); sky.position.copy(camera.position); return; }
   if (G.state === 'title') { const ang = Math.sin(G.t * .18) * .7; frame(G.s + (land ? 5.6 : 4.2), FC); surf(FC, clamp(G.a + ang, -1.05, 1.05), land ? 1.9 : 1.75, camP); camL.copy(rp).addScaledVector(F.up, .6).addScaledVector(F.t, .3); if (land) camL.addScaledVector(F.sd, document.documentElement.dir === 'rtl' ? -2.2 : -2.2); }
+  else if (G.fall) { FH.copy(F.t).setY(0).normalize(); const want = FH.clone().multiplyScalar(-back * .9).addScaledVector(UP, hi + .8); camOff.lerp(want, Math.min(1, dt * 3)); camP.copy(rp).add(camOff); const lo = FH.clone().multiplyScalar(7).addScaledVector(UP, -2.2); camLo.lerp(lo, Math.min(1, dt * 4)); camL.copy(rp).add(camLo); }
   else { frame(G.s - back, FC); const want = FC.p.clone().addScaledVector(FC.up, hi + .4 + G.h * .25).addScaledVector(FC.sd, Math.sin(G.a) * R * .45); const off = want.sub(rp); camOff.lerp(off, camInit ? Math.min(1, dt * (G.air ? 4 : 8)) : 1); camP.copy(rp).add(camOff); const lo = V3().addScaledVector(F.t, 7).addScaledVector(F.up, .6); camLo.lerp(lo, camInit ? Math.min(1, dt * 8) : 1); camL.copy(rp).add(camLo); }
-  camInit = true; camera.position.copy(camP); if (G.shake > 0) { G.shake -= dt; camera.position.add(V3(rnd(-1, 1), rnd(-1, 1), 0).multiplyScalar(G.shake * .25)); } camera.up.lerp(F.up, .1); camera.lookAt(camL);
+  camInit = true; camera.position.copy(camP); if (G.shake > 0) { G.shake -= dt; camera.position.add(V3(rnd(-1, 1), rnd(-1, 1), 0).multiplyScalar(G.shake * .25)); } camera.up.lerp(G.fall ? UP : F.up, .1); camera.lookAt(camL);
   const fov = 62 + (G.state === 'run' ? Math.min(14, (G.spd - 14) * .5) + (G.boost > 0 ? 6 : 0) : 0); camera.fov = lerp(camera.fov, fov, dt * 3); camera.updateProjectionMatrix(); sky.position.copy(camera.position); }
 
 /* ================= UI ================= */
