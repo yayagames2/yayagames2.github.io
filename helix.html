@@ -36,6 +36,13 @@ body{background:#2a1a5a;color:#fff}
 .sk canvas{width:56px;height:56px}
 .sk.on{border-color:#ff5ab0;background:#fff0f8}.sk small{font-size:11px;opacity:.8}
 .card{background:#fff;color:#2a1a4a}
+#cmb{position:fixed;z-index:6;top:max(120px,calc(env(safe-area-inset-top) + 116px));left:0;right:0;margin:auto;width:max-content;padding:4px 14px;border-radius:999px;background:rgba(20,10,50,.5);color:#fff;font-weight:900;font-size:20px;direction:ltr;transition:transform .15s;pointer-events:none}
+#cmb.hot{background:linear-gradient(90deg,#ff7a1a,#ff2a5a);box-shadow:0 0 18px rgba(255,120,40,.8)}
+#bossBar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:max(26px,env(safe-area-inset-bottom));width:min(320px,80vw);text-align:center;font-weight:900;color:#fff;font-size:14px;text-shadow:0 2px 4px rgba(0,0,0,.5);pointer-events:none}
+#bossBar .bb{height:14px;border-radius:8px;background:rgba(0,0,0,.35);border:2px solid #fff;overflow:hidden;margin-top:4px}#bossBar i{display:block;height:100%;background:linear-gradient(90deg,#ff3a3a,#ff9a3a);transition:width .25s}
+#wBan{position:fixed;z-index:7;left:0;right:0;top:22%;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;text-align:center;color:#fff;font-weight:900}
+#wBan small{font-size:15px;letter-spacing:3px;opacity:.9;text-transform:uppercase}#wBan b{font-size:40px;-webkit-text-stroke:2px rgba(60,10,80,.8);paint-order:stroke fill;text-shadow:0 5px 0 rgba(60,10,80,.6)}#wBan span{font-size:15px;max-width:300px;background:rgba(20,10,50,.55);border-radius:12px;padding:6px 10px;margin-top:6px}
+#wBan.go{animation:wb 2.6s ease-out forwards}@keyframes wb{0%{transform:scale(.4);opacity:0}12%{transform:scale(1.08);opacity:1}20%{transform:scale(1)}85%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
 </style>
 </head>
 <body>
@@ -48,6 +55,9 @@ body{background:#2a1a5a;color:#fff}
 <div id="lvbar" hidden><div class="c" id="lvA">1</div><div class="bar"><i id="lvI"></i></div><div class="c" id="lvB">2</div></div>
 <div id="score" hidden>0</div>
 <div id="combo"></div>
+<div id="cmb" hidden></div>
+<div id="bossBar" hidden><span id="bossN"></span><div class="bb"><i id="bossI"></i></div></div>
+<div id="wBan" hidden></div>
 <div id="hint" hidden></div>
 <div id="toast"></div>
 <section class="scr" id="title" hidden>

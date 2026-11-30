@@ -8,8 +8,17 @@
 <link rel="stylesheet" href="lib/kit.css">
 <style>
 :root{--bg:#fdf8ec;--accent:#2a5bd7;--deep:#1a2a6a;--btn:linear-gradient(180deg,#5a8cff,#2a5bd7);--btnsh:#173a9a;--scr:linear-gradient(180deg,#fffdf6,#f4ecd8);--ink:#1f3fa8;--red:#e0303a}
-body{background:#fdf8ec;color:#1c2240;overflow:hidden;-webkit-user-select:none;user-select:none}
+body{background:#b8844e;color:#1c2240;overflow:hidden;-webkit-user-select:none;user-select:none}
+.desk{background:repeating-linear-gradient(92deg,rgba(90,50,20,.0) 0 18px,rgba(90,50,20,.08) 18px 20px,rgba(255,220,170,.06) 20px 34px),repeating-linear-gradient(0deg,rgba(80,40,10,.05) 0 3px,transparent 3px 9px),linear-gradient(180deg,#c8925a,#a8723e)}
 #title{background:radial-gradient(circle at 50% 0,#fffef8,#f3ead2);justify-content:flex-start}
+.demo{position:relative;width:min(420px,100%);height:120px;margin-top:10px;border-radius:18px;background:#fff;background-image:linear-gradient(rgba(70,120,220,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(70,120,220,.16) 1px,transparent 1px);background-size:100% 20px,20px 100%;box-shadow:0 8px 22px rgba(30,40,90,.15),inset 0 0 0 2px #dfe6f6;overflow:hidden}
+.demo::before{content:"";position:absolute;left:0;right:0;top:0;height:16px;background:radial-gradient(circle at 10px 8px,#3a3f52 4px,transparent 5px) 0 0/22px 16px;opacity:.7}
+.demo .dn{position:absolute;font-weight:900;font-size:24px;transform:translate(-50%,-50%) rotate(var(--r))}
+.demo .ring{position:absolute;width:52px;height:44px;transform:translate(-50%,-50%);overflow:visible}.demo .ring ellipse{fill:none;stroke:#e0303a;stroke-width:4;stroke-linecap:round;stroke-dasharray:160;stroke-dashoffset:160;animation:dring 3.2s ease-in-out infinite}
+@keyframes dring{0%,25%{stroke-dashoffset:160}45%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:160;opacity:0}}
+.demo .dx{position:absolute;width:34px;height:34px;border:1px solid rgba(70,120,220,.35);background:#fff}.demo .dx svg{width:100%;height:100%}.demo .dx path{fill:none;stroke:#1f3fa8;stroke-width:12;stroke-linecap:round;stroke-dasharray:150;stroke-dashoffset:150;animation:dx 3.2s infinite}.demo .dx path+path{animation-name:dx2}
+@keyframes dx{0%,10%{stroke-dashoffset:150}22%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:150}}@keyframes dx2{0%,22%{stroke-dashoffset:150}34%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:150}}
+.demo .pen{position:absolute;font-size:30px;animation:dpen 3.2s infinite;transform:rotate(0)}@keyframes dpen{0%,10%{left:62%;top:30%}22%{left:68%;top:62%}23%{left:68%;top:30%}34%{left:62%;top:62%}60%,100%{left:80%;top:40%}}
 #title::before{content:"";position:fixed;inset:0;background:linear-gradient(rgba(70,120,220,.13) 1px,transparent 1px) 0 0/100% 26px,linear-gradient(90deg,rgba(70,120,220,.13) 1px,transparent 1px) 0 0/26px 100%;pointer-events:none}
 .logo .a{color:#e0303a}.logo .b{color:#fff;-webkit-text-stroke:3px #1f3fa8;text-shadow:0 6px 0 #1f3fa8}
 .box{position:relative;width:min(420px,100%);background:#fff;border-radius:22px;padding:14px;margin-top:14px;box-shadow:0 8px 22px rgba(30,40,90,.15);text-align:start}
@@ -24,8 +33,8 @@ body{background:#fdf8ec;color:#1c2240;overflow:hidden;-webkit-user-select:none;u
 .half{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;padding:8px 8px 6px;transition:transform .5s}
 #h1{transform:rotate(180deg)}
 #game.cpu #h1{transform:none}
-.half.p0{background:#fffdf6}.half.p1{background:#f6f8ff}
-.hd{display:flex;align-items:center;gap:8px;min-height:44px}
+.half.p0,.half.p1{background:transparent}
+.hd{display:flex;align-items:center;gap:8px;min-height:46px;margin-bottom:6px;padding:4px 6px;border-radius:14px;background:rgba(255,250,238,.92);box-shadow:0 3px 8px rgba(60,30,10,.25)}
 .who{font-weight:900;font-size:14px;padding:4px 10px;border-radius:10px;color:#fff;flex:none}
 .p0 .who{background:#e0303a}.p1 .who{background:#2a5bd7}
 .role{flex:1;font-weight:900;font-size:18px;text-align:center;line-height:1.1}
@@ -33,7 +42,9 @@ body{background:#fdf8ec;color:#1c2240;overflow:hidden;-webkit-user-select:none;u
 .prog{flex:none;width:86px;text-align:center;font-weight:900;font-size:13px}
 .prog i{display:block;height:8px;border-radius:5px;background:#e4e8f4;overflow:hidden;margin-top:3px}
 .prog i s{display:block;height:100%;width:0;background:linear-gradient(90deg,#5ae08a,#1fb55a);transition:width .2s}
-.body{position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;transition:transform .45s cubic-bezier(.4,1.4,.5,1),opacity .2s}
+.body{position:relative;flex:1;min-height:0;border-radius:6px 6px 14px 14px;overflow:hidden;transition:transform .45s cubic-bezier(.4,1.4,.5,1),opacity .2s;box-shadow:0 8px 18px rgba(60,30,10,.35),3px 3px 0 #e8e2d0,6px 6px 0 #d8d0ba}
+.body::after{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:radial-gradient(circle at 11px 7px,#3a3f52 3.5px,rgba(0,0,0,.12) 4.5px,transparent 5.5px) 0 0/22px 14px;z-index:4;pointer-events:none}
+.body .margin{position:absolute;top:0;bottom:0;left:9%;width:2px;background:rgba(224,48,58,.45);z-index:1;pointer-events:none}
 .body.flip{transform:rotateX(90deg);opacity:.2}
 .paper{position:absolute;inset:0;background:#fff;background-image:linear-gradient(rgba(70,120,220,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(70,120,220,.16) 1px,transparent 1px);background-size:100% var(--g,22px),var(--g,22px) 100%;box-shadow:inset 0 0 0 2px #dfe6f6}
 .board .n{position:absolute;transform:translate(-50%,-50%) rotate(var(--r));font-weight:800;font-family:"Comic Sans MS","Chalkboard SE","Marker Felt",system-ui,sans-serif;line-height:1;padding:4px;border-radius:50%;touch-action:manipulation;cursor:pointer}
@@ -52,7 +63,13 @@ body{background:#fdf8ec;color:#1c2240;overflow:hidden;-webkit-user-select:none;u
 .body{touch-action:none}
 .nb.wait{filter:grayscale(1) opacity(.45)}
 .wait-msg{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:20px;color:#1c2240;text-align:center;pointer-events:none;text-shadow:0 2px 0 #fff}
-#mid{flex:none;height:30px;display:flex;align-items:center;justify-content:center;gap:10px;background:#1c2240;color:#fff;font-weight:900;font-size:13px;z-index:2}
+#mid{flex:none;height:42px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#1c2240;color:#fff;font-weight:900;font-size:13px;z-index:2;box-shadow:0 0 0 2px #0e1430}
+.track{position:relative;flex:1;height:30px;border-radius:10px;background:repeating-linear-gradient(90deg,#2a3360 0 14px,#26305a 14px 28px);overflow:hidden;direction:ltr}
+.track .lane{position:absolute;left:4px;right:22px;height:14px}.track .lane:nth-child(1){top:1px}.track .lane:nth-child(2){bottom:1px}
+.track .rn{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:15px;transition:left .25s;filter:drop-shadow(0 1px 1px #000)}
+.track .fin{position:absolute;right:0;top:0;bottom:0;width:20px;background:repeating-conic-gradient(#fff 0 25%,#1c2240 0 50%) 0 0/10px 10px}
+.track .lane i{position:absolute;left:0;top:5px;height:4px;border-radius:2px;transition:width .25s}.lane.l0 i{background:#ff5a62}.lane.l1 i{background:#5a8cff}
+#midT{min-width:44px;text-align:center}
 #mid button{width:34px;height:26px;border-radius:9px;background:rgba(255,255,255,.15);font-size:15px}
 .mag{position:absolute;font-size:34px;transition:left .35s,top .35s;pointer-events:none;z-index:2;transform:translate(-30%,-30%)}
 #ov{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(20,25,60,.55);pointer-events:none}
@@ -65,12 +82,23 @@ body{background:#fdf8ec;color:#1c2240;overflow:hidden;-webkit-user-select:none;u
 #win h2{margin:0;font-size:clamp(30px,9vw,52px)}
 #win p{margin:6px 0 12px;font-weight:800}
 #win .row{display:flex;gap:10px;justify-content:center}
+.pencil{position:fixed;z-index:9;font-size:34px;pointer-events:none;transform:translate(-8%,-88%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.circ{position:absolute;transform:translate(-50%,-50%);overflow:visible;pointer-events:none;z-index:3}.circ ellipse{fill:none;stroke:#1fb55a;stroke-width:5;stroke-linecap:round;stroke-dasharray:200;stroke-dashoffset:200;animation:cdraw .35s ease-out forwards}@keyframes cdraw{to{stroke-dashoffset:0}}
+.cf{position:fixed;z-index:40;width:9px;height:13px;border-radius:2px;pointer-events:none;animation:cf 1s ease-out forwards}@keyframes cf{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+.frz{position:absolute;inset:0;z-index:5;display:grid;place-items:center;font-size:54px;background:rgba(150,200,255,.25);backdrop-filter:blur(1px);pointer-events:none;animation:frz .65s ease-out forwards}@keyframes frz{0%{opacity:0}15%{opacity:1}80%{opacity:1}100%{opacity:0}}
+.swap{position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;font-weight:900;font-size:clamp(26px,8vw,40px);color:#fff;-webkit-text-stroke:2px #1f3fa8;paint-order:stroke fill;text-shadow:0 4px 0 #1f3fa8;animation:swp .9s ease-out forwards}@keyframes swp{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.1);opacity:1}70%{opacity:1}100%{opacity:0}}
+.pop{position:absolute;z-index:6;transform:translate(-50%,-50%);font-weight:900;font-size:20px;color:#ff7a1a;-webkit-text-stroke:1px #fff;pointer-events:none;animation:pp .9s ease-out forwards;white-space:nowrap}@keyframes pp{to{transform:translate(-50%,-160%);opacity:0}}
+.nb .c.done{animation:cdone .3s ease-out}@keyframes cdone{50%{transform:scale(1.18);background:#fff6c8}}
+.role b.hot{animation:tg .5s ease-in-out infinite;background:#ff8a3a;color:#fff}
+#win .wh h2{font-size:clamp(30px,9vw,52px)}#win .trophy{font-size:64px;animation:tr 1.2s ease-in-out infinite}@keyframes tr{50%{transform:translateY(-8px) rotate(-6deg)}}
+#win .stamp{display:inline-block;margin:6px 0 10px;padding:4px 14px;border:4px solid #ff5a62;border-radius:10px;color:#ff5a62;font-weight:900;font-size:22px;transform:rotate(-8deg);background:rgba(255,255,255,.9)}
 </style>
 </head>
 <body>
 <section class="scr" id="title">
   <button class="rb homeT" id="homeT" hidden></button><button class="rb" id="sndBtn" style="position:absolute;top:max(12px,env(safe-area-inset-top));inset-inline-end:12px"></button>
   <h1 class="logo" style="margin-top:44px"><span class="a" id="lgA">FIND &amp;</span><span class="b">CROSS</span></h1>
+  <div class="demo" id="demo"></div>
   <div class="box"><h4 id="mT"></h4><div class="seg" id="modeSeg"><button data-m="2p"></button><button data-m="cpu"></button></div></div>
   <div class="box" id="diffBox"><h4 id="dT"></h4><div class="seg" id="diffSeg"><button data-d="easy"></button><button data-d="normal"></button><button data-d="hard"></button></div></div>
   <div class="box"><h4 id="sT"></h4><div class="seg" id="sizeSeg"><button data-s="20"></button><button data-s="35"></button><button data-s="60"></button></div></div>
@@ -78,9 +106,9 @@ body{background:#fdf8ec;color:#1c2240;overflow:hidden;-webkit-user-select:none;u
   <button class="btn pri" id="playBtn"></button>
   
 </section>
-<div id="game" hidden>
+<div id="game" class="desk" hidden>
   <div class="half p1" id="h1"><div class="hd"><span class="who"></span><div class="role"></div><div class="prog"><span></span><i><s></s></i></div></div><div class="body"></div></div>
-  <div id="mid"><button id="pauseBtn">✕</button><span id="midT"></span></div>
+  <div id="mid"><button id="pauseBtn">✕</button><div class="track"><div class="lane l1"><i></i><span class="rn">✏️</span></div><div class="lane l0"><i></i><span class="rn">🖍️</span></div><div class="fin"></div></div><span id="midT"></span></div>
   <div class="half p0" id="h0"><div class="hd"><span class="who"></span><div class="role"></div><div class="prog"><span></span><i><s></s></i></div></div><div class="body"></div></div>
 </div>
 <div id="ov" hidden><div class="t"></div></div>
