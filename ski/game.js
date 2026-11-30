@@ -78,13 +78,13 @@ function snowmanGeo() { const W = '#fbfdff'; const parts = [colorize(new THREE.S
   return mergeGeometries(parts.map(strip)); }
 function gemGeo() { return strip(colorize(new THREE.OctahedronGeometry(.55, 0).scale(.8, 1.15, .8), '#ffffff')); }
 const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 });
-function pool(geo, n, mat = propMat, shadow = true) { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = shadow; m.receiveShadow = false; m.frustumCulled = false; const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) m.setMatrixAt(i, z); scene.add(m); return { m, free: Array.from({ length: n }, (_, i) => n - 1 - i), n }; }
+function pool(geo, n, mat = propMat, shadow = true) { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = shadow; m.receiveShadow = false; m.frustumCulled = false; const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) m.setMatrixAt(i, z); m.count = 0; scene.add(m); return { m, free: Array.from({ length: n }, (_, i) => n - 1 - i), n, used: new Uint8Array(n) }; }
 const P_TREE = pool(treeGeo(), 700), P_ROCK = pool(rockGeo(), 90), P_SNOW = pool(snowmanGeo(), 40);
 const gemMat = new THREE.MeshStandardMaterial({ color: '#7ae8ff', emissive: '#2ab8ff', emissiveIntensity: .9, roughness: .15, metalness: .3 });
 const P_GEM = pool(gemGeo(), 160, gemMat, false);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V3(), _p = V3(), _e = new THREE.Euler();
-function place(P, x, y, z, s = 1, ry = 0) { const i = P.free.pop(); if (i == null) return -1; _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(_p.set(x, y, z), _q, _s.set(s, s, s)); P.m.setMatrixAt(i, _m); P.m.instanceMatrix.needsUpdate = true; return i; }
-function unplace(P, i) { if (i < 0) return; _m.makeScale(0, 0, 0); P.m.setMatrixAt(i, _m); P.m.instanceMatrix.needsUpdate = true; P.free.push(i); }
+function place(P, x, y, z, s = 1, ry = 0) { const i = P.free.pop(); if (i == null) return -1; P.used[i] = 1; if (i >= P.m.count) P.m.count = i + 1; _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(_p.set(x, y, z), _q, _s.set(s, s, s)); P.m.setMatrixAt(i, _m); P.m.instanceMatrix.needsUpdate = true; return i; }
+function unplace(P, i) { if (i < 0) return; _m.makeScale(0, 0, 0); P.m.setMatrixAt(i, _m); P.m.instanceMatrix.needsUpdate = true; P.free.push(i); P.used[i] = 0; while (P.m.count > 0 && !P.used[P.m.count - 1]) P.m.count--; }
 
 // gates, ramps, finish, lamps (small pools of groups)
 function flagTex(col) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(0, 26, 64, 12); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }

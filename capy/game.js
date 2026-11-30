@@ -2,6 +2,7 @@ import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, std, part
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 const S = store('capy-save', { best: 0, oranges: 0, raft: 0, rafts: [0], char: 0, cards: {}, tut: 0, runs: 0 });
+const LOWQ = S.q === 'low', FOGK = LOWQ ? .6 : 1; // saver: shorter view distance = far fewer things to draw
 const E = engine(S, { fov: 64, far: 520, bloom: [.32, .5, 1.02], exposure: 1.06, vignette: .24, sat: 1.12 });
 const { scene, camera, renderer } = E;
 const A = audio(S); const FX = particles(E, 2200); const GLOW = particles(E, 700, true);
@@ -81,7 +82,7 @@ function applyWorld(s, snap) { const i = worldAt(s), w = WORLDS[i], into = (s % 
   mix('top', w.top, nx.top); mix('hor', w.hor, nx.hor); mix('sun', w.sun, nx.sun); mix('fog', w.fog, nx.fog); mix('hA', w.hemi[0], nx.hemi[0]); mix('hB', w.hemi[1], nx.hemi[1]); mix('wA', w.wA, nx.wA); mix('wB', w.wB, nx.wB);
   skyU.a.value.copy(curW.top); skyU.b.value.copy(curW.hor); skyU.sc.value.copy(curW.sun); scene.fog.color.copy(curW.fog); hemi.color.copy(curW.hA); hemi.groundColor.copy(curW.hB); sun.color.copy(curW.sun);
   const k = snap ? 1 : .05; sun.intensity = lerp(sun.intensity, lerp(w.sunI, nx.sunI, bl), k); hemi.intensity = lerp(hemi.intensity, lerp(w.hemi[2], nx.hemi[2], bl), k);
-  scene.fog.near = lerp(scene.fog.near, lerp(w.fn, nx.fn, bl), k); scene.fog.far = lerp(scene.fog.far, lerp(w.ff, nx.ff, bl), k); skyU.st.value = lerp(skyU.st.value, lerp(w.night ? 1 : 0, nx.night ? 1 : 0, bl), k);
+  scene.fog.near = lerp(scene.fog.near, lerp(w.fn, nx.fn, bl) * FOGK, k); scene.fog.far = lerp(scene.fog.far, lerp(w.ff, nx.ff, bl) * FOGK, k); skyU.st.value = lerp(skyU.st.value, lerp(w.night ? 1 : 0, nx.night ? 1 : 0, bl), k);
   const sd = V3(...w.sunD).lerp(V3(...nx.sunD), bl).normalize(); skyU.sd.value.lerp(sd, snap ? 1 : .05).normalize();
   WU.uA.value.copy(curW.wA); WU.uB.value.copy(curW.wB); WU.uSky.value.copy(curW.top); WU.uHor.value.copy(curW.hor); WU.uSun.value.copy(curW.sun); WU.uSunD.value.copy(skyU.sd.value); WU.uFog.value.copy(scene.fog.color); WU.uFogN.value = scene.fog.near; WU.uFogF.value = scene.fog.far;
   const wi = bl > .5 ? (i + 1) % WORLDS.length : i; if (wi !== envBaked) { envBaked = wi; bakeEnv(WORLDS[wi]); }
@@ -335,6 +336,10 @@ const SHARED_GEOS = new Set();
 const sg = g => (SHARED_GEOS.add(g), g);
 const G_ORANGE = sg(new THREE.SphereGeometry(.2, 18, 14)), M_ORANGE = new THREE.MeshPhysicalMaterial({ color: '#ffa01a', roughness: .35, clearcoat: .7, emissive: C('#ff6a00'), emissiveIntensity: .25 });
 const G_LEAF = sg(new THREE.SphereGeometry(.08, 8, 6)), M_LEAF = std('#3aa03a');
+// orange + leaf baked into one mesh (one draw call per orange instead of two)
+const G_ORANGE1 = sg((() => { const tint = (g, h) => { g = g.toNonIndexed(); const c = C(h), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const lf = G_LEAF.clone().scale(1.4, .3, .7).translate(.05, .2, 0); return mergeGeometries([tint(G_ORANGE, '#ffa01a'), tint(lf, '#3aa03a')]); })());
+const M_ORANGE1 = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, roughness: .35, clearcoat: .7, emissive: C('#ff6a00'), emissiveIntensity: .1 });
 const G_LOG = sg(new THREE.CylinderGeometry(.32, .32, 3.4, 14)), M_LOG = std('#7a5230', { roughness: .85 }), G_LOGEND = sg(new THREE.CircleGeometry(.32, 14)), M_LOGEND = std('#d8b080');
 const G_ROCK = sg(DECO.rock[0]), G_RING = sg(new THREE.TorusGeometry(1.05, .12, 12, 40)), M_RING = new THREE.MeshBasicMaterial({ color: C('#5af0ff').multiplyScalar(2.2) });
 const G_RAMP = sg(new THREE.BoxGeometry(2.4, .5, 2.6)), M_RAMP = std('#b07a40', { roughness: .7 });
@@ -356,7 +361,7 @@ function mkObstacle(type, W) { const g = new THREE.Group();
   else if (type === 'ring') { const m = new THREE.Mesh(G_RING, M_RING); m.position.y = 1.15; g.add(m); }
   g.traverse(m => { if (m.isMesh) { m.castShadow = true; } }); return g; }
 function spawnObjects(ch, r, W) { const s0 = ch.ci * CH; const add = (type, s, a, w, extra = {}) => { let mesh;
-    if (type === 'orange') { mesh = new THREE.Group(); const o = new THREE.Mesh(G_ORANGE, M_ORANGE); mesh.add(o); const l = new THREE.Mesh(G_LEAF, M_LEAF); l.scale.set(1.4, .3, .7); l.position.set(.05, .2, 0); mesh.add(l); }
+    if (type === 'orange') { mesh = new THREE.Group(); mesh.add(new THREE.Mesh(G_ORANGE1, M_ORANGE1)); }
     else if (type === 'baby') { const b = critterModel(CK(), true); mesh = new THREE.Group(); b.g.scale.setScalar(.5); mesh.add(b.g); const pad = new THREE.Mesh(sg(new THREE.CylinderGeometry(.55, .55, .06, 24)), std('#3faa4a')); pad.position.y = .02; mesh.add(pad); const hl = new THREE.Mesh(sg(new THREE.TorusGeometry(.7, .05, 8, 30)), new THREE.MeshBasicMaterial({ color: C('#ffe24a').multiplyScalar(2) })); hl.rotation.x = Math.PI / 2; hl.position.y = .1; mesh.add(hl); mesh.userData.b = b; }
     else if (type === 'power') { mesh = new THREE.Group(); const bub = new THREE.Mesh(G_BUBBLE, M_BUBBLE); mesh.add(bub); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(PW[extra.kind].e), depthWrite: false })); sp.scale.setScalar(.95); mesh.add(sp); mesh.children.forEach(c => c.position.y = 1.0); }
     else if (type === 'brake') { mesh = new THREE.Group(); const ring = new THREE.Mesh(G_BRAKE, M_BRAKE); ring.position.y = 1.2; mesh.add(ring); }
@@ -383,7 +388,7 @@ function spawnObjects(ch, r, W) { const s0 = ch.ci * CH; const add = (type, s, a
 const G = { state: 'title', s: 0, a: 0, ta: 0, av: 0, h: 0, vh: 0, air: false, spd: 0, base: 15.6, boost: 0, inv: 0, score: 0, or: 0, babies: 0, t: 0, flip: 0, flipV: 0, dist: 0, trick: 0, best: 0, crash: 0, roll: 0, intro: false, fall: null, wall: null, wallCd: 0, fly: 0, mag: 0, shield: false, warned: -1, letters: 0, nextL: 215, lPend: null };
 const FR = frame(0);
 function reset() { for (const ch of [...chunks.values()]) dropChunk(ch); objs.forEach(o => scene.remove(o.mesh)); objs.length = 0; Object.assign(G, { dist: 0, s: 2, a: 0, ta: 0, av: 0, h: 0, vh: 0, air: false, spd: 0, boost: 0, inv: 0, score: 0, or: 0, babies: 0, flip: 0, flipV: 0, trick: 0, crash: 0, roll: 0, intro: false, fall: null, wall: null, wallCd: 0, fly: 0, mag: 0, shield: false, warned: -1, letters: 0, nextL: 215, lPend: null, dip: 0 }); curWi = -1; ltrHud(); applyWorld(0, true); syncBabies(); }
-function ensureChunks() { const c0 = Math.floor(G.s / CH) - (G.state === 'title' || window.__camOv ? 5 : 1), c1 = Math.floor((G.s + (G.state === 'title' ? 140 : 200)) / CH); for (const [ci, ch] of chunks) if (ci < c0 || ci > c1 + 2) { ch.objs.forEach(o => scene.remove(o.mesh)); dropChunk(ch); } for (let ci = Math.max(0, c0); ci <= c1; ci++) if (!chunks.has(ci)) buildChunk(ci); }
+function ensureChunks() { const c0 = Math.floor(G.s / CH) - (G.state === 'title' || window.__camOv ? 5 : 1), c1 = Math.floor((G.s + (G.state === 'title' ? 140 : LOWQ ? 150 : 200)) / CH); for (const [ci, ch] of chunks) if (ci < c0 || ci > c1 + 2) { ch.objs.forEach(o => scene.remove(o.mesh)); dropChunk(ch); } for (let ci = Math.max(0, c0); ci <= c1; ci++) if (!chunks.has(ci)) buildChunk(ci); }
 
 /* ================= INPUT ================= */
 const inp = { down: false, x0: 0, a0: 0, t0: 0, moved: 0, keys: {} };

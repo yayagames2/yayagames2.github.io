@@ -1,4 +1,4 @@
-import { THREE, $, V3, C, clamp, lerp, rnd, T, store, engine, std, cnv, ctex, particles, audio, toast, ICO, hubButtons, soundButton, qualityButton } from '../lib/kit.js';
+import { THREE, $, V3, C, clamp, lerp, rnd, T, store, engine, std, cnv, ctex, particles, audio, toast, ICO, hubButtons, soundButton, qualityButton, mergeStatic } from '../lib/kit.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 
 /* ============ SAVE / ENGINE ============ */
@@ -64,7 +64,7 @@ const oceanVS = `uniform float uT; uniform float uMir; uniform vec4 uW[4]; unifo
 void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vec2 q=vec2(p.x*uMir,p.z); float h=0., dx=0., dz=0.; for(int i=0;i<4;i++){ vec4 w=uW[i]; float ph=dot(w.xy,q)*w.z+uT*sqrt(9.8*w.z); h+=w.w*sin(ph); float c=w.w*w.z*cos(ph); dx+=c*w.x; dz+=c*w.y; }
  float dip=smoothstep(-15.,-11.,p.z-uWz)*(1.-smoothstep(7.,10.,p.z-uWz))*.22; p.y=h-dip; vH=h; vN=normalize(vec3(-dx*uMir,1.,-dz)); vP=p; vFoam=smoothstep(.18,.32,h)*.4; vThin=0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const oceanM = new THREE.ShaderMaterial({ uniforms: { ...WU, uW: { value: SW.map(w => new THREE.Vector4(...w)) }, uWz: { value: 0 } }, vertexShader: oceanVS, fragmentShader: WFS });
-const ocean = new THREE.Mesh(new THREE.PlaneGeometry(420, 420, 170, 170).rotateX(-Math.PI / 2), oceanM); ocean.frustumCulled = false; scene.add(ocean);
+const ocean = new THREE.Mesh(new THREE.PlaneGeometry(420, 420, S.q === 'low' ? 120 : 170, S.q === 'low' ? 120 : 170).rotateX(-Math.PI / 2), oceanM); ocean.frustumCulled = false; scene.add(ocean);
 const farOcean = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: WU, vertexShader: 'varying vec3 vP; varying vec3 vN; varying float vH; varying float vFoam; varying float vThin; void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; p.y=-.12; vP=p; vN=vec3(0.,1.,0.); vH=0.; vFoam=0.; vThin=0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }', fragmentShader: WFS }));
 farOcean.renderOrder = -1; scene.add(farOcean);
 function oceanH(x, z, t) { let h = 0; for (const w of SW) h += w[3] * Math.sin((w[0] * x + w[1] * z) * w[2] + t * Math.sqrt(9.8 * w[2])); return h; }
@@ -168,7 +168,7 @@ const land = new THREE.Group(); scene.add(land);
 const sandM = std('#e8d2a2', { roughness: .95 }), rockM = std('#6a6458', { roughness: .9, flatShading: true }), greenM = std('#3a7a3a', { roughness: .9, flatShading: true }), trunkM = std('#8a6a4a', { roughness: .9 }), palmM = std('#2e8a3a', { roughness: .8, side: THREE.DoubleSide, flatShading: true });
 function palm(x, z, h, r) { const g = new THREE.Group(); const segs = 7; let px = 0, py = 0; const lean = rnd(-.25, .25); for (let i = 0; i < segs; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.16 - i * .012, .2 - i * .012, h / segs + .05, 7), trunkM); px += lean * h / segs * (i / segs) * 1.6; py += h / segs; t.position.set(px, py - h / segs / 2, 0); g.add(t); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + rnd(-.2, .2); const lf = new THREE.Mesh(new THREE.PlaneGeometry(.9, 3.6, 1, 4), palmM); const pos = lf.geometry.attributes.position; for (let k = 0; k < pos.count; k++) { const yy = pos.getY(k) + 1.8; pos.setZ(k, -yy * yy * .1); } lf.geometry.computeVertexNormals(); lf.position.set(px, py, 0); lf.rotation.set(-.9, a, 0, 'YXZ'); lf.geometry.translate(0, 1.8, 0); g.add(lf); }
-  g.position.set(x, 0, z); g.rotation.y = r; return g; }
+  mergeStatic(g); g.position.set(x, 0, z); g.rotation.y = r; return g; }
 { // islands on the horizon
   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), i % 2 ? greenM : rockM); m.scale.set(rnd(60, 160), rnd(25, 70), rnd(40, 90)); m.position.set(rnd(-1100, 1100), -8, -rnd(900, 1300)); land.add(m); }
   // headland with palms to the side, and the beach behind the camera
@@ -176,7 +176,7 @@ function palm(x, z, h, r) { const g = new THREE.Group(); const segs = 7; let px 
   const beach = new THREE.Mesh(new THREE.BoxGeometry(3000, 2, 120), sandM); beach.position.set(0, -.6, 300); land.add(beach);
   for (let i = 0; i < 60; i++) land.add(palm(rnd(-900, 900), rnd(250, 330), rnd(7, 12), rnd(0, TAU)));
   for (let i = 0; i < 14; i++) land.add(palm(-420 + rnd(-100, 100), 150 + rnd(-60, 70), rnd(8, 12), rnd(0, TAU)));
-  land.traverse(o => { if (o.isMesh) o.material.fog = true; }); }
+  mergeStatic(land); land.traverse(o => { if (o.isMesh) o.material.fog = true; }); }
 
 /* ============ SURFER & BOARD ============ */
 const BOARDS = [
