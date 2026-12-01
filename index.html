@@ -1041,7 +1041,7 @@ const sky=(()=>{ const c=$('sky'), x=c.getContext('2d'); let W=0,H=0,DPR=1,stars
 })();
 document.addEventListener('visibilitychange',()=>{ document.hidden?sky.pause():($('jetiWrap').hidden&&sky.resume()); });
 
-staticText(); renderHome(); hero.start(); renderChips(); offReady(); if(window.OA_PRO){ OA_PRO.badge($('oaBadge')); OA_PRO.daily(); }
+staticText(); renderHome(); hero.start(); renderChips(); offReady(); if(window.OA_PRO){ OA_PRO.badge($('oaBadge')); OA_PRO.daily(); } (()=>{ const lg=document.querySelector('.nf-logo'); if(!lg||!window.OA_PRO) return; let t=0; const go=()=>{ clearTimeout(t); t=setTimeout(()=>OA_PRO.sheet(''),2500); }, stop=()=>clearTimeout(t); lg.addEventListener('pointerdown',go); ['pointerup','pointerleave','pointercancel'].forEach(e=>lg.addEventListener(e,stop)); lg.style.webkitUserSelect='none'; lg.style.userSelect='none'; })();
 /* ---------- intro: Ya Ya Games → Offline Arcade (once per app launch) ---------- */
 (()=>{ const el=$('intro'); let seen=false; try{ seen=sessionStorage.getItem('oa-intro')==='1'; sessionStorage.setItem('oa-intro','1'); }catch(e){}
   if(seen||new URLSearchParams(location.search).has('nointro')) return; el.hidden=false;
