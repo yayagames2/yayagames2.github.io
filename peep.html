@@ -3,54 +3,108 @@
 <head>
 <meta charset="utf-8">
 <script src="lib/i18n.js"></script>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Peep Seek</title>
-<link rel="stylesheet" href="lib/kit.css">
 <style>
-:root{--bg:#fff4d0;--accent:#ffb21f;--deep:#5a3a0a;--btn:linear-gradient(180deg,#ffd84a,#f0a014);--btnsh:#a8640a;--panel:rgba(255,255,255,.95);--scr:linear-gradient(180deg,#fff6d8,#d8f0c0)}
-body{background:#2a3a2a;color:#5a3a0a}
-#cv,#fx{position:fixed;inset:0;display:block}#cv{touch-action:none}#fx{pointer-events:none;z-index:4}
-.rb,.pill{color:#5a3a0a;background:rgba(255,255,255,.92);box-shadow:0 4px 0 rgba(0,0,0,.15),0 6px 14px rgba(0,0,0,.15)}
-.rb:disabled{opacity:.4}
-.logo .a{color:#ffb21f;text-shadow:0 4px 0 #a8640a}.logo .b{color:#fff;-webkit-text-stroke:3px #5a3a0a;text-shadow:0 6px 0 #5a3a0a,0 14px 26px rgba(90,58,10,.3)}
-.sub{color:#6a4a1a;max-width:520px}
-.thm{width:min(460px,100%);margin-top:12px}.thm h3{margin:0 4px 0;text-align:start;font-size:17px}.thm .lgrid{margin-top:6px;width:100%}
-.lb{background:#fff;color:#5a3a0a}
-#strip{position:fixed;z-index:5;top:max(64px,calc(env(safe-area-inset-top) + 62px));left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.85);pointer-events:none;direction:ltr}
-#strip i{font-style:normal;font-size:17px;filter:grayscale(1) opacity(.35)}#strip i.on{filter:none;animation:pp .5s ease-out}
-@keyframes pp{0%{transform:scale(2)}100%{transform:scale(1)}}
-#zoomC{position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
-#zoomC button{width:52px;height:52px;border-radius:16px;font-size:26px;font-weight:900}
-#hintBtn{position:relative;font-size:20px}#hintN{position:absolute;top:-4px;right:-4px;background:#ff5a3a;color:#fff;font-size:11px;font-weight:900;border-radius:999px;min-width:18px;height:18px;display:grid;place-items:center}
-.card{background:#fff}
-.mascot{font-size:64px;margin-top:2px;animation:bob 1.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px) rotate(-6deg)}}
+:root{--ink:#2a2340;--bg:#fdf6e8;--panel:#ffffff;--acc:#ff8a1f;--good:#3ac46a;--bad:#ff4a5a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#fdf6e8}}
+:root[data-theme="dark"]{--bg:#fdf6e8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.top{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:5}
+.pill{pointer-events:auto;background:rgba(255,255,255,.95);border:2.5px solid var(--ink);border-radius:999px;height:42px;min-width:42px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;font-size:17px;box-shadow:0 3px 0 var(--ink)}
+.pill button{all:unset;cursor:pointer;font-size:20px}
+#hearts b{color:var(--bad)}
+#tray{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);border-top:3px solid var(--ink);border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.12)}
+#prog{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-weight:900;font-size:13px}
+#prog .bar{flex:1;height:12px;border:2px solid var(--ink);border-radius:999px;overflow:hidden;background:#eef0f4}
+#prog .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7ae86a,#3ac46a);transition:width .4s}
+#slots{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;direction:ltr}
+.slot{border:2.5px solid var(--ink);border-radius:14px;background:#fff8ea;display:flex;flex-direction:column;align-items:center;padding:4px 0 3px;position:relative}
+.slot canvas{width:38px;height:38px}
+.slot span{font-weight:900;font-size:12px}
+.slot.done{background:#d8f8d8}
+.slot.done::after{content:"✓";position:absolute;top:-8px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--good);color:#fff;font-weight:900;font-size:13px;display:grid;place-items:center;border:2px solid var(--ink)}
+.slot.pop{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.18)}}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:16px;font-weight:900;font-size:16px;z-index:31;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#sheet{position:fixed;inset:0;z-index:30;background:rgba(30,20,50,.55);display:grid;place-items:center;padding:20px}
+#sheet[hidden]{display:none}
+#sheet .card{background:#fff;border:3px solid var(--ink);border-radius:26px;padding:22px 20px;text-align:center;max-width:340px;width:100%;box-shadow:0 8px 0 var(--ink)}
+#sheet h2{margin:0 0 6px;font-size:26px}
+#sheet p{margin:6px 0 14px;font-weight:700;line-height:1.4}
+#sheet .go{all:unset;cursor:pointer;display:inline-block;background:linear-gradient(180deg,#ffd45a,#ff8a1f);border:3px solid var(--ink);border-radius:999px;padding:12px 30px;font-weight:900;font-size:19px;box-shadow:0 4px 0 var(--ink)}
+#sheet .mini{display:flex;justify-content:center;gap:6px;margin:8px 0 12px;direction:ltr}
+#sheet .mini canvas{width:40px;height:40px;border:2px solid var(--ink);border-radius:10px;background:#fff8ea}
+
+#back{all:unset;cursor:pointer;font-size:20px;font-weight:900}
+#menu{position:fixed;inset:0;z-index:20;overflow:auto;background:radial-gradient(120% 60% at 50% 0%,#fff3c8,#ffe0b0 40%,#ffd09a);padding:max(18px,env(safe-area-inset-top)) 16px 30px;touch-action:pan-y}
+#menu[hidden],#game[hidden]{display:none}
+#homeBtn{all:unset;cursor:pointer;position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline-start:14px;width:44px;height:44px;border-radius:50%;background:#fff;border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink);display:grid;place-items:center;font-size:20px}
+#menu h1{margin:52px 0 2px;text-align:center;font-size:40px;font-weight:900;letter-spacing:1px;color:#ff8a1f;-webkit-text-stroke:2px var(--ink);text-shadow:0 4px 0 var(--ink)}
+#menu .sub{text-align:center;font-weight:800;margin:0 0 16px}
+#worlds{display:grid;gap:12px;max-width:460px;margin:0 auto}
+.wcard{all:unset;cursor:pointer;position:relative;display:grid;grid-template-columns:64px 1fr auto;grid-template-rows:auto auto;column-gap:12px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:12px 14px;box-shadow:0 5px 0 var(--ink)}
+.wcard:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.wcard .we{grid-row:span 2;width:64px;height:64px;border-radius:16px;background:var(--wc);border:2.5px solid var(--ink);display:grid;place-items:center;font-size:34px}
+.wcard b{font-size:20px}.wcard small{grid-column:2;font-weight:700;font-size:12.5px;opacity:.75}
+.wcard .ws{grid-row:1;grid-column:3;font-size:15px}.wcard .wdots{grid-row:2;grid-column:3;font-size:11px;color:#ff6a2a;letter-spacing:1px;direction:ltr}
+
+.pill.nudge{animation:nudge 1.2s ease-in-out infinite;background:#fff6c8}
+@keyframes nudge{0%,100%{transform:scale(1);box-shadow:0 3px 0 var(--ink)}50%{transform:scale(1.12);box-shadow:0 3px 0 var(--ink),0 0 0 7px rgba(255,200,40,.45)}}
+#prog.glow .bar{animation:pglow 1s ease-out}
+@keyframes pglow{0%{box-shadow:0 0 0 0 rgba(122,232,106,.9)}100%{box-shadow:0 0 0 14px rgba(122,232,106,0)}}
+#mTop{max-width:460px;margin:0 auto 12px;display:grid;gap:8px}
+.mission{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:10px 12px;font-weight:800;font-size:14px;box-shadow:0 4px 0 var(--ink)}
+.mission small{font-weight:800;opacity:.7}
+.mbar{height:12px;border:2px solid var(--ink);border-radius:999px;overflow:hidden;background:#eef0f4;margin:6px 0 4px}
+.mbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd45a,#ff8a1f)}
+.mbar.big{height:16px;margin:10px 0}
+.albumBtn{all:unset;cursor:pointer;text-align:center;background:linear-gradient(180deg,#c8a8ff,#9a6aff);color:#fff;border:3px solid var(--ink);border-radius:18px;padding:10px;font-weight:900;font-size:16px;box-shadow:0 4px 0 var(--ink);-webkit-text-stroke:.6px var(--ink)}
+.albumBtn b{background:#fff;color:var(--ink);border-radius:999px;padding:1px 9px;margin-inline-start:6px;-webkit-text-stroke:0}
+.wcard.locked{filter:grayscale(.75);opacity:.75}
+.wcard .rs{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:14px;font-weight:900;margin-inline-end:6px;vertical-align:middle}
+.resetAll{all:unset;cursor:pointer;display:block;text-align:center;margin:10px auto 0;padding:10px 16px;border-radius:999px;border:2px dashed rgba(42,35,64,.5);font-weight:800;font-size:13.5px;color:rgba(42,35,64,.8)}
+.album{max-height:52vh;overflow:auto;display:grid;gap:8px;margin:4px 0 12px;touch-action:pan-y}
+.arow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fff8ea;border:2px solid var(--ink);border-radius:14px;padding:5px 8px}
+.aname{font-weight:900;font-size:13px;text-align:start}
+.agrid{display:flex;gap:4px;direction:ltr}
+.stkRow{display:flex;justify-content:center;gap:8px;margin:4px 0 8px}
+#sheet .card{max-height:92vh;overflow:auto}
+
+#sheet .go.alt{background:#fff;font-size:16px;padding:9px 22px;margin-top:4px}
 </style>
 </head>
 <body>
-<canvas id="cv"></canvas><canvas id="fx"></canvas>
-<div class="top" id="hud" hidden>
-  <button class="rb" id="backBtn"></button>
-  <div class="pill"><b id="fTxt" style="direction:ltr">0/0</b><small id="lvTxt"></small></div>
-  <div class="sp"></div>
-  <div class="pill"><b id="tTxt" style="direction:ltr">0:00</b></div>
-  <button class="rb" id="hintBtn">💡<span id="hintN">3</span></button>
-  <button class="rb" id="sndBtn"></button>
+<div id="menu" hidden>
+  <button id="homeBtn" aria-label="home">🏠</button>
+  <h1>🔎 Peep Seek</h1>
+  <p class="sub" id="mSub"></p>
+  <div id="mTop"></div>
+  <div id="worlds"></div>
 </div>
-<div id="strip" hidden></div>
-<div id="zoomC" hidden><button class="rb" id="zIn">＋</button><button class="rb" id="zOut">－</button><button class="rb" id="zFit" style="font-size:20px">⤢</button></div>
+<div id="game" hidden>
+<canvas id="cv"></canvas>
+<canvas id="fx"></canvas>
+<div class="top">
+  <div class="pill"><button id="back">→</button></div>
+  <div class="pill" id="hearts">❤️ <b id="hN">10</b></div>
+  <div class="pill" style="font-size:14px" id="wName"></div>
+  <div class="pill"><button id="hint">🔍 <small id="hintN" style="font-size:14px;font-weight:900">3</small></button></div>
+</div>
+<div id="tray">
+  <div id="prog"><span id="pTxt">0/30</span><div class="bar"><i id="pBar"></i></div><span>🏆</span></div>
+  <div id="slots"></div>
+</div>
+</div>
 <div id="toast"></div>
-<section class="scr" id="title" hidden>
-  <button class="rb homeT" id="homeT" hidden></button>
-  <h1 class="logo" style="margin-top:3vh"><span class="a">PEEP</span><span class="b">SEEK</span></h1>
-  <div class="mascot">🐤🔍</div>
-  <p class="sub" id="tSub"></p>
-  <div id="lv" style="display:contents"></div>
-  <div style="height:24px"></div>
-</section>
-<div class="sheet" id="endSheet" hidden><div class="card"><h3 id="eT"></h3><div class="stars" id="eStars"><i>⭐</i><i>⭐</i><i>⭐</i></div><p id="eP"></p><div class="row"><button class="btn" id="eMap"></button><button class="btn" id="eAgain"></button><button class="btn pri" id="eNext"></button></div></div></div>
-<div class="sheet" id="pauseSheet" hidden><div class="card"><h3 id="pT"></h3><div class="row"><button class="btn" id="pMap"></button><button class="btn pri" id="pGo"></button></div></div></div>
-<div id="loading"><div><div class="sp"></div>…</div></div>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="peep/game.js"></script>
+<div id="sheet" hidden><div class="card" id="card"></div></div>
+<script src="peep/art.js"></script>
+<script src="peep/art2.js"></script>
+<script src="peep/art3.js"></script>
+<script src="peep/worlds.js"></script>
+<script src="peep/game.js"></script>
 </body>
 </html>
