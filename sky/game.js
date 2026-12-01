@@ -297,6 +297,6 @@ $('hangarBtn').onclick = () => { A.ac(); renderHangar(); $('hangarSheet').hidden
 $('pauseBtn').innerHTML = ICO.pause('#1c3a6a'); $('pauseBtn').onclick = () => { if (G.st !== 'play') return; G.st = 'paused'; G.hold = false; ptr = null; A.loopOff('wind'); $('pauseSheet').hidden = false; };
 $('pGo').onclick = () => { $('pauseSheet').hidden = true; G.st = 'play'; A.loopOn('wind', 'bandpass', 700, .6, .04, .3); }; $('pMenu').onclick = () => { $('pauseSheet').hidden = true; showTitle(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.st === 'play') $('pauseBtn').onclick(); });
-soundButton('sndBtn', S, A, '#1c3a6a'); qualityButton('qBtn', S); hubButtons(['homeT'], A);
+$('homeT').innerHTML = ICO.home('#1c3a6a'); soundButton('sndBtn', S, A, '#1c3a6a'); qualityButton('qBtn', S); hubButtons(['homeT'], A);
 E.resize(); resetRun(); camSnap(); showTitle(); makeThumbs(); requestAnimationFrame(frame); $('loading').hidden = true;
 window.__sky = { G, S, start, crash, get plane() { return plane; }, setSkin, obs, items };

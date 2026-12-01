@@ -317,7 +317,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.033, (n
   if (Math.random() < dt * 3) GL.emit(PL.p.clone().add(V3(rnd(-6, 6), rnd(0, 4), rnd(-6, 6))), V3(rnd(-.3, .3), rnd(-.1, .1), rnd(-.3, .3)), [1.2, 1.2, 1.1], .035, 3, 0);
   if (tipT > 0) { tipT -= dt; if (tipT <= 0) $('tip').classList.remove('on'); }
   FX.update(dt, .02); GL.update(dt); E.render(); }
-hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#1a2a44'); qualityButton('qBtn', S);
+hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#ffffff'); qualityButton('qBtn', S);
 if (EN) { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 E.resize(); toTitle(); setTimeout(() => { $('loading').hidden = true; requestAnimationFrame(frame); window.__rsOK = true; }, 30);
 window.__rs = { PL, inp, COL, CPS, get SUMMIT() { return SUMMIT; }, TOPY, stepPlayer, start, toTitle, updCam, animHuman, set yaw(v) { camYaw = v; }, get state() { return state; }, set state(v) { state = v; }, spawnAt };

@@ -17,7 +17,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 #toast{position:fixed;top:max(70px,calc(env(safe-area-inset-top) + 64px));left:50%;transform:translateX(-50%);z-index:20;background:rgba(15,20,45,.88);color:#fff;padding:9px 16px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;text-align:center}
 #toast.on{opacity:1}
 .scr{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));text-align:center;overflow-y:auto;background:var(--scr,linear-gradient(180deg,rgba(20,24,60,.55),rgba(20,24,60,.88)))}
-.scr .homeT{position:absolute;top:max(12px,env(safe-area-inset-top));inset-inline-start:12px}
+.scr .homeT{position:fixed;top:max(12px,env(safe-area-inset-top));inset-inline-start:12px;z-index:30}
 .logo{margin:8px 0 0;line-height:.9;font-weight:900;direction:ltr}
 .logo .a{display:block;font-size:clamp(24px,7vw,40px);letter-spacing:2px;color:var(--accent,#ff8a1f)}
 .logo .b{display:block;font-size:clamp(46px,13vw,88px);color:#fff;-webkit-text-stroke:3px var(--deep,#2b2f7a);paint-order:stroke fill;text-shadow:0 6px 0 var(--deep,#2b2f7a),0 14px 24px rgba(0,0,0,.3)}

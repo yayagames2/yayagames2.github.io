@@ -415,7 +415,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.033, (n
   if (tipT > 0) { tipT -= dt; if (tipT <= 0) $('tip').classList.remove('on'); }
   FX.update(dt, .02); GL.update(dt); E.render(); }
 
-hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#2a3a12'); qualityButton('qBtn', S);
+hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#ffffff'); qualityButton('qBtn', S);
 if (EN) { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 E.resize(); toTitle(); setTimeout(() => { $('loading').hidden = true; requestAnimationFrame(frame); window.__kbOK = true; }, 30);
 window.__kb = { get BS() { return BS; }, nuts, stepBoss, set statePlay(v) { state = v; }, respawn, stepWorld, PL, inp, get LV() { return LV; }, get state() { return state; }, startLevel, crates, enemies, fruits, plats, stepPlayer, updCam, buildLevel, toTitle, win, get lives() { return lives; }, get fruitN() { return fruitN; }, get crateN() { return crateN; }, set state(v) { state = v; } };

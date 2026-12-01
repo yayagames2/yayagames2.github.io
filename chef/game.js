@@ -277,7 +277,7 @@ $('pGo').onclick = () => { $('pauseSheet').hidden = true; state = 'play'; A.star
 $('hGo').onclick = () => { A.ac(); $('howSheet').hidden = true; state = 'play'; tip(T('האורח הראשון מגיע… 🚪', 'The first guest is arriving… 🚪')); };
 $('eMap').onclick = () => showTitle(); $('eAgain').onclick = () => play(L.i); $('eNext').onclick = () => play(L.i + 1);
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') $('mapBtn').onclick(); });
-$('mapBtn').innerHTML = ICO.pause ? ICO.pause('#e8442a') : ICO.grid('#e8442a'); $('homeT').innerHTML = ICO.home('#ffffff'); soundButton('sndBtn', S, A, '#e8442a'); qualityButton('qBtn', S); hubButtons(['homeT'], A);
+$('mapBtn').innerHTML = ICO.pause ? ICO.pause('#e8442a') : ICO.grid('#e8442a'); $('homeT').innerHTML = ICO.home('#4a2412'); soundButton('sndBtn', S, A, '#e8442a'); qualityButton('qBtn', S); hubButtons(['homeT'], A);
 $('tSub').textContent = T('אתם המלצר בטרטוריה! קחו מנות מהמטבח, הגישו לכל אורח את מה שהזמין, פנו צלחות – ותתקדמו ממתלמד למאטרד׳.', 'You’re the waiter at the trattoria! Grab dishes from the kitchen, serve each guest what they ordered, clear plates – and rise from trainee to maître d’.');
 $('passL').textContent = T('🍝 פס המטבח – לחצו על מנה', '🍝 KITCHEN PASS – tap a dish'); $('pitL').textContent = T('כיור', 'Sink');
 $('eMap').textContent = T('תפריט', 'Menu'); $('eNext').textContent = T('הבאה ▶', 'Next ▶'); $('pT').textContent = T('הפסקה', 'Paused'); $('pGo').textContent = T('ממשיכים', 'Resume'); $('pMenu').textContent = T('תפריט', 'Menu');

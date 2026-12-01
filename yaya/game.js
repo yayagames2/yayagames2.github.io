@@ -401,7 +401,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.033, (n
   if (state === 'play' && Math.random() < dt * 2.2) { const p = PL.p.clone().add(V3(rnd(-10, 10), rnd(.5, 3), rnd(-10, 10))); if (!get(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) GL.emit(p, V3(rnd(-.4, .4), rnd(-.1, .2), rnd(-.4, .4)), dayK > .5 ? [[1.6, .8, 1.4], [1.6, 1.4, .3], [.6, 1.2, 1.8]][Math.floor(Math.random() * 3)] : [1.4, 1.6, .5], .05, 3, 0); }
   if (tipT > 0) { tipT -= dt; if (tipT <= 0) $('tip').classList.remove('on'); }
   FX.update(dt); GL.update(dt); E.render(); }
-hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#1a5a2a'); qualityButton('qBtn', S);
+hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#ffffff'); qualityButton('qBtn', S);
 if (EN) { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 E.resize(); applyDay();
 setTimeout(() => { buildAll(); spawnAnimals(); if (S.pos) PL.p.set(S.pos[0], S.pos[1], S.pos[2]); else PL.p.copy(SPAWN); if (boxHit(PL.p.x, PL.p.y, PL.p.z)) PL.p.copy(SPAWN); PL.face = camYaw + Math.PI; updCam(0, true); toTitle(); $('loading').hidden = true; requestAnimationFrame(frame); window.__yyOK = true; }, 30);
