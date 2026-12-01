@@ -197,7 +197,7 @@ function hudMis() { $('mis').innerHTML = S.mis.map((mi, j) => { const m = MPOOL[
 let ptr = null;
 const stage = $('stage');
 stage.addEventListener('pointerdown', e => { if (G.st !== 'play') return; A.ac(); ptr = { id: e.pointerId, x0: e.clientX, tx0: G.tx }; G.hold = true; $('hint').hidden = true; });
-addEventListener('pointermove', e => { if (!ptr || e.pointerId !== ptr.id) return; G.tx = clamp(ptr.tx0 + (e.clientX - ptr.x0) / innerWidth * 2.2 * XMAX, -XMAX, XMAX); });
+addEventListener('pointermove', e => { if (!ptr || e.pointerId !== ptr.id) return; if (Math.abs(e.clientX - (ptr.lx ?? ptr.x0)) > 1.5) G.steerT = .2; ptr.lx = e.clientX; G.tx = clamp(ptr.tx0 + (e.clientX - ptr.x0) / innerWidth * 2.2 * XMAX, -XMAX, XMAX); });
 const up = e => { if (ptr && e.pointerId === ptr.id) { ptr = null; G.hold = false; } };
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
 const KEY = {}; addEventListener('keydown', e => { KEY[e.code] = 1; if (e.code === 'Space' || e.code === 'ArrowUp') G.hold = true; }); addEventListener('keyup', e => { KEY[e.code] = 0; if (e.code === 'Space' || e.code === 'ArrowUp') G.hold = false; });
@@ -208,7 +208,7 @@ function resetRun() { clearWorld(); Object.assign(G, { dist: 0, speed: 26, coins
   plane.position.set(0, 6, 0); plane.rotation.set(0, 0, 0); plane.visible = true; shield.visible = false; nextZ = 30; spawnZ = -40; nextObs = -70; nextRing = -260; spawnAhead(-160); }
 function start() { A.ac(); resetRun(); G.st = 'count'; $('title').hidden = true; $('over').hidden = true; $('hud').hidden = $('score').hidden = $('mis').hidden = false; hudMis(); hud(); camSnap();
   let n = 3; $('cd').hidden = false; $('cd').textContent = n; A.tone(660, .1, 'triangle', .08); const iv = setInterval(() => { n--; if (n > 0) { $('cd').textContent = n; A.tone(660, .1, 'triangle', .08); } else { clearInterval(iv); $('cd').hidden = true; G.st = 'play'; A.tone(990, .18, 'triangle', .09); A.loopOn('wind', 'bandpass', 700, .6, .04, .3); startMusic();
-    if (S.tut < 3) { $('hint').hidden = false; $('hint').textContent = T('👆 החזיקו כדי לעלות · עזבו כדי לרדת · החליקו ימינה ושמאלה', '👆 Hold to climb · release to glide down · slide left & right'); S.tut++; S.save(); } } }, 650); }
+    if (S.tut < 3) { $('hint').hidden = false; $('hint').textContent = T('👆 החזיקו כדי לעלות · עזבו כדי לרדת · החליקו לצדדים – המטוס נשאר בגובה', '👆 Hold to climb · release to glide down · slide sideways to steer at the same height'); S.tut++; S.save(); } } }, 650); }
 function startMusic() { A.startMusic({ chords: [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]], bpm: 128, lead: true, kick: true, vol: .7 }); }
 function crash() { if (G.st !== 'play') return; G.st = 'dead'; $('hint').hidden = true; G.dead = 0; A.loopOff('wind'); A.stopMusic(); A.noise(.5, 'lowpass', 1800, 1, .3, 0, 300); A.tone(220, .4, 'sawtooth', .07, 0, 80); FX.burst(plane.position, 40, [[1, 1, 1], [.9, .9, .85], [.5, .7, 1]], 6, .22, 1.4, 6); E.grade.uniforms.uFlash.value = .4; navigator.vibrate && navigator.vibrate(120);
   const d = Math.floor(G.dist); const rec = d > S.best; if (rec) S.best = d; S.coins += G.coins + G.stars * 5 + G.gems * 25; S.runs++;
@@ -233,7 +233,9 @@ function step(dt, t) {
     const dz = G.speed * dt; p.z -= dz; G.dist += dz;
     // vertical: hold → climb, release → gentle glide down
     const kx = (KEY.ArrowLeft ? -1 : 0) + (KEY.ArrowRight ? 1 : 0); if (kx) G.tx = clamp(G.tx + kx * dt * 12, -XMAX, XMAX);
-    G.vy = G.hold ? lerp(G.vy, 8.5, Math.min(1, dt * 5)) : lerp(G.vy, -6.2, Math.min(1, dt * 2.1));
+    // sliding sideways = level flight (the finger is down, but it's steering, not climbing)
+    G.steerT = Math.max(0, (G.steerT || 0) - dt); const steering = G.hold && G.steerT > 0;
+    G.vy = steering ? lerp(G.vy, 0, Math.min(1, dt * 6)) : G.hold ? lerp(G.vy, 8.5, Math.min(1, dt * 5)) : lerp(G.vy, -6.2, Math.min(1, dt * 2.1));
     p.y = clamp(p.y + G.vy * dt, YMIN, YMAX); if (p.y <= YMIN + .01 && G.vy < 0) G.vy *= .3; if (p.y >= YMAX - .01 && G.vy > 0) G.vy = 0;
     const vx = (G.tx - p.x) * Math.min(1, dt * 9); p.x += vx;
     plane.rotation.z = lerp(plane.rotation.z, -vx / Math.max(dt, .001) * .045, Math.min(1, dt * 8)); plane.rotation.x = lerp(plane.rotation.x, G.vy * .045, Math.min(1, dt * 6));

@@ -356,7 +356,7 @@ function genLevel(seed,diff,len,theme,style,boss){
       if(gy<R&&gy>3&&gtop(cols[x-1])===gy&&gtop(cols[x+1])===gy&&c[gy-1]==='.'&&c[gy-2]==='.'&&c[gy-3]==='.'){ let a=pickE(); if(a==='f') a='w'; ents.push({t:a,x:x*T,y:(gy-(a==='d'?4:1))*T}); }
       else if(gy===R&&cols[x].slice(2,7).every(v=>v==='.')){ ents.push({t:W_.enemies.includes('d')&&r()<.5?'d':'f',x:x*T,y:4*T}); } } }
   // checkpoint in the middle on solid ground
-  const mid=Math.floor(cols.length/2); for(let x=mid;x<cols.length&&!boss;x++){ const gy=gtop(cols[x]); if(gy>2&&gy<R&&cols[x-1]&&gtop(cols[x-1])===gy&&cols[x][gy-1]==='.'&&cols[x][gy-2]==='.'){ cols[x][gy-1]='C'; break; } }
+  for(const f of [1/3,2/3]){ const mid=Math.floor(cols.length*f); for(let x=mid;x<cols.length&&!boss;x++){ const gy=gtop(cols[x]); if(gy>2&&gy<R&&cols[x-1]&&gtop(cols[x-1])===gy&&cols[x][gy-1]==='.'&&cols[x][gy-2]==='.'){ cols[x][gy-1]='C'; break; } } }
   let arena=null; const routeEnd=cols.length;
   if(boss){ // a closed arena: flat floor, two floating power boxes, the exit door appears after the fight
     g=Math.max(8,Math.min(10,g)); for(let i=0;i<4;i++) col(g); const cpx=cols.length-2; cols[cpx][g-1]='C';
@@ -597,7 +597,7 @@ function startLevel(w,l,daily){ try{var _P=parent!==window&&parent.OA_PRO;if(_P&
   const theme=daily? (seed%4) : w;
   const diff=daily? .5 : Math.min(1,(w*LEVELS+l)/(WORLDS.length*LEVELS-1));
   const isBoss=!daily&&l===LEVELS-1;
-  const len=daily? 95 : isBoss? 46+w*8 : 64+w*14+l*7;
+  const len=daily? 135 : isBoss? 60+w*9 : 108+w*16+l*9;
   const look=daily? lookFor(theme,seed%6) : lookFor(w,l);
   const style=daily? (seed>>3)%6 : l%6;
   const lv=genLevel(seed,diff,len,theme,style,isBoss);

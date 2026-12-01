@@ -1041,7 +1041,15 @@ const sky=(()=>{ const c=$('sky'), x=c.getContext('2d'); let W=0,H=0,DPR=1,stars
 })();
 document.addEventListener('visibilitychange',()=>{ document.hidden?sky.pause():($('jetiWrap').hidden&&sky.resume()); });
 
-staticText(); renderHome(); hero.start(); renderChips(); offReady(); if(window.OA_PRO){ OA_PRO.badge($('oaBadge')); OA_PRO.daily(); } (()=>{ const lg=document.querySelector('.nf-logo'); if(!lg||!window.OA_PRO) return; let t=0; const go=()=>{ clearTimeout(t); t=setTimeout(()=>OA_PRO.sheet(''),2500); }, stop=()=>clearTimeout(t); lg.addEventListener('pointerdown',go); ['pointerup','pointerleave','pointercancel'].forEach(e=>lg.addEventListener(e,stop)); lg.style.webkitUserSelect='none'; lg.style.userSelect='none'; })();
+staticText(); renderHome(); hero.start(); renderChips(); offReady(); if(window.OA_PRO){ OA_PRO.badge($('oaBadge')); OA_PRO.daily(); } (()=>{ const lg=document.querySelector('.nf-logo'); if(!lg||!window.OA_PRO) return; let t=0, x0=0, y0=0; // hidden test trigger: hold the logo ~2s (works with Android long-press too)
+  const fire=()=>{ clearTimeout(t); t=0; try{ navigator.vibrate&&navigator.vibrate(30); }catch(_e){} OA_PRO.sheet(''); };
+  const go=(x,y)=>{ if(t) return; x0=x; y0=y; t=setTimeout(fire,2000); }, stop=()=>{ clearTimeout(t); t=0; };
+  lg.addEventListener('touchstart',e=>{ const p=e.touches[0]; go(p.clientX,p.clientY); },{passive:true});
+  lg.addEventListener('touchmove',e=>{ const p=e.touches[0]; if(Math.hypot(p.clientX-x0,p.clientY-y0)>30) stop(); },{passive:true});
+  lg.addEventListener('touchend',stop);
+  lg.addEventListener('mousedown',e=>go(e.clientX,e.clientY)); ['mouseup','mouseleave'].forEach(e=>lg.addEventListener(e,stop));
+  lg.addEventListener('contextmenu',e=>e.preventDefault()); lg.addEventListener('selectstart',e=>e.preventDefault());
+  Object.assign(lg.style,{webkitUserSelect:'none',userSelect:'none',webkitTouchCallout:'none',touchAction:'manipulation',cursor:'default'}); })();
 /* ---------- intro: Ya Ya Games → Offline Arcade (once per app launch) ---------- */
 (()=>{ const el=$('intro'); let seen=false; try{ seen=sessionStorage.getItem('oa-intro')==='1'; sessionStorage.setItem('oa-intro','1'); }catch(e){}
   if(seen||new URLSearchParams(location.search).has('nointro')) return; el.hidden=false;
