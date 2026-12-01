@@ -250,7 +250,7 @@ function hud() { $('coinTxt').textContent = '🪙 ' + coins; $('hearts').textCon
 
 /* ---------- flow ---------- */
 function clearAll() { groups.forEach(g => g.ppl.forEach(d => { room.remove(d.g); if (d.plateObj && d.plateObj.parent) d.plateObj.parent.remove(d.plateObj); if (d.bub) d.bub.remove(); })); groups = []; tables.forEach(tb => { tb.group = null; tb.dirty.forEach(p => p.parent && p.parent.remove(p)); tb.dirty = []; if (tb.tag) { tb.tag.remove(); tb.tag = null; } }); ov.innerHTML = ''; pass = Array(NSLOT).fill(null); kq = []; renderPass(); }
-function play(i) { L = level(i); clearAll(); buildWaiter(); tables.forEach((tb, k) => tb.g.visible = k < L.tables); coins = 0; hearts = 3; served = 0; angry = 0; t = 0; spawnT = 1.2; tutStep = L.i === 0 ? 0 : 9; tip('');
+function play(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('chef',i))return;}catch(_e){} L = level(i); clearAll(); buildWaiter(); tables.forEach((tb, k) => tb.g.visible = k < L.tables); coins = 0; hearts = 3; served = 0; angry = 0; t = 0; spawnT = 1.2; tutStep = L.i === 0 ? 0 : 9; tip('');
   state = 'play'; $('title').hidden = true; $('endSheet').hidden = true; $('hud').hidden = $('goal').hidden = $('pass').hidden = $('hands').hidden = false; $('lvName').textContent = `${W.R.e} ${T('משמרת', 'Shift')} ${i + 1}`; renderPass(); layoutCarry(); hud(); fit();
   A.startMusic({ chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]], bpm: 132, lead: true, kick: true, vol: .75 });
   tutOn = i === 0; tutSpawned = 0;

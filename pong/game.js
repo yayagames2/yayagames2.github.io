@@ -317,7 +317,7 @@ function chalEvent(k, side) { if (!B.live) return; if (k === 'table') { sfxBounc
 
 /* ================= FLOW ================= */
 let pendTour = null;
-function startGame(chal) { $('title').hidden = true; $('endSheet').hidden = true; $('hud').hidden = false; $('sub').hidden = true; $('rally').hidden = true; TGT.forEach(g => g.visible = false); machine.visible = false; CH = null; ap.visible = true; OP.g.visible = true; ball.visible = true; A.ac();
+function startGame(chal) { try{var _P=parent!==window&&parent.OA_PRO;if(!chal&&S.mode==='tour'&&_P&&!_P.mode('pong','career'))return;}catch(_e){} $('title').hidden = true; $('endSheet').hidden = true; $('hud').hidden = false; $('sub').hidden = true; $('rally').hidden = true; TGT.forEach(g => g.visible = false); machine.visible = false; CH = null; ap.visible = true; OP.g.visible = true; ball.visible = true; A.ac();
   if (S.mode === 'chal') { startChal(chal != null ? chal : S.chalSel || 0); hint(T('החזירו את הכדור אל המטרות! החליקו למעלה דרך הכדור', 'Return the ball onto the targets! Swipe up through the ball')); setTimeout(() => hint(''), 3500); return; }
   if (S.mode === 'tour') { const tr = TOURS[S.tour], rd = S.round || 0; const o = OPP[(S.tour * 3 + rd + 2) % OPP.length]; newMatch({ lv: LV[tr.lv[rd]], names: [T('אתה', 'You'), o[0]], flag: o[1], to: tr.pts[rd], label: `${tr.e} ${ROUNDS[rd]}` }); loadOpp(o[2]); }
   else { const o = OPP[(S.wins + S.lvl) % OPP.length]; newMatch({ lv: LV[S.lvl], names: [T('אתה', 'You'), o[0]], flag: o[1], to: S.short ? 7 : 11, label: LV[S.lvl].n }); loadOpp(o[2]); }

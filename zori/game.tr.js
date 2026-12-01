@@ -683,7 +683,7 @@ const inp = { x: 0, y: 0, jump: false, jumpHeld: false, throw: false };
 const keys = {};
 let state = 'title', curLevel = 0;
 
-function startLevel(i) {
+function startLevel(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('zori',i))return;}catch(_e){}
   curLevel = i; stones.length = 0; bursts.length = 0; buildLevel(i); const d = D();
   P.hearts = d.hearts; P.lives = d.lives; P.fruit = 0; P.letters = 0; P.time = 0; P.cp = W.spawn.clone();
   respawn(true); state = 'play';

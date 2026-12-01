@@ -181,7 +181,7 @@ function renderTitle() { $('tabs').innerHTML = TIERS.map((t, k) => `<button data
   let h = ''; for (let j = 0; j < 10; j++) { const i = tab * 10 + j, un = unlocked(i), st = S.stars[i] || 0; h += `<button class="lb ${un ? '' : 'lock'}" data-i="${i}" ${un ? '' : 'disabled'}>${un ? i + 1 : '🔒'}<small>${un ? starsHTML(st) : ''}</small></button>`; } $('lgrid').innerHTML = h; }
 $('tabs').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; A.ac(); tab = +b.dataset.k; S.tier = tab; S.save(); renderTitle(); };
 $('lgrid').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; A.ac(); play(+b.dataset.i); };
-function play(i) { CASE = gen(i); if (!CASE) { toast('…'); return; } zoomK = -1; phase = CASE.mode === 0 ? 'culprit' : 'liar'; sel = -1; hearts = 3; state = 'play'; buildSuspects(); $('labels').innerHTML = '';
+function play(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('liar',i))return;}catch(_e){} CASE = gen(i); if (!CASE) { toast('…'); return; } zoomK = -1; phase = CASE.mode === 0 ? 'culprit' : 'liar'; sel = -1; hearts = 3; state = 'play'; buildSuspects(); $('labels').innerHTML = '';
   $('title').hidden = true; $('winSheet').hidden = true; $('hud').hidden = $('case').hidden = $('panel').hidden = false;
   $('lvName').textContent = T('תיק ', 'Case ') + (i + 1); const cr = CASE.crime; CASE_CR = cr; $('caseT').textContent = cr[3] + ' ' + (EN ? `Who ${cr[2]}?` : `מי ${cr[0]}?`) + (CASE.mode ? ' ' + T('רק אחד מהחשודים משקר.', 'Only one suspect is lying.') : '');
   $('caseE').hidden = false; $('caseE').textContent = '🔍 ' + (EN ? cr[7] : cr[6]);

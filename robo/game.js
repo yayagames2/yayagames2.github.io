@@ -175,7 +175,7 @@ const P = [0, 1].map(() => ({ en: 5, deck: [], hand: [], next: null }));
 function newDeck(team) { let d = team === 1 && G.mode === 'cpu' ? [...BASE, ...['medic', 'turret', 'titan'].filter(k => S.tro >= CARDS[k].unlock - 100)] : [...BASE, ...['medic', 'turret', 'titan'].filter(unlocked)]; d = d.sort(() => Math.random() - .5); return d; }
 function drawCard(p) { const k = p.deck.shift(); p.deck.push(k); return k; }
 let shake = 0;
-function start() { A.ac(); clearMatch(); const ai = arenaOf(S.tro); buildArena(ai); G = { mode: S.mode, t: 180, over: 0, crowns: [0, 0], ot: 0, ruins: [], cpuT: 2, x2: false };
+function start() { A.ac(); clearMatch(); const ai = arenaOf(S.tro); try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('robo',ai))return;}catch(_e){} buildArena(ai); G = { mode: S.mode, t: 180, over: 0, crowns: [0, 0], ot: 0, ruins: [], cpuT: 2, x2: false };
   for (const [team, s] of [[0, 1], [1, -1]]) { mkTower(team, -BX, s * 11, 0); mkTower(team, BX, s * 11, 0); mkTower(team, 0, s * 14, 1); }
   for (const t of [0, 1]) { const p = P[t]; p.en = 5; p.deck = newDeck(t); p.hand = [drawCard(p), drawCard(p), drawCard(p), drawCard(p)]; p.next = drawCard(p); } sel = [null, null];
   $('title').hidden = true; $('endS').hidden = true; $('top').hidden = false; $('quit').hidden = false; $('h0').hidden = false; $('h1').hidden = G.mode !== '2p'; renderHands(); updTop(); fit(); state = 'play';

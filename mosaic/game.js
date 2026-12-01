@@ -153,7 +153,7 @@ function clampView() { const a = area(), w = G.W * view.s; const m = 60; if (w <
 function paintRegion(l, rgb) { const d = img.data; for (let k = G.off[l]; k < G.off[l + 1]; k++) { const p = G.pix[k] * 4; d[p] = rgb[0]; d[p + 1] = rgb[1]; d[p + 2] = rgb[2]; d[p + 3] = 255; } }
 function putReg(l) { const b = G.regs[l].b; imgX.putImageData(img, 0, 0, b[0], b[1], b[2] - b[0] + 1, b[3] - b[1] + 1); }
 function regColor(l) { const g = G.regs[l]; return filled[l] ? G.pal[g.col].rgb : g.col === sel ? HL : BLANK; }
-function openPic(i) { pi = i; pic = PICS[i]; $('loading').hidden = false; state = 'load';
+function openPic(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('mosaic',i))return;}catch(_e){} pi = i; pic = PICS[i]; $('loading').hidden = false; state = 'load';
   setTimeout(() => { G = finishGen(gen(pic, SZ, densOf(pic))); filled = new Uint8Array(G.R); order = (S.prog[pic.id] || []).filter(l => l < G.R); order.forEach(l => filled[l] = 1); S.th[pic.id + '_n'] = G.R;
     imgC = document.createElement('canvas'); imgC.width = imgC.height = G.W; imgX = imgC.getContext('2d'); img = imgX.createImageData(G.W, G.W);
     colLeft = G.pal.map(() => 0); G.regs.forEach((g, l) => { if (!filled[l]) colLeft[g.col]++; }); sel = colLeft.findIndex(n => n > 0); if (sel < 0) sel = 0;

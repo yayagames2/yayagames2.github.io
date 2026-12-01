@@ -72,7 +72,7 @@ function mkBall(i, j, sp, land) { const th = THEMES[LV.theme]; let m;
 let LV = LEVELS[0], state = 'title', lives = 3, score = 0, trail = [], lastLand = [0, 0], pct = 0, fills = [], freeze = 0, slow = 0, itemT = 8, deaths = 0, levelScore = 0, interior = 1;
 const cell = (i, j) => (i < 0 || j < 0 || i >= W || j >= H) ? LAND : grid[j * W + i];
 function setCell(i, j, v) { grid[j * W + i] = v; touch(i, j); }
-function startLevel(n, demo) {
+function startLevel(n, demo) { try{var _P=parent!==window&&parent.OA_PRO;if(!demo&&_P&&!_P.level('claim',n))return;}catch(_e){}
   LV = LEVELS[n]; const port = innerWidth < innerHeight * .95; W = port ? 20 : 32; H = port ? 30 : 20; grid = new Uint8Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (i < 2 || j < 2 || i >= W - 2 || j >= H - 2) grid[j * W + i] = LAND; interior = (W - 4) * (H - 4);
   balls.forEach(b => world.remove(b.m)); crawlers.forEach(b => world.remove(b.m)); items.forEach(it => world.remove(it.m)); balls = []; crawlers = []; items = []; trail = []; fills = []; freeze = slow = 0; itemT = 9; deaths = 0; levelScore = 0;

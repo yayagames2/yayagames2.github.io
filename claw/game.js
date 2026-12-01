@@ -294,7 +294,7 @@ let state = 'title';
 function renderMachines() { $('machines').innerHTML = MACH.map((M, k) => { const un = unlocked(k); const got = M.toys.filter(t => S.got[t.id]).length;
   return `<button class="mb ${un ? '' : 'lock'}" data-k="${k}"><i>${un ? M.ic : '🔒'}</i><span><b>${M.n}</b><small>${S['beat' + k] ? `🏆 ${T('נוצחה!', 'Beaten!')} · ${got}/10` : `${got}/${GOAL} ${T('בובות לניצחון', 'to beat it')}`}</small></span></button>`; }).join(''); }
 $('machines').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; A.ac(); const k = +b.dataset.k; if (!unlocked(k)) { A.tone(160, .2, 'square', .05); return; } openMachine(k); };
-function openMachine(k) { mi = k; S.mach = k; S.save(); buildCabinet(k); fillMachine(k); clawPos = HOME(); phase = 'ready'; state = 'play'; $('title').hidden = true; $('hud').hidden = $('ctrl').hidden = false; hud();
+function openMachine(k) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('claw',k))return;}catch(_e){} mi = k; S.mach = k; S.save(); buildCabinet(k); fillMachine(k); clawPos = HOME(); phase = 'ready'; state = 'play'; $('title').hidden = true; $('hud').hidden = $('ctrl').hidden = false; hud();
   if (!S.tut) { toast(T('לחצו PLAY, הזיזו את המתקן עם החצים ולחצו GRAB!', 'Press PLAY, move the claw with the arrows and hit GRAB!'), 4200); S.tut = 1; S.save(); } }
 function showTitle() { state = 'title'; A.allOff(); A.stopMusic(); $('title').hidden = false; $('hud').hidden = $('ctrl').hidden = $('timer').hidden = true; renderMachines(); }
 $('menuBtn').onclick = () => { if (phase !== 'ready' && phase !== 'aim') return; showTitle(); };

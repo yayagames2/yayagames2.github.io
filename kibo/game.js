@@ -367,7 +367,7 @@ function updCam(dt, snap) { const P = PL.p, port = innerWidth < innerHeight; cam
 
 /* ================= FLOW ================= */
 function respawn() { for (const n of nuts) lvG && lvG.remove(n.m); nuts.length = 0; for (const r of rings) lvG && lvG.remove(r.m); rings.length = 0; if (BS && BS.on && BS.st !== 'dead' && BS.st !== 'gone') { BS.st = 'attack'; BS.t = -1.5; BS.nt = 1; } const c = LV.cp; PL.p.set(c.x, c.y + .01, c.z); PL.v.set(0, 0, 0); PL.inv = 1.4; PL.deadT = 0; PL.onG = 1; PL.supH = c.y; PL.face = Math.PI; PL.spinT = 0; KB.root.scale.setScalar(1); KB.root.position.y = 0; KB.root.rotation.set(0, 0, 0); if (LV.chase) { bz = PL.p.z + 8; bH = c.y; } updCam(0, true); }
-function startLevel(i) { S.sel = i; S.save(); buildLevel(i); lives = 3; fruitN = 0; crateN = 0; playT = 0; PL.buddy = 0; LV.cp = { x: 0, z: -1.5, y: LV.rows[1].h }; respawn(); state = 'play';
+function startLevel(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('kibo',i))return;}catch(_e){} S.sel = i; S.save(); buildLevel(i); lives = 3; fruitN = 0; crateN = 0; playT = 0; PL.buddy = 0; LV.cp = { x: 0, z: -1.5, y: LV.rows[1].h }; respawn(); state = 'play';
   $('title').hidden = true; $('hud').hidden = false; $('ctl').hidden = !isTouch; ['endS', 'pauseS', 'overS'].forEach(id => $(id).hidden = true); updHud();
   big(LEVELS[i].ic + ' ' + LEVELS[i].n, T('שלב ', 'Level ') + (i + 1), 1800); A.startMusic({ chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]], bpm: LV.chase ? 140 : 116, lead: true, vol: .38 }); }
 function win() { state = 'win'; endT = 0; sfx.win(); A.voice('yay', 1.3); confettiAt(PL.p); buzz([20, 30, 20]); }

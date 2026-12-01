@@ -213,7 +213,7 @@ function renderTitle() { $('tabs').innerHTML = TIERS.map((t, k) => `<button data
   let h = ''; for (let j = 0; j < 10; j++) { const i = tab * 10 + j, un = unlocked(i), st = S.stars[i] || 0; h += `<button class="lb ${un ? '' : 'lock'} ${LV && LV.i === i ? 'cur' : ''}" data-i="${i}" ${un ? '' : 'disabled'}>${un ? i + 1 : '🔒'}<small>${un ? starsHTML(st) : ''}</small></button>`; } $('lgrid').innerHTML = h; }
 $('tabs').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; A.ac(); A.tone(660, .05, 'triangle', .06); tab = +b.dataset.k; S.tier = tab; S.save(); renderTitle(); loadLevel(tab * 10); state = 'title'; };
 $('lgrid').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; A.ac(); play(+b.dataset.i); };
-function play(i) { if (!LV || LV.i !== i || state === 'won') loadLevel(i); state = 'play'; $('title').hidden = true; $('winSheet').hidden = true; $('hud').hidden = false;
+function play(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('jam',i))return;}catch(_e){} if (!LV || LV.i !== i || state === 'won') loadLevel(i); state = 'play'; $('title').hidden = true; $('winSheet').hidden = true; $('hud').hidden = false;
   if (i === 0 && !S.tut) { toast(T('גררו את המכוניות קדימה ואחורה – פנו דרך לאדומה!', 'Drag cars back and forth – clear a way for the red one!'), 4200); S.tut = 1; S.save(); } }
 function showTitle() { state = 'title'; $('title').hidden = false; $('hud').hidden = true; $('winSheet').hidden = true; renderTitle(); }
 $('mapBtn').onclick = () => { tab = LV.tier; showTitle(); };

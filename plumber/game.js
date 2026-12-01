@@ -603,7 +603,7 @@ function renderTitle() {
 }
 $('tabs').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; ac(); sfx.pick(); tabTier = +b.dataset.k; SAVE.tier = tabTier; store(); renderTitle(); if (!LVL || LVL.tier !== tabTier) loadLevel(tabTier * 6); };
 $('lgrid').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; ac(); startMusic(); sfx.pick(); play(+b.dataset.i); };
-function play(i) { if (!LVL || LVL.i !== i || state === 'won') loadLevel(i); else { /* keep */ } state = 'play'; $('title').hidden = true; $('winSheet').hidden = true; $('hud').hidden = $('dock').hidden = false; $('goBtn').disabled = false;
+function play(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('ron',i))return;}catch(_e){} if (!LVL || LVL.i !== i || state === 'won') loadLevel(i); else { /* keep */ } state = 'play'; $('title').hidden = true; $('winSheet').hidden = true; $('hud').hidden = $('dock').hidden = false; $('goBtn').disabled = false;
   if (i === 0 && !SAVE.tut) { toast(T('לחצו על צינור כדי לסובב אותו – חברו את רון לאסלה!', 'Tap a pipe to rotate it – connect Ron to the toilet!'), 4200); SAVE.tut = 1; store(); }
   else if (LVL.place && !SAVE.tutP) { toast(T('בחרו חלק מהארגז ולחצו על משבצת ריקה. לחיצה ארוכה מחזירה אותו', 'Pick a part, tap an empty spot. Long-press to take it back'), 4600); SAVE.tutP = 1; store(); }
   else if (LVL.targets.length > 1) toast(T('שני לקוחות! המים צריכים להגיע לשניהם', 'Two customers! The water must reach both'), 3500);

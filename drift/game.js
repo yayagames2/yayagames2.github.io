@@ -249,7 +249,7 @@ function stepRivals(dt) { if (!RIV.length) return; const n = TRK.n, Tn = TRK.T, 
       r.bt -= dt; if (r.bt <= 0 && state === 'play') { r.bt = .6; A.noise(.18, 'lowpass', 500, 1, .12); buzz(30); r.v *= .92; } } }
   placeRivals(dt); }
 const myPlace = () => 1 + RIV.filter(r => r.done || (r.s - 2) > car.prog).length;
-function start() { A.ac(); camera.clearViewOffset(); S.ev = ev; S.save(); $('loading').hidden = false; setTimeout(() => { buildTrack(EVENTS[ev]); newCar(); makeRivals(); for (const gg of GIFTS) { gg.got = 0; gg.g.visible = true; }
+function start() { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('drift',ev))return;}catch(_e){} A.ac(); camera.clearViewOffset(); S.ev = ev; S.save(); $('loading').hidden = false; setTimeout(() => { buildTrack(EVENTS[ev]); newCar(); makeRivals(); for (const gg of GIFTS) { gg.got = 0; gg.g.visible = true; }
   raceT = 0; lap = 0; score = 0; gifts = 0; $('loading').hidden = true; $('title').hidden = true; $('hud').hidden = false; $('spd').hidden = false; $('mini').hidden = false; $('cL').hidden = $('cR').hidden = false; $('bGas').hidden = !!S.assist; $('endSheet').hidden = true; updHud();
   state = 'count'; cdT = 3.2; A.loopTone('eng', 'sawtooth', 60, .028); A.loopTone('eng2', 'square', 120, .007); A.loopOn('scr', 'bandpass', 1900, 3, .0001); A.startMusic({ chords: [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 43, 47]], bpm: 122, kick: true, vol: .55, lead: true });
   if (!S.tut) { S.tut = 1; S.save(); setTimeout(() => toast(T('◀▶ היגוי · לחצו DRIFT בתוך הפנייה והחזיקו ◀▶ – ככה מחליקים! 🔥', '◀▶ steer · tap DRIFT in a corner and hold ◀▶ to slide! 🔥'), 5200), 3300); } }, 40); }

@@ -17,6 +17,7 @@ ls.setItem(K,'pending'); window.OA_LEAVING=1; location.replace('https://'+O+'/?o
 <script>/* founding players: remember (on this device only) the day the app was first opened */try{if(!window.OA_LEAVING&&!localStorage.getItem('oa-first'))localStorage.setItem('oa-first',new Date().toISOString().slice(0,10));}catch(e){}</script>
 <meta charset="utf-8">
 <script src="lib/i18n.js"></script>
+<script src="lib/pro.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#140f2e">
 <title>Offline Arcade</title>
@@ -442,6 +443,7 @@ html{background:var(--base)}
     <div class="nf-hc"><div class="nf-badge" id="heroBadge"></div><h1 id="heroT"></h1><div class="nf-meta" id="heroMeta"></div><p id="heroD"></p>
       <div class="nf-hb"><button class="nf-play" id="heroPlay"></button><button class="nf-info" id="heroInfo"></button></div><div class="nf-hdots" id="heroDots"></div></div></div>
   <div class="nf-off" id="offStrip"></div>
+  <div style="display:flex;justify-content:center;margin:6px 0 2px"><button id="oaBadge" hidden></button></div>
   <div class="nf-filt" id="filt"><div class="fbar"><label class="srch"><span>🔍</span><input id="q" type="search" autocomplete="off"><button id="qx" hidden>✕</button></label><button class="vbtn" id="viewBtn"></button></div><div class="fchips" id="fchips"></div></div>
   <div id="results" hidden></div>
   <div id="rows"></div>
@@ -579,7 +581,7 @@ const G2048={ id:'2048', name:'2048', ic:'🔢', cls:'c-2048', desc:L('מחלי�
 const GSUD={ id:'sudoku', name:L('סודוקו','Sudoku'), ic:'🧩', cls:'c-sudoku', desc:L('שלוש רמות קושי, לוח חדש בכל פעם','Three levels, a fresh board every time'), tag:L('חשיבה','Brain'),
   bestTxt:()=>S.b_sud_e?'🏆 '+fmtT(S.b_sud_e):'',
   mount(el){ pills([[L('זמן','Time'),'sT','0:00'],[L('טעויות','Mistakes'),'sM','0/3']]);
-    const lvl=S.sudLvl||'e';
+    const lvl=(window.OA_PRO&&!OA_PRO.full())?'e':(S.sudLvl||'e');
     el.innerHTML=`<div class="seg" id="lv"><button data-l="e">${L('קל','Easy')}</button><button data-l="m">${L('בינוני','Medium')}</button><button data-l="h">${L('קשה','Hard')}</button></div>
       <div class="sud" id="sb"></div><div class="npad" id="np"></div><div class="row"><button class="btn" id="er">⌫ ${L('מחק','Erase')}</button><button class="btn" id="hint">💡 ${L('רמז','Hint')}</button><button class="btn pri" id="nw">${L('לוח חדש','New board')}</button></div>`;
     const sb=el.querySelector('#sb'), np=el.querySelector('#np'); let sol, puz, cur, sel=-1, mist=0, t0=0, timer=0, done=false, level=lvl;
@@ -596,7 +598,7 @@ const GSUD={ id:'sudoku', name:L('סודוקו','Sudoku'), ic:'🧩', cls:'c-sud
         if(cur[i]&&cur[i]!==sol[i]) cls.push('bad'); html+=`<div class="${cls.join(' ')}" data-i="${i}">${cur[i]||''}</div>`; } sb.innerHTML=html;
       np.innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}" class="${cur.filter((v,i)=>v===n&&v===sol[i]).length>=9?'done':''}">${n}</button>`).join(''); }
     function tick(){ if(done) return; $('sT').textContent=fmtT((Date.now()-t0)/1000|0); }
-    function start(l){ level=l; S.sudLvl=l; save(); el.querySelectorAll('#lv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l)); sb.style.opacity=.4;
+    function start(l){ if(l!=='e'&&window.OA_PRO&&!OA_PRO.easy('sudoku',1)) l='e'; level=l; S.sudLvl=l; save(); el.querySelectorAll('#lv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l)); sb.style.opacity=.4;
       setTimeout(()=>{ puz=gen(l); cur=puz.slice(); sel=-1; mist=0; done=false; t0=Date.now(); $('sM').textContent='0/3'; sb.style.opacity=1; render(); tick(); },20); }
     function put(n){ if(done||sel<0||puz[sel]) return; ac(); if(n===0){ cur[sel]=0; render(); return; } cur[sel]=n;
       if(n!==sol[sel]){ mist++; $('sM').textContent=mist<0?'∞':mist+'/3'; SND.bad(); buzz(60); render(); if(mist>=3){ done=true; setTimeout(()=>popup('😅','3 '+L('טעויות','Mistakes')+'',L('לא נורא – נסה לוח חדש.','No worries – try a new board.'),[{t:L('לוח חדש','New board'),pri:1,f:()=>start(level)},{t:L('להמשיך בלי הגבלה','Continue without limit'),f:()=>{ done=false; mist=-99; $('sM').textContent='∞'; }}]),300); } return; }
@@ -648,7 +650,7 @@ const GMEM={ id:'memory', name:L('זיכרון','Memory'), ic:'🃏', cls:'c-mem
    ===================================================================== */
 const GC4={ id:'four', name:L('ארבע בשורה','Four in a Row'), ic:'🔴', cls:'c-four', desc:L('נגד המחשב או חבר על אותו מכשיר','Vs. the computer or a friend on one device'), tag:'2 '+L('שחקנים','players')+'',
   bestTxt:()=>S.c4w?'🏆 '+S.c4w+' '+L('ניצחונות','wins')+'':'',
-  mount(el){ const R=6, C=7; let mode=S.c4mode||'ai', lvl=S.c4lvl||'m';
+  mount(el){ const R=6, C=7; let mode=S.c4mode||'ai', lvl=S.c4lvl||'m'; if(lvl!=='e'&&window.OA_PRO&&!OA_PRO.full()) lvl='e';
     pills([['🟡 '+L('אתה','You')+'','w1',0],['🔴','w2',0]]);
     el.innerHTML=`<div class="seg" id="md"><button data-m="ai">🤖 ${L('נגד המחשב','Vs. computer')}</button><button data-m="2p">👥 ${L('שני שחקנים','2 players')}</button></div>
       <div class="seg" id="lv"><button data-l="e">${L('קל','Easy')}</button><button data-l="m">${L('בינוני','Medium')}</button><button data-l="h">${L('קשה','Hard')}</button></div>
@@ -684,7 +686,7 @@ const GC4={ id:'four', name:L('ארבע בשורה','Four in a Row'), ic:'🔴',
         drop(c); busy=false; },420+Math.random()*300); }
     cols.onclick=e=>{ const x=e.target.closest('[data-c]'); if(!x||over||busy) return; if(mode==='ai'&&turn===1) return; ac(); if(drop(+x.dataset.c)&&!over&&mode==='ai'&&turn===1) aiMove(); };
     el.querySelector('#md').onclick=e=>{ const x=e.target.closest('[data-m]'); if(!x) return; mode=x.dataset.m; S.c4mode=mode; save(); wins=[0,0]; first=0; SND.tap(); start(); };
-    el.querySelector('#lv').onclick=e=>{ const x=e.target.closest('[data-l]'); if(!x) return; lvl=x.dataset.l; S.c4lvl=lvl; save(); SND.tap(); first=0; start(); };
+    el.querySelector('#lv').onclick=e=>{ const x=e.target.closest('[data-l]'); if(!x) return; lvl=x.dataset.l; if(lvl!=='e'&&window.OA_PRO&&!OA_PRO.easy('four',1)) lvl='e'; S.c4lvl=lvl; save(); SND.tap(); first=0; start(); };
     el.querySelector('#nw').onclick=()=>{ SND.tap(); start(); };
     start(); },
   unmount(){} };
@@ -806,7 +808,7 @@ const GSOL={ id:'solitaire', name:L('סוליטר','Solitaire'), ic:'🂡', cls:
 const GMINE={ id:'mines', name:L('שולה המוקשים','Minesweeper'), ic:'💣', cls:'c-mine', desc:L('מגלים את כל המשבצות בלי לעלות על מוקש','Reveal every square without hitting a mine'), tag:L('חשיבה','Brain'),
   bestTxt:()=>S.b_mine_e?'🏆 '+fmtT(S.b_mine_e):'',
   mount(el){ pills([[L('מוקשים','Mines'),'mnL',0],[L('זמן','Time'),'mnT','0:00']]);
-    const LV={e:[9,9,10],m:[10,14,24],h:[12,18,42]}; let lv=S.mineLv||'e', flagMode=false;
+    const LV={e:[9,9,10],m:[10,14,24],h:[12,18,42]}; let lv=S.mineLv||'e', flagMode=false; if(lv!=='e'&&window.OA_PRO&&!OA_PRO.full()) lv='e';
     el.innerHTML=`<div class="seg" id="ml"><button data-l="e">${L('קל','Easy')}</button><button data-l="m">${L('בינוני','Medium')}</button><button data-l="h">${L('קשה','Hard')}</button></div>
       <div class="mn" id="mb"></div><div class="row"><button class="btn" id="mf">⛏️ ${L('חפירה','Dig')}</button><button class="btn pri" id="mn">${L('משחק חדש','New game')}</button></div><div class="msg" id="mm"></div>`;
     const mb=el.querySelector('#mb'); let C,R,N,mine,adj,open,flag,first,over,left,t0,timer,cells;
@@ -835,7 +837,7 @@ const GMINE={ id:'mines', name:L('שולה המוקשים','Minesweeper'), ic:'�
     mb.onpointerup=e=>{ clearTimeout(lp); if(lpDone||lpI<0) return; if(flagMode&&!open[lpI]) toggleFlag(lpI); else dig(lpI); lpI=-1; };
     mb.oncontextmenu=e=>e.preventDefault();
     el.querySelector('#mf').onclick=()=>{ flagMode=!flagMode; el.querySelector('#mf').textContent=flagMode?'🚩 '+L('מצב דגל','Flag mode'):'⛏️ '+L('חפירה','Dig'); el.querySelector('#mf').classList.toggle('pri',flagMode); SND.tap(); };
-    el.querySelector('#ml').onclick=e=>{ const b=e.target.closest('[data-l]'); if(!b) return; lv=b.dataset.l; SND.tap(); start(); };
+    el.querySelector('#ml').onclick=e=>{ const b=e.target.closest('[data-l]'); if(!b) return; lv=b.dataset.l; if(lv!=='e'&&window.OA_PRO&&!OA_PRO.easy('mines',1)) lv='e'; SND.tap(); start(); };
     el.querySelector('#mn').onclick=()=>{ SND.tap(); start(); };
     this.cleanup=()=>clearInterval(timer); start(); },
   unmount(){ this.cleanup&&this.cleanup(); } };
@@ -973,7 +975,8 @@ document.addEventListener('click',e=>{ const fv=e.target.closest('[data-fav]'); 
 $('langBtn').onclick=()=>{ SND.tap(); $('langGrid').innerHTML=(window.OA_LANGS||['he','en']).map(l=>`<button data-lang="${l}" class="${l===LANG?'on':''}" dir="auto">${(window.OA_NAMES||{})[l]||l}</button>`).join(''); $('langSheet').hidden=false; };
 $('langSheet').onclick=e=>{ const b=e.target.closest('[data-lang]'); if(b){ setLang(b.dataset.lang); return; } if(e.target.id==='langSheet') $('langSheet').hidden=true; };
 $('muteBtn').onclick=()=>{ S.mute=!S.mute; save(); staticText(); if(!S.mute){ ac(); SND.tap(); } };
-function open(id){ const g=GAMES.find(x=>x.id===id); if(!g) return; gc('/game/'+id,g.name,1); S.recent=[{id,t:Date.now()},...(S.recent||[]).filter(r=>r.id!==id)].slice(0,12); save();
+let proT=0;
+function open(id){ const g=GAMES.find(x=>x.id===id); if(!g) return; if(window.OA_PRO){ if(OA_PRO.minutesLeft(id)===0){ OA_PRO.sheet('time'); return; } if(!OA_PRO.canOpen(id)) return; clearInterval(proT); if(OA_PRO.minutesLeft(id)>0) proT=setInterval(()=>{ if(OA_PRO.useMinute(id)<=0){ clearInterval(proT); history.state&&history.state.g?history.back():closeGame(); setTimeout(()=>OA_PRO.sheet('time'),300); } },60000); } gc('/game/'+id,g.name,1); S.recent=[{id,t:Date.now()},...(S.recent||[]).filter(r=>r.id!==id)].slice(0,12); save();
   if(g.frame){ const w=$('jetiWrap'); const old=w.querySelector('iframe'); if(old) old.remove(); const f=document.createElement('iframe'); showLoad(g); f.addEventListener('load',()=>setTimeout(hideLoad,650),{once:true}); clearTimeout(showLoad.t); showLoad.t=setTimeout(hideLoad,9000); f.src=EN&&!g.bi?g.frame.replace('.html','.'+(FRAME_LANGS.includes(LANG)?LANG:'en')+'.html'):g.frame; f.allow='autoplay; fullscreen'; w.appendChild(f); $('jetiBack').hidden=!!g.ownBack; w.hidden=false; sky.pause(); history.pushState({g:id},''); return; }
   active=g; $('home').hidden=true; $('game').hidden=false; $('gTitle').textContent=g.ic+' '+g.name; const body=$('gbody'); body.innerHTML=''; scrollTo(0,0); g.mount(body); history.pushState({g:id},''); $('helpBtn').hidden=!HELP[id]; if(HELP[id]&&!S['help_'+id]) setTimeout(()=>{ if(active===g) showHelp(id,1); },350); }
 
@@ -1008,7 +1011,7 @@ async function offReady(){ const el=$('offStrip'); const n=NG(); let ok=false, s
   if(!ok&&can&&offTries++<40) setTimeout(offReady,3000); }
 function showLoad(g){ const l=$('gLoad'); l.querySelector('img').src=POSTER(g.id); l.querySelector('b').textContent=g.name; l.hidden=false; l.classList.remove('out'); }
 function hideLoad(){ const l=$('gLoad'); if(l.hidden) return; l.classList.add('out'); setTimeout(()=>{ l.hidden=true; },350); }
-function closeGame(){ hideLoad(); if(!$('jetiWrap').hidden){ $('jetiWrap').hidden=true; const f=$('jetiWrap').querySelector('iframe'); f&&f.remove(); }
+function closeGame(){ clearInterval(proT); hideLoad(); setTimeout(()=>window.OA_PRO&&OA_PRO.daily(),800); if(!$('jetiWrap').hidden){ $('jetiWrap').hidden=true; const f=$('jetiWrap').querySelector('iframe'); f&&f.remove(); }
   if(active){ active.unmount(); active=null; } $('ov').hidden=true; $('game').hidden=true; $('home').hidden=false; renderHome(); sky.resume(); }
 $('backBtn').onclick=()=>{ SND.tap(); history.state&&history.state.g?history.back():closeGame(); };
 $('helpBtn').onclick=()=>{ SND.tap(); active&&showHelp(active.id); };
@@ -1038,7 +1041,7 @@ const sky=(()=>{ const c=$('sky'), x=c.getContext('2d'); let W=0,H=0,DPR=1,stars
 })();
 document.addEventListener('visibilitychange',()=>{ document.hidden?sky.pause():($('jetiWrap').hidden&&sky.resume()); });
 
-staticText(); renderHome(); hero.start(); renderChips(); offReady();
+staticText(); renderHome(); hero.start(); renderChips(); offReady(); if(window.OA_PRO){ OA_PRO.badge($('oaBadge')); OA_PRO.daily(); }
 /* ---------- intro: Ya Ya Games → Offline Arcade (once per app launch) ---------- */
 (()=>{ const el=$('intro'); let seen=false; try{ seen=sessionStorage.getItem('oa-intro')==='1'; sessionStorage.setItem('oa-intro','1'); }catch(e){}
   if(seen||new URLSearchParams(location.search).has('nointro')) return; el.hidden=false;
