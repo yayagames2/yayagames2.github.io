@@ -71,6 +71,8 @@ const BEARTALK = {
   nom: ['😋', '🤤', '😍', '🥰', '🤩'],
   hungry: [T('אני מת מרעב! מהר! 😫', 'I’m starving! Hurry! 😫'), T('הבטן שלי מקרקרת!! 🐻', 'My tummy is growling!! 🐻'), T('נוווו… מתי אוכלים? 🥺', 'Pleeease… when do we eat? 🥺')],
   fly: [T('אוי! זבוב! תפסו אותו! 🪰', 'Oh no! A fly! Catch it! 🪰'), T('זבוב על האוכל! הקישו עליו! 🪰', 'A fly on the food! Tap it! 🪰')],
+  mouse: [T('עכבר! הקישו עליו שיברח! 🐭', 'A mouse! Tap it to shoo it! 🐭'), T('אוי, עכבר קטן על השיש! 🐭', 'Eek, a little mouse on the counter! 🐭')],
+  mouseGot: [T('ביי ביי עכבר! 👋', 'Bye bye, mouse! 👋'), T('יופי! השיש נקי! ✨', 'Great! The counter is clean! ✨')],
   flyGot: [T('יש! גיבורים! 🦸', 'Yes! My heroes! 🦸'), T('בום! איזה זריזים! 💪', 'Boom! So quick! 💪')],
   y1: [T('טעים… אבל אפשר עוד יותר טוב 🙂', 'Tasty… but it can be even better 🙂'), T('לא רע! 😌', 'Not bad! 😌')],
 };
@@ -209,6 +211,26 @@ function flyOff(silent) { if (!FLY.on) return; FLY.on = false; if (FLY.g) scene.
 function flyTick(dt, t) { if (!FLY.on) return; FLY.t += dt; const g = FLY.g, k = FLY.t * 2.4 + FLY.ph; const p = V3(W.x + Math.sin(k) * .24 + Math.sin(k * 2.7) * .06, .2 + Math.sin(k * 1.9) * .07, W.z + Math.cos(k * 1.3) * .18); g.lookAt(p); g.position.lerp(p, Math.min(1, dt * 8)); g.userData.w.forEach((w, i) => w.rotation.y = (i ? 1 : -1) * Math.sin(t * 90) * .9);
   const l = A.loop('fly'); if (l && l.osc && A.ctx) l.osc.frequency.setTargetAtTime(200 + Math.sin(k * 3) * 40, A.ctx.currentTime, .05); if (FLY.t > 7) flyOff(); }
 function flyHit(e) { if (!FLY.on) return false; const a = toScr(FLY.g.position); if (Math.hypot(a.x - e.clientX, a.y - e.clientY) > Math.max(60, innerWidth * .12)) return false; const p = FLY.g.position.clone(); flyOff(true); A.noise(.12, 'lowpass', 900, 1, .35); big3('💥', 700); FX.burst(p, 14, [rgb('#ffd23a'), rgb('#ffffff')], 1, .02, .5, 1); S.coins += 3; S.save(); coinsUI(); toast('🪰 ' + T('תפסתם את הזבוב! +3 🪙', 'You got the fly! +3 🪙'), 1300); bearCheer(); bearSay(pick(BEARTALK.flyGot), 1500); buzz(30); return true; }
+
+// mouse surprise – a cheeky mouse scurries across the counter: tap it to shoo it away!
+const MOUSE = { on: false, g: null, t: 0, dir: 1, run: 0 };
+function mkMouse() { const g = new THREE.Group(); const fur = std('#9a9aa6', { roughness: .85 }), pink = std('#ff9db0', { roughness: .6 });
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.045, 16, 12), fur); b.scale.set(1, .75, 1.5); b.position.y = .034; g.add(b);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.03, 14, 10), fur); hd.scale.set(1, .9, 1.25); hd.position.set(0, .045, .07); g.add(hd);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(.008, 8, 6), pink); nose.position.set(0, .045, .108); g.add(nose);
+  for (const s2 of [-1, 1]) { const ear = new THREE.Mesh(new THREE.CircleGeometry(.02, 14), pink); ear.position.set(s2 * .022, .078, .06); ear.rotation.y = s2 * .3; g.add(ear); const eb = new THREE.Mesh(new THREE.CircleGeometry(.024, 14), fur); eb.position.set(s2 * .022, .078, .058); eb.rotation.y = s2 * .3; g.add(eb);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.006, 8, 6), std('#111', { roughness: .1 })); eye.position.set(s2 * .014, .056, .096); g.add(eye); }
+  const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0, .03, -.06), V3(.02, .05, -.11), V3(-.02, .07, -.15), V3(.01, .09, -.18)]), 16, .004, 6), pink); g.add(tail);
+  g.scale.setScalar(1.6); return g; }
+function mouseStart() { if (MOUSE.on || FLY.on || state !== 'cook' || !cur || cur.k === 'serve' || cur.k === 'taste') return; MOUSE.on = true; MOUSE.t = 0; MOUSE.run = 0; MOUSE.dir = Math.random() < .5 ? 1 : -1; MOUSE.g = MOUSE.g || mkMouse(); scene.add(MOUSE.g);
+  MOUSE.g.position.set(W.x - MOUSE.dir * .36, W.y, W.z + .12); bearSay(pick(BEARTALK.mouse), 1800); A.voice('huh', 1.5); setTimeout(() => { if (MOUSE.on) big3('🐭', 700); }, 200); }
+function mouseOff(silent) { if (!MOUSE.on) return; MOUSE.on = false; if (MOUSE.g) scene.remove(MOUSE.g); if (!silent) bearSay(T('הוא ברח עם פירור! 🧀', 'It ran off with a crumb! 🧀'), 1500); }
+function mouseTick(dt, t) { if (!MOUSE.on) return; MOUSE.t += dt; const g = MOUSE.g; const stop = Math.sin(MOUSE.t * 2.2) > .55; if (MOUSE.run) MOUSE.run += dt;
+  const sp = MOUSE.run ? 1.6 : stop ? 0 : .11; g.position.x += MOUSE.dir * sp * dt; g.position.z = W.z + .12 + Math.sin(MOUSE.t * 3) * .05; g.rotation.y = MOUSE.dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.rotation.y += Math.sin(MOUSE.t * 3) * .25;
+  g.position.y = W.y + (sp ? Math.abs(Math.sin(t * 22)) * .01 : 0); if (stop && !MOUSE.run) g.children[1].rotation.x = Math.sin(t * 18) * .12;
+  if (MOUSE.t > 8 || Math.abs(g.position.x - W.x) > .5) mouseOff(!!MOUSE.run); }
+function mouseHit(e) { if (!MOUSE.on || MOUSE.run) return false; const a = toScr(MOUSE.g.position); if (Math.hypot(a.x - e.clientX, a.y - e.clientY) > Math.max(60, innerWidth * .12)) return false;
+  MOUSE.run = .01; MOUSE.dir = a.x < innerWidth / 2 ? -1 : 1; A.tone(1800, .08, 'square', .05); A.tone(2300, .08, 'square', .05, .09); big3('💨', 700); S.coins += 3; S.save(); coinsUI(); toast('🐭 ' + T('הברחתם את העכבר! +3 🪙', 'You shooed the mouse! +3 🪙'), 1300); bearCheer(); bearSay(pick(BEARTALK.mouseGot), 1500); buzz(30); return true; }
 const POKE = { n: 0, t: 0, last: '' };
 function hitBear(e) { setRay(e); return ray.intersectObject(B.g, true).length > 0; }
 function pokeBear() { const now = performance.now() / 1000; POKE.n = now - POKE.t < 1.1 ? POKE.n + 1 : 1; POKE.t = now; B.poke = .35; buzz(15); if (state === 'cook' && SNEAK.on) { sneakCaught(); return; }
@@ -385,7 +407,7 @@ function done(q = 1) { if (!cur || cur.fin) return; speedBonus(); HUN.v = Math.m
   FX.burst(W.clone().add(V3(0, .15, 0)), 18, [rgb('#ffd23a'), rgb('#ffffff'), rgb('#ff9a5a')], 1.3, .035, .7, 5); buzz(20);
   setTimeout(nextStep, cur.delay || 750); }
 function nextStep() { if (cur && cur.end) cur.end(); RUN.i++; if (RUN.i >= RUN.steps.length) return; startStep(); }
-function startStep() { if (RUN.i === RUN.sneakAt) setTimeout(sneakStart, 1400); if (RUN.flyAt.includes(RUN.i)) setTimeout(flyStart, 2200 + Math.random() * 1500); cur = Object.assign({ fin: false, t: 0 }, RUN.steps[RUN.i]()); dotsUI(); cur.start && cur.start(); if (cur.view) setView(cur.view, .8); else if (curView !== 'work') setView('work', .8); B.look.copy(W); }
+function startStep() { if (RUN.i === RUN.sneakAt) setTimeout(sneakStart, 1400); if (RUN.flyAt.includes(RUN.i)) setTimeout(RUN.flyAt.indexOf(RUN.i) === RUN.mouseIdx ? mouseStart : flyStart, 2200 + Math.random() * 1500); cur = Object.assign({ fin: false, t: 0 }, RUN.steps[RUN.i]()); dotsUI(); cur.start && cur.start(); setTimeout(() => { const ins = pin.querySelector('.inst span:last-child'); if (ins && state === 'cook' && !panel.hidden && !SNEAK.on && !FLY.on && !MOUSE.on) bearSay(ins.textContent, 2800); }, 450); if (cur.view) setView(cur.view, .8); else if (curView !== 'work') setView('work', .8); B.look.copy(W); }
 
 // --- crack an egg ---
 function stCrack(into) { let egg, taps = 0, anim = 0, halves = [], target, t1 = 0; const shells = []; return { k: 'crack',
@@ -471,7 +493,7 @@ const COOK = {
   egg: { e: '🍳', raw: '#ffffff', gold: '#ffffff', burnt: '#a07850', y: .06, rate: .16 },
 };
 const cookCol = (k, d) => { const c = COOK[k]; return d < .82 ? C(c.raw).lerp(C(c.gold), clamp(d / .82, 0, 1)) : C(c.gold).lerp(C(c.burnt), clamp((d - .9) / .5, 0, 1)); };
-function stFry(kind, flips = 1) { const K2 = COOK[kind]; let item, side = 0, d = [0, 0], fl = 0, flipping = 0, qs = [], hot = 0, burning = false; const band = [.68, .95], MX = 1.3; return { k: 'fry',
+function stFry(kind, flips = 1) { const K2 = COOK[kind]; const cue = [0, 0], warn = [0, 0]; let item, side = 0, d = [0, 0], fl = 0, flipping = 0, qs = [], hot = 0, burning = false; const band = [.68, .95], MX = 1.3; return { k: 'fry',
   mkItem() { item = new THREE.Group(); const m = K2.make(K2.raw); item.add(m); item.userData.m = m; item.position.set(W.x, K2.y + .2, W.z); ST.add(item); SFX.plop(); cur.item = item; },
   start() { const R = RUN.R; if (!R.pan) { newStation(); const s = mkStove(); s.position.copy(W); ST.add(s); const p = mkPan(); p.position.copy(W); ST.add(p); R.stove = s; R.pan = p; }
     if (kind === 'egg') item = R.egg.parent; else this.mkItem();
@@ -481,7 +503,7 @@ function stFry(kind, flips = 1) { const K2 = COOK[kind]; let item, side = 0, d =
   update(dt, t) { const R = RUN.R; hot = Math.min(1, hot + dt * 1.5); R.stove.userData.ring.material.opacity = hot * (.55 + Math.sin(t * 9) * .05); warm.position.copy(W).add(V3(0, .2, 0)); warm.intensity = hot * .6;
     if (!cur.fin) { if (!flipping && !burning) d[side] += dt * K2.rate; sizzle(true, .03 + Math.min(.08, d[side] * .07)); }
     if (item.position.y > (kind === 'egg' ? .0 : K2.y) && !flipping && kind !== 'egg') item.position.y = Math.max(K2.y, item.position.y - dt * 1.5);
-    const show = d[side]; setMeter(show / MX); const btn = $('flipB'); if (btn) btn.classList.toggle('blink', show >= band[0] && show <= band[1]);
+    const show = d[side]; setMeter(show / MX); const btn = $('flipB'); if (btn) btn.classList.toggle('blink', show >= band[0] && show <= band[1]); if (!cur.fin && !flipping && !burning) { if (show >= band[0] && !cue[side]) { cue[side] = 1; A.tone(988, .12, 'triangle', .09); A.tone(1319, .16, 'triangle', .09, .12); bearSay(fl < flips ? T('עכשיו! הופכים! 🍳', 'Now! Flip it! 🍳') : T('מוכן! מוציאים! 🍳', 'Ready! Take it out! 🍳'), 2200); setGuide('tap', () => { const b = $('flipB'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * .2 }; }); } if (show > band[1] + .08 && !warn[side]) { warn[side] = 1; bearSay(T('מהר! זה נשרף! 🔥', 'Quick! It’s burning! 🔥'), 1800); } }
     // colours: bottom side cooking shows on the rim; top shows the other side
     if (kind === 'egg') { const k = clamp(d[0] / .8, 0, 1); R.egg.userData.white.opacity = lerp(.55, 1, k); R.egg.userData.white.color.copy(d[0] > 1 ? C('#fff').lerp(C('#c89a6a'), clamp((d[0] - 1) / .4, 0, 1)) : C('#ffffff')); }
     else { const m = item.userData.m; if (m.userData.side !== m.userData.top) { m.userData.top.color.copy(cookCol(kind, fl ? d[0] : 0)); m.userData.side.color.copy(cookCol(kind, Math.max(d[0], d[1]) * .85)); } else m.userData.top.color.copy(cookCol(kind, fl ? d[0] : d[0] * .45)); }
@@ -492,7 +514,7 @@ function stFry(kind, flips = 1) { const K2 = COOK[kind]; let item, side = 0, d =
   burn() { burning = true; d[side] = 1.6; const c = item.getWorldPosition(V3()); for (let i = 0; i < 26; i++) FX.emit(c.clone().add(V3(rnd(-.12, .12), .04, rnd(-.12, .12))), V3(rnd(-.05, .05), rnd(.2, .45), rnd(-.05, .05)), rgb('#4a4a4a'), rnd(.07, .13), 1.6, -.05, .3, .99);
     oops(T('אוי! נשרף 🔥 מכינים חדש', 'Oh no! It burnt 🔥 Let’s make a new one'), '🔥');
     setTimeout(() => { if (cur.fin) return; const R = RUN.R; if (kind === 'egg') { const dg = R.egg.parent; dg.remove(R.egg); const fe = friedEgg(); dg.add(fe); R.egg = fe; SFX.plop(); } else { ST.remove(item); this.mkItem(); } d = [0, 0]; side = 0; fl = 0; qs = []; flipping = 0; item.rotation.x = 0; burning = false; }, 1700); },
-  act() { if (cur.fin || flipping || burning) return; A.ac(); const q = clamp(1 - Math.max(0, band[0] - d[side], d[side] - band[1]) * 2.6, .2, 1); qs.push(q); if (d[side] < band[0] - .25) { toast(T('עוד לא… חכו שיזהיב', 'Not yet… wait until it’s golden')); qs.pop(); return; }
+  act() { if (cur.fin || flipping || burning) return; A.ac(); setGuide(null); const q = clamp(1 - Math.max(0, band[0] - d[side], d[side] - band[1]) * 2.6, .2, 1); qs.push(q); if (d[side] < band[0] - .25) { toast(T('עוד לא… חכו שיזהיב', 'Not yet… wait until it’s golden')); qs.pop(); return; }
     if (q > .95) big3('👌', 700); else if (d[side] > band[1]) bearSay(T('קצת שרוף… 😬', 'A bit burnt… 😬'), 1300);
     if (fl < flips) { fl++; side = 1; flipping = .55; SFX.flip(); buzz(20); return; }
     sizzle(false); RUN.R.cooked[kind] = { d: [...d], top: cookCol(kind, d[0]).getHex(), bot: cookCol(kind, d[1]).getHex() }; done(qs.reduce((a, b) => a + b, 0) / qs.length); },
@@ -675,7 +697,7 @@ function biteMat(m) { if (!m || m.userData.bite) return; m.userData.bite = 1; m.
 function stServe() { let t = 0, ph = 0, bites = 0, idle = 0, foods = [], per = 1, shader = true, bc = V3(), Rf = .15; const NEED = 7;
   const PAT = [[-20, 1, .5], [-160, 1, .5], [25, .95, .48], [155, .95, .48], [-90, .7, .55], [80, .55, .55], [0, 0, 1.8]];
   return { k: 'serve', view: 'serve',
-  start() { const R = RUN.R; SNEAK.on = false; flyOff(true); panel.hidden = true; setGuide(null); BITE.uN.value = 0; if (R.dish.parent !== ST) { newStation(); ST.add(R.dish); R.dish.position.copy(W); } scene.attach(R.dish); cur.from = R.dish.position.clone(); cur.to = V3(0, 0, -.36); bearMood('hungry'); B.look.copy(R.dish.position); bearSay(T('זה בשבילי?! 🤩', 'Is that for me?! 🤩'), 1500); A.voice('wow', 1.6);
+  start() { const R = RUN.R; SNEAK.on = false; flyOff(true); mouseOff(true); panel.hidden = true; setGuide(null); BITE.uN.value = 0; if (R.dish.parent !== ST) { newStation(); ST.add(R.dish); R.dish.position.copy(W); } scene.attach(R.dish); cur.from = R.dish.position.clone(); cur.to = V3(0, 0, -.36); bearMood('hungry'); B.look.copy(R.dish.position); bearSay(T('זה בשבילי?! 🤩', 'Is that for me?! 🤩'), 1500); A.voice('wow', 1.6);
     const d = R.dish; shader = !(R.bowl && R.bowl.pieces && R.dish === R.bowl.g); foods = shader ? d.children.filter(c => !c.userData.plate) : [...R.bowl.pieces.children];
     if (shader) { BITE.uC.value.set(RUN.rec.id === 'pizza' ? '#f2d8a4' : RUN.rec.id === 'burger' ? '#f6dcae' : RUN.rec.id === 'hotdog' ? '#f0c890' : '#f2d496'); foods.forEach(f => f.traverse(o => { if (o.isMesh) { o.castShadow = false; (Array.isArray(o.material) ? o.material : [o.material]).forEach(biteMat); } })); }
     else { foods.forEach(f => { f.updateMatrixWorld(); f.userData.wy = f.getWorldPosition(V3()).y; }); foods.sort((a, b) => b.userData.wy - a.userData.wy); per = Math.max(1, Math.ceil(foods.length / NEED)); } },
@@ -748,9 +770,9 @@ const recUnlocked = i => i === 0 || S.stars[RECIPES[i - 1].id] > 0 || S.stars[RE
 
 /* ================= flow ================= */
 let state = 'title';
-function clearKitchen() { flyOff(true); BITE.uN.value = 0; if ($('hunger')) $('hunger').hidden = true; if (cur && cur.end && !cur.ended) { try { cur.ended = 1; cur.end(); } catch (e) { } } SNEAK.on = false; TW.length = 0; if (stOld) { scene.remove(stOld); stOld = null; } ST.clear(); ST.position.set(0, 0, 0); stK = 1; if (RUN && RUN.R.dish && RUN.R.dish.parent) RUN.R.dish.parent.remove(RUN.R.dish); A.allOff(); warm.intensity = 0; }
+function clearKitchen() { flyOff(true); mouseOff(true); BITE.uN.value = 0; if ($('hunger')) $('hunger').hidden = true; if (cur && cur.end && !cur.ended) { try { cur.ended = 1; cur.end(); } catch (e) { } } SNEAK.on = false; TW.length = 0; if (stOld) { scene.remove(stOld); stOld = null; } ST.clear(); ST.position.set(0, 0, 0); stK = 1; if (RUN && RUN.R.dish && RUN.R.dish.parent) RUN.R.dish.parent.remove(RUN.R.dish); A.allOff(); warm.intensity = 0; }
 function startRecipe(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('cub',i))return;}catch(_e){} const r = RECIPES[i]; clearKitchen(); $('title').hidden = true; $('bookSheet').hidden = true; $('resSheet').hidden = true; $('hud').hidden = false; state = 'cook';
-  RUN = { rec: r, idx: i, steps: r.steps(), i: 0, q: [], R: {} }; RUN.sneakAt = 1 + Math.floor(Math.random() * Math.max(1, RUN.steps.length - 3)); SNEAK.done = false; SNEAK.on = false; RUN.flyAt = [2 + Math.floor(Math.random() * 3), RUN.steps.length - 3 - Math.floor(Math.random() * 2)].filter(i => i !== RUN.sneakAt); HUN.v = 1; HUN.rate = 1 / (RUN.steps.length * 13); HUN.rumble = 0; COMBO.n = 0; $('hunger').hidden = false; hungerUI(); $('recT').textContent = r.e + ' ' + r.n; coinsUI(); bearMood('idle'); bearSay(pick(BEARTALK.hi), 1600); A.startMusic({ chords: [[53, 57, 60, 64], [50, 53, 57, 60], [55, 58, 62, 65], [48, 52, 55, 59]], bpm: 78, lead: true, vol: .55 });
+  RUN = { rec: r, idx: i, steps: r.steps(), i: 0, q: [], R: {} }; RUN.sneakAt = 1 + Math.floor(Math.random() * Math.max(1, RUN.steps.length - 3)); SNEAK.done = false; SNEAK.on = false; RUN.flyAt = [2 + Math.floor(Math.random() * 3), RUN.steps.length - 3 - Math.floor(Math.random() * 2)].filter(i => i !== RUN.sneakAt); RUN.mouseIdx = Math.random() < .5 ? 0 : 1; HUN.v = 1; HUN.rate = 1 / (RUN.steps.length * 13); HUN.rumble = 0; COMBO.n = 0; $('hunger').hidden = false; hungerUI(); $('recT').textContent = r.e + ' ' + r.n; coinsUI(); bearMood('idle'); bearSay(pick(BEARTALK.hi), 1600); A.startMusic({ chords: [[53, 57, 60, 64], [50, 53, 57, 60], [55, 58, 62, 65], [48, 52, 55, 59]], bpm: 78, lead: true, vol: .55 });
   setView('work', 1); startStep(); }
 function showResult(st) { state = 'result'; $('hunger').hidden = true; const r = RUN.rec; const prev = S.stars[r.id] || 0; const md = HUN.v > .5 ? ['🥇', 15, T('שף בזק! הדובי בכלל לא הספיק להיות רעב', 'Lightning chef! The cub barely got hungry')] : HUN.v > .2 ? ['🥈', 8, T('מהירים! עוד קצת ותקבלו זהב', 'Quick! A bit faster for gold')] : ['🥉', 3, T('הדובי היה ממש רעב – נסו מהר יותר!', 'The cub got really hungry – try faster!')]; const coins = st * 10 + (st > prev ? 10 : 0) + md[1]; S.coins += coins; S.stars[r.id] = Math.max(prev, st); S.cooked++; S.save(); coinsUI();
   const next = RUN.idx + 1 < RECIPES.length ? RUN.idx + 1 : -1; const newly = next >= 0 && prev === 0;
@@ -777,7 +799,7 @@ function showTitle() { clearKitchen(); state = 'title'; RUN = null; cur = null; 
   for (let i = 0; i < 6; i++) { const m = SPR.berries.make(); const a = i / 6 * TAU; m.position.set(Math.cos(a) * .06, .112, Math.sin(a) * .06); d.add(m); } d.position.set(.0, 0, -.28); ST.add(d); }
 
 /* ================= input ================= */
-stageEl.addEventListener('pointerdown', e => { A.ac(); if (state === 'cook' && flyHit(e)) return; if ((state === 'title' || (state === 'cook' && !(cur && (cur.k === 'serve' || cur.k === 'taste')))) && hitBear(e)) { pokeBear(); return; } ptr = { id: e.pointerId }; try { stageEl.setPointerCapture(e.pointerId); } catch (er) { } if (state === 'cook' && cur && cur.down) cur.down(e); });
+stageEl.addEventListener('pointerdown', e => { A.ac(); if (state === 'cook' && (flyHit(e) || mouseHit(e))) return; if ((state === 'title' || (state === 'cook' && !(cur && (cur.k === 'serve' || cur.k === 'taste')))) && hitBear(e)) { pokeBear(); return; } ptr = { id: e.pointerId }; try { stageEl.setPointerCapture(e.pointerId); } catch (er) { } if (state === 'cook' && cur && cur.down) cur.down(e); });
 stageEl.addEventListener('pointermove', e => { if (state === 'cook' && cur && cur.move) cur.move(e); if (state === 'cook' && cur && !cur.fin) { const p = onPlane(e, .05); if (p && ptr) B.look.lerp(p, .2); } });
 const upH = e => { if (state === 'cook' && cur && cur.up) cur.up(e); ptr = null; }; stageEl.addEventListener('pointerup', upH); stageEl.addEventListener('pointercancel', upH);
 
@@ -785,7 +807,7 @@ const upH = e => { if (state === 'cook' && cur && cur.up) cur.up(e); ptr = null;
 let last = performance.now();
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000) * (window.__fast || 1); last = now; const t = now / 1000;
   stationTick(dt); tweenTick(dt); if (state === 'cook' && cur) { cur.t += dt; cur.update && cur.update(dt, t); if (!ptr && !cur.fin && cur.item) B.look.lerp(cur.item.getWorldPosition(V3()), dt * 3); }
-  if (state === 'cook') { sneakTick(dt); flyTick(dt, t); hungerTick(dt); } bearTick(t, dt); bulbs.forEach((b, i) => b.material.color.setScalar(1.6 + Math.sin(t * 2 + i * 1.7) * .6).multiply(C(i % 3 === 0 ? '#ffd27a' : i % 3 === 1 ? '#ffb0a0' : '#fff0b0')));
+  if (state === 'cook') { sneakTick(dt); flyTick(dt, t); mouseTick(dt, t); hungerTick(dt); } bearTick(t, dt); bulbs.forEach((b, i) => b.material.color.setScalar(1.6 + Math.sin(t * 2 + i * 1.7) * .6).multiply(C(i % 3 === 0 ? '#ffd27a' : i % 3 === 1 ? '#ffb0a0' : '#fff0b0')));
   if (state === 'title' && ST.children[0]) ST.children[0].rotation.y += dt * .4;
   camUpdate(dt); placeBub(); guideTick(); FX.update(dt, -.2); A.tick(); E.render(); }
 
@@ -797,4 +819,4 @@ $('cookBtn').textContent = T('🍳 בואו נבשל!', '🍳 Let’s cook!'); $
 { const vb = $('voiceBtn'); const vu = () => vb.textContent = S.voice === 0 ? T('🔇 הדובי שותק', '🔇 Cub voice off') : T('🗣️ הדובי מדבר', '🗣️ Cub talks'); vu(); vb.onclick = () => { S.voice = S.voice === 0 ? 1 : 0; S.save(); vu(); if (S.voice) { pickVoice(); if (VOICE.v) speak(T('שלום! אני רעב!', 'Hi! I’m hungry!')); else toast(T('אין במכשיר הזה קול בעברית – הדובי ידבר בבועות', 'No voice for this language on this device – the cub talks in bubbles'), 2600); } }; }
 $('cookBtn').onclick = () => { A.ac(); SFX.pop(); showBook(); }; $('hatBtn').onclick = () => { A.ac(); SFX.pop(); showHats(); };
 setTimeout(() => { E.resize(); viewPose('title', CAM); CAM.k = 1; showTitle(); CAM.k = 1; $('loading').hidden = true; requestAnimationFrame(frame); window.__cubOK = true; }, 30);
-window.__cub = { flyStart, FLY, HUN, speak, pokeBear, sneakStart, SNEAK, VIEWS, setView, get state() { return state; }, get cur() { return cur; }, get RUN() { return RUN; }, startRecipe, RECIPES, B, S, done: q => done(q), onPlane, toScr, W };
+window.__cub = { flyStart, mouseStart, MOUSE, FLY, HUN, speak, pokeBear, sneakStart, SNEAK, VIEWS, setView, get state() { return state; }, get cur() { return cur; }, get RUN() { return RUN; }, startRecipe, RECIPES, B, S, done: q => done(q), onPlane, toScr, W };

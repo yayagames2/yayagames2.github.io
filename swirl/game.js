@@ -520,7 +520,7 @@ function guideTick() { const g = $('guide'); let x, y;
   g.hidden = false; g.className = G.kind; g.textContent = G.kind === 'tap' ? '👆' : '☝️'; g.style.left = x + 'px'; g.style.top = y + 'px'; }
 
 /* ================= flow ================= */
-function startGame(m) { mode = m; A.ac(); preloadGuest(); setTimeout(preloadGuest, 4000); if (ice) { ice.removeFromParent(); ice = null; } stand.visible = false; holder.visible = true; $('title').hidden = true; $('hud').hidden = false; updCoins(); build = { hop: S.hop.slice(), cone: 'waffle', spout: null, u: 0, done: false };
+function startGame(m) { mode = m; A.ac(); preloadGuest(); setTimeout(preloadGuest, 1500); setTimeout(preloadGuest, 6000); if (ice) { ice.removeFromParent(); ice = null; } stand.visible = false; holder.visible = true; $('title').hidden = true; $('hud').hidden = false; updCoins(); build = { hop: S.hop.slice(), cone: 'waffle', spout: null, u: 0, done: false };
   A.startMusic({ chords: [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]], bpm: 112, lead: true, kick: false, vol: .55 });
   if (m === 'cust') goOrder(); else { order = null; renderOrder(); goFill(); } }
 function nextCustomer() { build = { hop: S.hop.slice(), cone: 'waffle', spout: null, u: 0, done: false }; if (ice) { ice.removeFromParent(); ice = null; } goOrder(); }
@@ -532,7 +532,7 @@ function genOrder() { const lv = S.served; const fl = Object.keys(FLV).filter(k 
 function guestFanfare() { [0, 4, 7, 12, 16, 19].forEach((n, k) => A.tone(523 * Math.pow(2, n / 12), .18, 'triangle', .07, k * .09)); A.noise(.8, 'highpass', 5000, 1, .05, .5); toast(T('⭐ הופעת אורח! ⭐', '⭐ Guest star! ⭐'), 2500);
   setTimeout(() => { FX.burst(V3(KIDPOS.x, 1.9, KIDPOS.z), 70, CONFETTI, 2.6, .045, 1.8, 3); $('flash').style.opacity = .35; setTimeout(() => $('flash').style.opacity = 0, 120); }, 900); }
 function goOrder() { state = 'order'; hidePanel(); $('gauge').hidden = true; $('hold').hidden = true; stand.visible = false; setStep(T('לקוח חדש!', 'New customer!'), '');
-  const gs = readyGuests(); const guest = gs.length && (window.__forceGuest || S.served >= 1 && (S.served % 4 === 2 || Math.random() < .2)); makeKid(guest ? pick(gs) : pick(KIDS.filter(k => k !== kidD))); preloadGuest(); order = genOrder(); $('order').hidden = true; setView(guest ? 'kidG' : 'kid', 1.1, 0);
+  const gs = readyGuests(); const guest = gs.length && (window.__forceGuest || S.served >= 1 && Math.random() < .55); makeKid(guest ? pick(gs) : pick(KIDS.filter(k => k !== kidD))); preloadGuest(); order = genOrder(); $('order').hidden = true; setView(guest ? 'kidG' : 'kid', 1.1, 0);
   if (guest) guestFanfare(); A.tone(1568, .12, 'sine', .06); A.tone(2093, .25, 'sine', .06, .12);
   setTimeout(() => { if (state !== 'order') return; kid.setMood('happy'); setTimeout(() => kid && kid.setMood('smile'), 700); A.voice('yay', kidD.p);
     bubble(`${kidD.f ? T('⭐ אני ', '⭐ I’m ') + kidD.n + '! ' : ''}${pick(LINES.hi)}<div class="oc">${orderHTML(order).replace(/class="it[^"]*"/g, 'class="it"')}</div>`);
@@ -709,9 +709,9 @@ function scoreIt() { const why = []; let sc = 0; const made = madeFlavors();
   const tg = SIZES[order.size].u, d = build.u - tg; sc += 20 * clamp(1 - Math.abs(d) / 1.5, 0, 1); if (d < -.9) why.push(['sz', T('😢 כל כך קטנה?', '😢 So small?')]); else if (d > .9) why.push(['sz', T('😮 ענקית! לא אצליח לגמור', '😮 Huge! I can’t finish it')]);
   if (order.tops.length) { let have = 0; for (const k of order.tops) { const ok = (tops.cnt[k] || 0) >= (TOP[k].k === 'big' ? 1 : TOP[k].k === 'sau' ? 8 : 5); if (ok) have++; else why.push(['tp', T('חסר לי: ', 'Missing: ') + TOP[k].n]); } sc += 20 * have / order.tops.length; } else sc += 20;
   sc += 10 * (1 - clamp((swirl.wobble() - .008) / .03, 0, 1));
-  if (order.no && (tops.cnt[order.no] || 0) > 0) { sc -= 35; why.unshift(['no', T('🙅 אמרתי בלי ', '🙅 I said no ') + TOP[order.no].n + '!']); }
+  if (order.no && (tops.cnt[order.no] || 0) > 0) { sc -= 25; why.unshift(['no', T('🙅 אמרתי בלי ', '🙅 I said no ') + TOP[order.no].n + '!']); }
   const extras = Object.keys(tops.cnt).filter(k => !order.tops.includes(k) && k !== order.no).length; sc += Math.min(4, extras * 2);
-  sc = clamp(Math.round(sc), 0, 100); const tier = sc >= 85 ? 3 : sc >= 62 ? 2 : sc >= 40 ? 1 : 0; return { score: sc, tier, why }; }
+  sc = clamp(Math.round(sc), 0, 100); const tier = sc >= 80 ? 3 : sc >= 56 ? 2 : sc >= 32 ? 1 : 0; return { score: sc, tier, why }; }
 function reveal() { A.loopOff('roll'); $('tense').hidden = true; const v = verdict; const tier = v.tier; buzz(tier >= 2 ? [30, 40, 30] : 120);
   const fv = v.why.find(w => w[0] === 'fav'), hv = v.why.find(w => w[0] === 'no' && mode === 'free'); const line = hv ? hv[1] : fv && tier >= 2 ? fv[1] : tier === 3 ? pick(LINES.love) : tier === 2 ? pick(LINES.like) : tier === 1 ? (v.why[0] ? '🤔 ' + v.why[0][1].replace(/^[^\p{L}]+/u, '') : pick(LINES.meh)) : (v.why[0] && v.why[0][0] === 'no' ? v.why[0][1] : pick(LINES.yuck) + (v.why[0] ? ' ' + v.why[0][1].replace(/^[^\p{L}]+/u, '') : ''));
   bubble(line); kid.setMood(tier === 3 ? 'happy' : tier === 2 ? 'smile' : tier === 1 ? 'sad' : 'angry');
@@ -728,14 +728,14 @@ function showResult(coins) { state = 'result'; const v = verdict; const card = $
   ${thumb ? `<img src="${thumb}">` : ''}<p>${kidD.n}: ${mode === 'free' ? (v.why.length ? v.why.map(w => w[1]).join(' · ') : (v.tier >= 2 ? T('יצירה מדהימה!', 'Amazing creation!') : T('אפשר עוד יותר!', 'You can do even better!'))) : v.tier === 3 ? T('הכי טוב בעולם!', 'The best ever!') : v.why.length ? v.why.slice(0, 2).map(w => w[1]).join(' · ') : T('תודה!', 'Thanks!')}</p><div class="cn">+${coins} 🪙</div>
   <div class="row" style="margin-top:12px"><button class="btn" id="rMenu">${T('תפריט', 'Menu')}</button><button class="btn pri" id="rNext">${mode === 'free' ? T('עוד אחת! ▶', 'Another! ▶') : T('הלקוח הבא ▶', 'Next customer ▶')}</button></div>`;
   $('resSheet').hidden = false; $('rMenu').onclick = () => { $('resSheet').hidden = true; showTitle(); }; $('rNext').onclick = () => { $('resSheet').hidden = true; bubOff(); A.music.vol = .55; if (mode === 'free') { if (kid) { scene.remove(kid.g); kid = null; } build = { hop: S.hop.slice(), cone: build.cone, spout: null, u: 0, done: false }; if (ice) { ice.removeFromParent(); ice = null; } goFill(); } else nextCustomer(); }; }
-function finishFree() { guideOff(); const gs = readyGuests(); const gst = gs.length && Math.random() < .35; makeKid(gst ? pick(gs) : pick(KIDS.filter(k => k !== kidD))); preloadGuest(); if (gst) guestFanfare(); kid.g.position.x = KIDPOS.x + 1.2; kidD.fav = pick(Object.keys(FLV)); kidD.hate = pick(Object.keys(TOP).filter(k => unl('t:' + k) && k !== 'cherry'));
+function finishFree() { guideOff(); const gs = readyGuests(); const gst = gs.length && Math.random() < .6; makeKid(gst ? pick(gs) : pick(KIDS.filter(k => k !== kidD))); preloadGuest(); if (gst) guestFanfare(); kid.g.position.x = KIDPOS.x + 1.2; kidD.fav = pick(Object.keys(FLV)); kidD.hate = pick(Object.keys(TOP).filter(k => unl('t:' + k) && k !== 'cherry'));
   bubble(T('🧐 אני הטועם המסתורי! בואו נראה…', '🧐 I’m the mystery taster! Let’s see…'), 1600); goServe(); }
 function scoreFree() { const why = []; const made = madeFlavors(); const kinds = Object.keys(tops.cnt).filter(k => tops.cnt[k] >= (TOP[k].k === 'big' ? 1 : TOP[k].k === 'sau' ? 8 : 5)).length;
-  let sc = 28 + Math.min(4, kinds) * 9 + (made.length > 1 ? 7 : 0) + 12 * clamp(1 - Math.abs(build.u - 3.6) / 1.6, 0, 1) + (tops.cnt.cherry ? 5 : 0) + (build.cone !== 'waffle' ? 3 : 0) + rnd(-10, 10);
+  let sc = 52 + Math.min(4, kinds) * 8 + (made.length > 1 ? 7 : 0) + 10 * clamp(1 - Math.abs(build.u - 3.6) / 2.2, 0, 1) + (tops.cnt.cherry ? 6 : 0) + (build.cone !== 'waffle' ? 3 : 0) + rnd(-3, 8);
   if (made.includes(kidD.fav)) { sc += 15; why.push(['fav', T('😍 זה הטעם האהוב עליי: ', '😍 My favorite flavor: ') + FLV[kidD.fav].n]); }
-  if ((tops.cnt[kidD.hate] || 0) > 0) { sc -= 28; why.unshift(['no', T('🤢 אני לא אוהב ', '🤢 I don’t like ') + TOP[kidD.hate].n]); }
+  if ((tops.cnt[kidD.hate] || 0) > (TOP[kidD.hate].k === 'big' ? 0 : 6)) { sc -= 16; why.unshift(['no', T('🤢 אני לא אוהב ', '🤢 I don’t like ') + TOP[kidD.hate].n]); }
   if (!kinds) why.push(['tp', T('🤔 קצת חסרות תוספות…', '🤔 Needs some toppings…')]);
-  sc = clamp(Math.round(sc), 0, 100); return { score: sc, tier: sc >= 85 ? 3 : sc >= 62 ? 2 : sc >= 40 ? 1 : 0, why }; }
+  sc = clamp(Math.round(sc), 0, 100); return { score: sc, tier: sc >= 76 ? 3 : sc >= 52 ? 2 : sc >= 30 ? 1 : 0, why }; }
 function oldFinishFree() { state = 'showcase'; hidePanel(); stroke = null; A.loopOff('sauce'); thumb = snapThumb(); saveGal(); S.save(); setStep(T('יצירה מושלמת!', 'A masterpiece!'), '');
   [0, 4, 7, 12].forEach((n, k) => A.tone(659 * Math.pow(2, n / 12), .22, 'triangle', .07, k * .08)); FX.burst(V3(STAND.x, 1.6, STAND.z), 70, CONFETTI, 2.6, .04, 1.6, 4);
   setTimeout(() => { const card = $('resCard'); card.innerHTML = `<div class="rbig">🍦✨</div><h3>${T('איזו גלידה!', 'What an ice cream!')}</h3>${thumb ? `<img src="${thumb}">` : ''}<p>${T('נשמר באלבום שלכם', 'Saved to your album')}</p>

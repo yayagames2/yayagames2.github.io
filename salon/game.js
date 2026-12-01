@@ -315,6 +315,16 @@ const CHARS = [
   { id: 'pom', name: T('פום', 'Pom'), desc: T('מפלצת פרוותית ומתולתלת', 'A fluffy curly monster'), skin: '#b6a0ff', hair: '#ff5fb0', eye: '#3a2a8a', pants: '#ffc94a', shoe: '#4fd1c5', voice: 1.85, horns: true, monster: true,
     style(n, k) { if (k === 2) return { L: 0, stiff: .35, curl: .5, dir: (n, t) => n.clone().multiplyScalar(.7).add(V3(0, -1, .15).multiplyScalar(.4 + t)) };
       return { L: .5, stiff: .16, curl: .75, dir: (n, t) => n.clone().add(V3(0, -.35 * t, 0)) }; } },
+  { id: 'zoe', pro: true, name: T('זואי', 'Zoe'), desc: T('דוגמנית – רק מושלם!', 'A model – only perfect!'), skin: '#f0c7a6', hair: '#f5d27a', eye: '#3f7fbf', pants: '#1c1c28', shoe: '#ff3d6e', voice: 1.5, lash: true, noBeard: true,
+    style(n, k) { if (k === 2) return { L: 0, stiff: .35, dir: (n, t) => n.clone().multiplyScalar(.7).add(V3(0, -1, .15).multiplyScalar(.4 + t)) };
+      if (n.z > .35 && n.y > .36 && n.y < .86 && Math.abs(n.x) < .48) { const sd = n.x > -.12 ? 1 : -1; return { L: 1.22 + Math.random() * .1, stiff: .04, dir: (n, t) => n.clone().multiplyScalar(.75 * (1 - t) * (1 - t) + .05).add(V3(sd * (.75 + t * 1.1) * (1 - t * .3), -Math.min(1.6, .05 + t * 2.3), -.45 * t)) }; }
+      const side = Math.abs(n.x) > .04 ? Math.sign(n.x) : (Math.random() < .5 ? -1 : 1), fz = clamp(n.z + .15, 0, 1);
+      return { L: 1.42 + (n.z < 0 ? .12 : 0), stiff: .02, dir: (n, t) => n.clone().multiplyScalar(.9 * (1 - t) * (1 - t) + .05).add(V3(side * (.25 + fz * .7) * (1 - t), 0, -fz * .4 * (1 - t))).add(V3(0, -Math.min(1.8, .2 + t * 2.6), 0)) }; } },
+  { id: 'gus', pro: true, name: T('גאס', 'Gus'), desc: T('מוזנח – 5 שנים בלי תספורת', 'Scruffy – no haircut in 5 years'), skin: '#d9a27a', hair: '#6b5a40', eye: '#4a3a2a', pants: '#6b6b52', shoe: '#5a4030', voice: .7, bigNose: true, thickBrow: true,
+    style(n, k) { const j = () => V3(rnd(-.5, .5), rnd(-.3, .3), rnd(-.4, .4));
+      if (k === 2) { const jj = j(); return { L: .42 + Math.random() * .3, stiff: .22, curl: .4, dir: (n, t) => n.clone().multiplyScalar(.7).add(V3(0, -1, .2).multiplyScalar(.35 + t * .9)).add(jj.clone().multiplyScalar(t)) }; }
+      if (n.z > .3 && n.y < .82) { const jb = j(); return { L: .16 + Math.random() * .12, stiff: .3, curl: .5, dir: (n, t) => n.clone().add(V3(0, .25 * t, 0)).add(jb.clone().multiplyScalar(t * .6)) }; }
+      const jj = j(); return { L: .55 + Math.random() * .6, stiff: .14, curl: .45, dir: (n, t) => n.clone().multiplyScalar(1 - t * .4).add(V3(0, -.6 * t, 0)).add(jj.clone().multiplyScalar(t * 1.2)) }; } },
 ];
 const onHead = (x, y, r = R) => { const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)); return V3(x * r, y * r, z * r); };
 const qFromN = n => new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), n.clone().normalize());
@@ -607,6 +617,26 @@ const PERS = {
     acc: { crown: ['proud', T('👑 מלך המפלצות!', '👑 King of the monsters!')], bow: ['laugh', T('😂 חחח!', '😂 Hahaha!')], flower: ['love', T('🌼 יאמי… אפשר לאכול?', '🌼 Yum… can I eat it?')], glasses: ['proud', T('😎 מפלצת מגניבה!', '😎 Cool monster!')], earrings: ['laugh', T('💫 נוצץ!', '💫 Shiny!')] },
     proud: T('🤩 אני המפלצת הכי יפה!', '🤩 I am the prettiest monster!'), dizzy: ['laugh', 'giggle', T('🎢 יאאא! עוד פעם!', '🎢 Wheee! Again!')], thanks: T('🤗 תודה! אני אוהב אתכם!', '🤗 Thank you! I love you!'),
     wants: [{ tool: 'shampoo', line: T('🫧 אפשר בועות?', '🫧 Bubbles, please?') }, { tool: 'color', paint: 'rainbow', line: T('🌈 אני רוצה שיער קשת!', '🌈 I want rainbow hair!') }, { tool: 'curl', line: T('🌀 עוד תלתלים?', '🌀 More curls?') }, { acc: 'crown', line: T('👑 אפשר כתר?', '👑 Can I have a crown?') }] },
+  zoe: {
+    hi: T('היי דארלינג 💋 יש לי צילומים בעוד שעה!', 'Hi darling 💋 I have a photo shoot in an hour!'),
+    tools: { cut: ['hmm', 'hmm', T('✂️ רק סנטימטר! אחד!', '✂️ Just one centimeter! One!')], clip: ['scared', 'scared', T('😱 לא! הסוכן שלי יהרוג אותי!', '😱 No! My agent will kill me!')], comb: ['love', 'love', T('😌 כן… ככה, מבריק', '😌 Yes… like that, shiny')],
+      grow: ['love', 'love', T('🤩 ארוך כמו בפרסומת!', '🤩 Long like in the commercials!')], shampoo: ['happy', 'giggle', T('🫧 רק שמפו יוקרתי, נכון?', '🫧 Only luxury shampoo, right?')], shower: ['squint', 'ouch', T('🥶 האיפור שלי!', '🥶 My makeup!')],
+      dryer: ['love', 'love', T('💨 כמו מאוורר בסט צילום!', '💨 Like a fan on a photo set!')], curl: ['happy', 'happy', T('💫 גלים הוליוודיים!', '💫 Hollywood waves!')], straight: ['love', 'love', T('✨ חלק כמו משי!', '✨ Smooth as silk!')], color: ['happy', 'happy', null] },
+    cLove: ['#fff1b8', '#f2c46a', '#ff5fb0', '#ffffff', 'rainbow'], cLoveL: T('💅 זה הלוק של העונה!', '💅 That is the look of the season!'), cHate: ['#57d65b', '#2b1d16'], cHateL: T('😬 ירוק? על השטיח האדום?', '😬 Green? On the red carpet?'),
+    cut1: ['wow', 'wow', T('😮 רגע! מספיק!', '😮 Wait! That is enough!')], cut2: ['sad', 'sad', T('😭 החוזה שלי! השיער שלי!', '😭 My contract! My hair!')],
+    acc: { crown: ['love', T('👑 מלכת היופי!', '👑 Beauty queen!')], earrings: ['love', T('💎 מושלם לצילומים!', '💎 Perfect for the shoot!')], glasses: ['proud', T('😎 סלבס אוהבים משקפיים', '😎 Celebs love shades')], bow: ['hmm', T('🎀 קצת ילדותי, לא?', '🎀 A bit childish, no?')], flower: ['happy', T('🌸 רומנטי!', '🌸 Romantic!')] },
+    proud: T('📸 קליק! אני מוכנה למסלול!', '📸 Click! Ready for the runway!'), dizzy: ['dizzy', 'wow', T('🌀 אני לא מוצאת את המצלמה!', '🌀 I can’t find the camera!')], thanks: T('💋 מואה! אתם הכי טובים בעיר', '💋 Mwah! You are the best in town'),
+    wants: [{ tool: 'straight', line: T('✨ אפשר החלקה מושלמת?', '✨ A perfect straightening?') }, { tool: 'curl', line: T('💫 גלים כמו בהוליווד?', '💫 Hollywood waves?') }, { acc: 'earrings', line: T('💎 צריכה עגילים לצילומים', '💎 I need earrings for the shoot') }, { tool: 'color', paint: '#fff1b8', line: T('👱‍♀️ בלונד פלטינה, בבקשה', '👱‍♀️ Platinum blonde, please') }] },
+  gus: {
+    hi: T('אהמ… 😅 לא הסתפרתי מאז… אני לא זוכר', 'Ahem… 😅 I haven’t had a haircut since… I don’t remember'),
+    tools: { cut: ['love', 'happy', T('😮‍💨 אוף, כמה זמן חיכיתי לזה!', '😮‍💨 Phew, I waited so long for this!')], clip: ['proud', 'happy', T('💪 תורידו הכל!', '💪 Take it all off!')], comb: ['ouch', 'ouch', T('😣 איי! יש שם קשרים!', '😣 Ouch! There are knots in there!')],
+      grow: ['scared', 'scared', T('🙀 עוד?! אני כבר נראה כמו יטי!', '🙀 More?! I already look like a yeti!')], shampoo: ['love', 'giggle', T('🫧 הפעם הראשונה השנה!', '🫧 First wash this year!')], shower: ['happy', 'happy', T('🚿 אהה, מרענן!', '🚿 Ahh, refreshing!')],
+      dryer: ['happy', 'happy', T('😄 חם ונעים!', '😄 Warm and cozy!')], curl: ['hmm', 'hmm', T('🤔 תלתלים? לי?', '🤔 Curls? On me?')], straight: ['wow', 'wow', T('😮 אני לא מזהה את עצמי!', '😮 I don’t recognize myself!')], color: ['hmm', 'hmm', null] },
+    cLove: ['#2b1d16', '#7a3c1a', '#3f8cff', '#c06a2a'], cLoveL: T('👍 נראה כמו פעם!', '👍 Looks like the old days!'), cHate: ['#ff5fb0', 'rainbow', '#b26bff'], cHateL: T('😳 מה יגידו בשכונה?!', '😳 What will the neighbors say?!'),
+    cut1: ['proud', 'happy', T('😎 אני רואה שוב!', '😎 I can see again!')], cut2: ['wow', 'wow', T('😮 קריר לי! מעולה!', '😮 So breezy! Great!')],
+    acc: { glasses: ['proud', T('😎 כמו כוכב קולנוע!', '😎 Like a movie star!')], crown: ['laugh', T('😂 מלך המוזנחים!', '😂 King of the scruffy!')], bow: ['laugh', T('😂 פפיון? חחח!', '😂 A bow? Haha!')], flower: ['hmm', T('🌼 בשביל אמא שלי', '🌼 For my mom')], earrings: ['hmm', T('🤔 עגיל? נו טוב', '🤔 An earring? Oh well')] },
+    proud: T('🤩 וואו! אני חתיך!', '🤩 Wow! I look handsome!'), dizzy: ['dizzy', 'wow', T('🌀 אוי, הראש!', '🌀 Oh, my head!')], thanks: T('🥹 שיניתם לי את החיים! תודה!', '🥹 You changed my life! Thank you!'),
+    wants: [{ tool: 'cut', line: T('✂️ פשוט תקצרו הכל, בבקשה', '✂️ Just cut it all shorter, please') }, { tool: 'shampoo', line: T('🫧 אולי… חפיפה?', '🫧 Maybe… a wash?') }, { tool: 'comb', line: T('🪮 אפשר לסדר את הקשרים?', '🪮 Can you sort out the knots?') }, { tool: 'clip', line: T('🧔 תקצרו לי את הזקן?', '🧔 Trim my beard?') }] },
 };
 const MOODFX = { love: ['💖', '💕', '✨'], scared: ['💦'], sad: ['💧'], dizzy: ['🌀', '⭐', '💫'], proud: ['✨', '⭐'], wow: ['❗'], laugh: ['🎵'], squint: ['💦'] };
 const pers = () => CUR && PERS[CUR.ch.id];
@@ -822,13 +852,14 @@ addEventListener('resize', resize); resize();
 /* ================= screens ================= */
 let state = 'title';
 const THUMB = {};
-function pickHTML(sel) { return CHARS.map(c => `<button class="pc" data-c="${c.id}" aria-pressed="${c.id === sel}"><img src="${THUMB[c.id] || ''}" alt=""><b>${c.name}</b><small>${c.desc}</small></button>`).join(''); }
+function proOK() { try { const P = parent !== window && parent.OA_PRO; return !P || P.full(); } catch (e) { return true; } }
+function pickHTML(sel) { const ok = proOK(); return CHARS.map(c => `<button class="pc${c.pro ? ' pro' : ''}${c.pro && !ok ? ' lk' : ''}" data-c="${c.id}" aria-pressed="${c.id === sel}"><img src="${THUMB[c.id] || ''}" alt="">${c.pro ? `<i class="pb">${ok ? '👑 Pro' : '🔒 Pro'}</i>` : ''}<b>${c.name}</b><small>${c.desc}</small></button>`).join(''); }
 function showTitle() { state = 'title'; $('title').hidden = false; $('hud').hidden = $('dock').hidden = $('rotL').hidden = $('rotR').hidden = true; $('pick').innerHTML = pickHTML(CUR ? CUR.ch.id : 'mila'); }
 function play() { ac(); startMusic(); state = 'play'; $('title').hidden = true; $('hud').hidden = $('dock').hidden = $('rotL').hidden = $('rotR').hidden = false; renderTools(); if (!SAVE.seen.cut) { toast(TOOLS[0].hint); SAVE.seen.cut = 1; store(); } voice('happy'); react('happy', 1.5); setTimeout(() => { const P = pers(); if (P && state === 'play') say(P.hi, 'happy', 2.8); }, 700); }
-$('pick').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; ac(); sfx.click(); setChar(b.dataset.c); $('pick').innerHTML = pickHTML(b.dataset.c); voice('hmm'); };
+$('pick').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; ac(); sfx.click(); if (b.classList.contains('lk')) { try { parent.OA_PRO.sheet(''); } catch (er) { } return; } setChar(b.dataset.c); $('pick').innerHTML = pickHTML(b.dataset.c); voice('hmm'); };
 $('playBtn').onclick = play;
 $('custBtn').onclick = () => { $('pick2').innerHTML = pickHTML(CUR.ch.id); $('custSheet').hidden = false; sfx.click(); };
-$('pick2').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; sfx.click(); setChar(b.dataset.c); clearDebris(); $('custSheet').hidden = true; rotT = Math.round(rotT / (Math.PI * 2)) * Math.PI * 2; voice('happy'); react('happy', 1.4); renderTools(); setTimeout(() => { const P = pers(); if (P) say(P.hi, 'happy', 2.6); }, 500); };
+$('pick2').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; sfx.click(); if (b.classList.contains('lk')) { $('custSheet').hidden = true; try { parent.OA_PRO.sheet(''); } catch (er) { } return; } setChar(b.dataset.c); clearDebris(); $('custSheet').hidden = true; rotT = Math.round(rotT / (Math.PI * 2)) * Math.PI * 2; voice('happy'); react('happy', 1.4); renderTools(); setTimeout(() => { const P = pers(); if (P) say(P.hi, 'happy', 2.6); }, 500); };
 $('csClose').onclick = () => $('custSheet').hidden = true;
 $('undoBtn').onclick = () => { if (!CUR) return; resetHair(CUR.hair); CUR.bubbles.length = 0; CUR.cutSt = 0; for (const k in CUR.acc) CUR.acc[k].visible = false; clearDebris(); sfx.swish(); toast(T('השיער חזר להתחלה', 'Hair is back to the start')); renderTools(); };
 function syncSnd() { $('sndBtn').innerHTML = SAVE.mute ? '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#c2338a"/><path d="M17 9l5 6M22 9l-5 6" stroke="#c2338a" stroke-width="2.4" stroke-linecap="round"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#c2338a"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#c2338a" stroke-width="2.2" stroke-linecap="round"/></svg>'; }
@@ -850,15 +881,15 @@ if (window.parent !== window) { for (const id of ['homeT', 'homeP']) { $(id).hid
 
 /* ================= boot ================= */
 function makeThumbs() {
-  const saveZ = zoom; zoom = .5; state = 'thumb';
+  const saveZ = zoom, last0 = SAVE.last; zoom = .5; state = 'thumb';
   for (const c of CHARS) { setChar(c.id); placeCamera(0, 0); camera.position.set(0, HEADY + .02, Math.max(1.95, .62 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect))); camera.lookAt(0, HEADY - .05, 0); camera.updateMatrixWorld(); chairG.updateMatrixWorld(true);
     writeHair(CUR.hair); updateScalp(CUR); updateFace(.016, 0); composer.render(); const src = renderer.domElement, w = src.width, h = src.height; const sd = Math.min(w, h); const cc = cnv(220, 220);
     cc.getContext('2d').drawImage(src, (w - sd) / 2, (h - sd) / 2, sd, sd, 0, 0, 220, 220); THUMB[c.id] = cc.toDataURL('image/jpeg', .85); }
-  zoom = saveZ; resize();
+  zoom = saveZ; SAVE.last = last0; store(); resize();
 }
 setTimeout(() => {
   makeThumbs();
-  setChar(CHARS.some(c => c.id === SAVE.last) ? SAVE.last : 'mila');
+  setChar(CHARS.some(c => c.id === SAVE.last && (!c.pro || proOK())) ? SAVE.last : 'mila');
   showTitle(); $('loading').hidden = true; requestAnimationFrame(frame);
   window.__salonOK = true;
 }, 30);
