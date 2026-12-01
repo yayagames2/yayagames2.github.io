@@ -1,7 +1,20 @@
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
-<script>/* founding players: remember (on this device only) the day the app was first opened */try{if(!localStorage.getItem('oa-first'))localStorage.setItem('oa-first',new Date().toISOString().slice(0,10));}catch(e){}</script>
+<script>/* new home: offline-arcade-38e.pages.dev. Once per device, bring saved progress over from the old address (yayagames2.github.io). Data travels only in the #fragment, which is never sent to any server. */
+(function(){try{var O='yayagames2.github.io',N='offline-arcade-38e.pages.dev',h=location.hostname,ls=localStorage,K='oa-mig';
+if(h===O){ if(location.search.indexOf('oamig=1')<0) return; window.OA_LEAVING=1;
+  var d={},tot=0,ks=[];for(var i=0;i<ls.length;i++)ks.push(ls.key(i));
+  ks.forEach(function(k){var v=ls.getItem(k);if(v==null||v.length>300000||tot+v.length>1500000)return;d[k]=v;tot+=v.length;});
+  location.replace('https://'+N+'/#oamig='+(ks.length?encodeURIComponent(JSON.stringify(d)):'none')); return; }
+if(h!==N) return;
+var m=location.hash.match(/^#oamig=(.*)$/);
+if(m){ if(m[1]!=='none'){ var o=JSON.parse(decodeURIComponent(m[1]));for(var k in o){ var c=ls.getItem(k); if(c==null||(k==='oa-first'&&o[k]<c)) ls.setItem(k,o[k]); } }
+  ls.setItem(K,'done'); history.replaceState(null,'',location.pathname+location.search); return; }
+if(ls.getItem(K)||!navigator.onLine||Date.now()>Date.parse('2027-06-01')) return;
+ls.setItem(K,'pending'); window.OA_LEAVING=1; location.replace('https://'+O+'/?oamig=1');
+}catch(e){}})();</script>
+<script>/* founding players: remember (on this device only) the day the app was first opened */try{if(!window.OA_LEAVING&&!localStorage.getItem('oa-first'))localStorage.setItem('oa-first',new Date().toISOString().slice(0,10));}catch(e){}</script>
 <meta charset="utf-8">
 <script src="lib/i18n.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -937,7 +950,7 @@ const gcMe=()=>{ try{ return localStorage.getItem('oa-nogc')==='1'; }catch(e){ r
 function gcToggleMe(){ try{ const on=!gcMe(); localStorage.setItem('oa-nogc',on?'1':'0'); const d=document.createElement('div'); d.textContent=on?'🙈 מצב בעלים: הביקורים שלך לא נספרים בסטטיסטיקה':'📊 הביקורים שלך נספרים שוב'; d.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9999;background:rgba(15,20,45,.92);color:#fff;padding:12px 18px;border-radius:16px;font:800 15px system-ui;text-align:center;max-width:86vw;direction:rtl'; document.body.appendChild(d); setTimeout(()=>d.remove(),3500); }catch(e){} }
 try{ if(/^#me$/i.test(location.hash)){ history.replaceState(null,'',location.pathname+location.search); addEventListener('DOMContentLoaded',gcToggleMe); if(document.readyState!=='loading') setTimeout(gcToggleMe,50); } }catch(e){}
 (()=>{ let n=0,t0=0; const go=()=>{ const el=document.querySelector('.nf-logo'); if(!el) return; el.addEventListener('click',()=>{ const t=Date.now(); if(t-t0>1500) n=0; t0=t; if(++n>=7){ n=0; gcToggleMe(); } }); }; document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go(); })();
-function gc(path,title,ev){ try{ if(gcMe()||GC_CODE.startsWith('__')||location.hostname!=='yayagames2.github.io'||navigator.webdriver||!navigator.onLine) return;
+function gc(path,title,ev){ try{ if(gcMe()||GC_CODE.startsWith('__')||!/^(yayagames2\.github\.io|offline-arcade-38e\.pages\.dev)$/.test(location.hostname)||navigator.webdriver||!navigator.onLine) return;
   const q=new URLSearchParams({p:(GC_APP?'/app':'')+path,t:title||path,e:ev?'true':'false',s:screen.width+','+screen.height+','+(devicePixelRatio||1),r:ev?'':document.referrer,rnd:Math.random().toString(36).slice(2)});
   const i=new Image(); i.referrerPolicy='no-referrer-when-downgrade'; i.src='https://'+GC_CODE+'.goatcounter.com/count?'+q; }catch(e){} }
 function heroVid(g){ const ha=$('heroArt'); let v=ha.querySelector('video'); if(v){ v.pause(); v.remove(); } if(!navigator.onLine||!VIDS.includes(g.id)) return; v=document.createElement('video'); v.muted=true; v.defaultMuted=true; v.playsInline=true; v.setAttribute('playsinline',''); v.setAttribute('muted',''); v.loop=true; v.autoplay=true; v.preload='auto'; v.className='hvid'; v.src='vid/'+g.id+'.mp4'; v.addEventListener('playing',()=>v.classList.add('on'),{once:true}); v.addEventListener('error',()=>v.remove()); ha.appendChild(v); const pr=v.play(); if(pr&&pr.catch) pr.catch(()=>{}); }
@@ -1046,7 +1059,7 @@ $('apmBtn').onclick=()=>{ $('apT').textContent=L('✈️ מצב טיסה','✈�
 $('apGo').onclick=()=>{ try{ location.href='intent:#Intent;action=android.settings.AIRPLANE_MODE_SETTINGS;end'; }catch(e){} };
 $('apX').onclick=()=>{ $('apSheet').hidden=true; }; $('apSheet').onclick=e=>{ if(e.target.id==='apSheet') $('apSheet').hidden=true; };
 addEventListener('online',net); addEventListener('offline',net); net();
-if('serviceWorker' in navigator && location.protocol.startsWith('http') && !location.hostname.endsWith('claude.ai') && !location.hostname.endsWith('claudeusercontent.com')){ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+if(!window.OA_LEAVING && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !location.hostname.endsWith('claude.ai') && !location.hostname.endsWith('claudeusercontent.com')){ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
 let deferred=null; addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferred=e; $('installBtn').style.display='block'; });
 $('installBtn').onclick=async()=>{ if(!deferred) return; deferred.prompt(); try{ await deferred.userChoice; }catch(e){} deferred=null; $('installBtn').style.display='none'; };
 </script>
