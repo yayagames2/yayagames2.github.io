@@ -320,4 +320,4 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.033, (n
 hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#ffffff'); qualityButton('qBtn', S);
 if (EN) { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 E.resize(); toTitle(); setTimeout(() => { $('loading').hidden = true; requestAnimationFrame(frame); window.__rsOK = true; }, 30);
-window.__rs = { PL, inp, COL, CPS, get SUMMIT() { return SUMMIT; }, TOPY, stepPlayer, start, toTitle, updCam, animHuman, set yaw(v) { camYaw = v; }, get state() { return state; }, set state(v) { state = v; }, spawnAt };
+window.__rs = { HU, PL, inp, COL, CPS, get SUMMIT() { return SUMMIT; }, TOPY, stepPlayer, start, toTitle, updCam, animHuman, set yaw(v) { camYaw = v; }, get state() { return state; }, set state(v) { state = v; }, spawnAt };
