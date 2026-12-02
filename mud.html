@@ -32,6 +32,12 @@ body{color:#fff;background:#2a1c10}
 .rid button{flex:1;max-width:130px;height:48px;border-radius:14px;background:rgba(255,255,255,.08);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;border:2px solid transparent}
 .rid button i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
 .rid button.on{border-color:#ffb23a;background:rgba(255,178,58,.16)}
+.rid{overflow-x:auto;justify-content:flex-start;scrollbar-width:none;padding-bottom:2px}.rid::-webkit-scrollbar{display:none}
+.rid button{flex:none;width:104px;max-width:none}.rid button span{display:flex;flex-direction:column;line-height:1.05}.rid button small{font-size:10px;color:#ffd23a}
+.rid button.lk{opacity:.78}.rid button.lk i{filter:grayscale(.2)}
+.vmid b small.lock{font-size:12px;color:#ffd23a;background:rgba(0,0,0,.35);padding:2px 8px;border-radius:99px;vertical-align:middle}
+.coinRow{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;font-size:16px;color:#ffd23a}.coinRow small{color:#fff;opacity:.7;font-size:11px;font-weight:700}
+.go2.buy{background:linear-gradient(180deg,#ffd23a,#f08a14);box-shadow:0 7px 0 #8a4a0a,0 14px 26px rgba(0,0,0,.35);font-size:19px}.go2.poor{background:linear-gradient(180deg,#8a8a8a,#5a5a5a);box-shadow:0 7px 0 #3a3a3a;font-size:16px}
 .go2{height:62px;border-radius:999px;background:linear-gradient(180deg,#7aff5a,#22b81a);color:#fff;font-weight:900;font-size:22px;box-shadow:0 7px 0 #0f6a0a,0 14px 26px rgba(0,0,0,.35);text-shadow:0 2px 0 rgba(0,0,0,.25)}
 .trow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #hud .pill b{font-size:16px}
@@ -106,6 +112,7 @@ body{color:#fff;background:#2a1c10}
   <div class="tpan">
     <div class="seg" id="modes"></div>
     <div class="trk" id="trks"></div>
+    <div class="coinRow" id="coinRow"></div>
     <div class="seg" id="kinds" style="grid-template-columns:1fr 1fr"></div>
     <div class="vsel"><button class="ar" id="vPrev">◀</button><div class="vmid"><b id="vName"></b><p id="vDesc"></p><div class="bars" id="vBars"></div></div><button class="ar" id="vNext">▶</button></div>
     <div class="rid" id="rids"></div>
