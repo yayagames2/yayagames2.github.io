@@ -81,6 +81,55 @@ body:not(.air) #bFlip,body:not(.air) #bGrab{opacity:.35}
 .card{background:#fff;color:#0a2a5a}
 @media (orientation:landscape) and (max-height:620px){#title{flex-direction:row;justify-content:flex-end;align-items:center;background:linear-gradient(90deg,rgba(6,20,40,0) 30%,rgba(6,20,40,.82) 52%,rgba(6,20,40,.94))}#title .logo{right:auto;left:max(16px,env(safe-area-inset-left));top:auto;bottom:18px;text-align:start;width:auto}#title .logo .b{font-size:54px}.tpan{width:min(440px,56vw);gap:6px;max-height:100%;overflow-y:auto;padding:4px}.seg button{min-height:44px}.go2{height:50px}#wardS{left:auto;width:min(460px,60vw);max-height:80vh}}
 @media (orientation:landscape) and (max-height:620px){html[dir=rtl] #title{background:linear-gradient(270deg,rgba(6,20,40,0) 30%,rgba(6,20,40,.82) 52%,rgba(6,20,40,.94))}html[dir=rtl] #title .logo{left:auto;right:max(16px,env(safe-area-inset-right))}}
+
+/* ---- themed title (snow) ---- */
+#title{background:linear-gradient(180deg,rgba(8,30,80,0) 0%,rgba(8,30,80,0) 34%,rgba(10,40,100,.7) 52%,rgba(6,20,60,.95) 100%)}
+#title .logo{top:max(10px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%) rotate(-3deg);display:flex;flex-direction:column;align-items:center;line-height:.86;font-size:clamp(26px,8vw,46px);width:auto;z-index:1}
+#title .logo .peak{position:absolute;left:50%;top:44%;width:240%;height:190%;transform:translate(-50%,-50%);z-index:-1;opacity:.95;filter:drop-shadow(0 6px 12px rgba(0,10,40,.45))}
+#title .logo .a{font-weight:900;letter-spacing:7px;background:linear-gradient(180deg,#fff 0%,#dff6ff 55%,#8ad4ff 100%);-webkit-background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #0a2a6a) drop-shadow(0 0 1px #0a2a6a)}
+#title .logo .b{font-size:1.55em;font-weight:900;font-style:italic;letter-spacing:1px;transform:skewX(-8deg);background:linear-gradient(180deg,#ffffff 0%,#c8f2ff 38%,#3ab4ff 72%,#1a4ad8 100%);-webkit-background-clip:text;color:transparent;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 4px 0 #06164a) drop-shadow(2px 0 0 #06164a) drop-shadow(-2px 0 0 #06164a) drop-shadow(0 -2px 0 #06164a) drop-shadow(0 0 14px rgba(120,220,255,.6))}
+#title .logo .tg{font-style:normal;font-size:.26em;font-weight:900;letter-spacing:4px;color:#0a2a6a;background:linear-gradient(180deg,#fff,#cfefff);padding:3px 10px 2px;border-radius:5px;margin-top:6px;transform:rotate(2deg);box-shadow:0 3px 0 #3a7ab8;white-space:nowrap}
+.snowFx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.snowFx i{position:absolute;top:-12px;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.8;animation:snowF 7s linear infinite}
+.snowFx i:nth-child(odd){width:4px;height:4px;animation-duration:9s;opacity:.6}
+.snowFx i:nth-child(3n){width:10px;height:10px;filter:blur(1px);animation-duration:6s}
+.snowFx i:nth-child(1){left:0%;animation-delay:-0.0s}
+.snowFx i:nth-child(2){left:37%;animation-delay:-1.7s}
+.snowFx i:nth-child(3){left:74%;animation-delay:-3.4s}
+.snowFx i:nth-child(4){left:11%;animation-delay:-5.1s}
+.snowFx i:nth-child(5){left:48%;animation-delay:-6.8s}
+.snowFx i:nth-child(6){left:85%;animation-delay:-8.5s}
+.snowFx i:nth-child(7){left:22%;animation-delay:-1.2s}
+.snowFx i:nth-child(8){left:59%;animation-delay:-2.9s}
+.snowFx i:nth-child(9){left:96%;animation-delay:-4.6s}
+.snowFx i:nth-child(10){left:33%;animation-delay:-6.3s}
+.snowFx i:nth-child(11){left:70%;animation-delay:-8.0s}
+.snowFx i:nth-child(12){left:7%;animation-delay:-0.7s}
+.snowFx i:nth-child(13){left:44%;animation-delay:-2.4s}
+.snowFx i:nth-child(14){left:81%;animation-delay:-4.1s}
+.snowFx i:nth-child(15){left:18%;animation-delay:-5.8s}
+.snowFx i:nth-child(16){left:55%;animation-delay:-7.5s}
+.snowFx i:nth-child(17){left:92%;animation-delay:-0.2s}
+.snowFx i:nth-child(18){left:29%;animation-delay:-1.9s}
+.snowFx i:nth-child(19){left:66%;animation-delay:-3.6s}
+.snowFx i:nth-child(20){left:3%;animation-delay:-5.3s}
+.snowFx i:nth-child(21){left:40%;animation-delay:-7.0s}
+.snowFx i:nth-child(22){left:77%;animation-delay:-8.7s}
+@keyframes snowF{to{transform:translate(-30px,110vh)}}
+.tpan{position:relative;z-index:1;background:linear-gradient(180deg,rgba(225,245,255,.16),rgba(140,195,255,.07));border:2px solid rgba(210,240,255,.5);border-radius:22px;padding:14px 10px 10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 12px 30px rgba(0,10,40,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tpan:before{content:'';position:absolute;left:10px;right:10px;top:-9px;height:13px;border-radius:0 0 8px 8px;background:radial-gradient(circle at 50% 100%,#fff 0 8px,transparent 9px) 0 0/15px 9px repeat-x,linear-gradient(#fff,#fff) 0 100%/100% 5px no-repeat;filter:drop-shadow(0 2px 2px rgba(0,30,80,.35))}
+.seg button,.mts button,.who button:not(.wd){background:rgba(255,255,255,.1);border:2px solid rgba(200,235,255,.2)}
+.seg button.on{background:linear-gradient(180deg,#e8fbff 0%,#7ad8ff 45%,#1a7ad8 100%);border-color:#fff;box-shadow:0 4px 0 #0a3a8a,0 0 14px rgba(120,220,255,.55);text-shadow:0 1px 0 #0a3a8a}
+.mts button.on{border-color:#bff0ff;background:rgba(120,220,255,.26);box-shadow:0 0 12px rgba(120,220,255,.45)}
+#tHint{color:#dff4ff}
+.go2{position:relative;background:linear-gradient(180deg,#e8fbff 0%,#6ad0ff 40%,#1a6ad8 100%);border:3px solid #f2fcff;box-shadow:0 7px 0 #0a2f7a,0 14px 26px rgba(0,10,40,.45),0 0 22px rgba(120,220,255,.45);text-shadow:0 2px 0 #0a3a8a;font-size:24px}
+.go2:before{content:'';position:absolute;left:22px;right:22px;top:-6px;height:10px;border-radius:6px;background:radial-gradient(circle at 50% 100%,#fff 0 6px,transparent 7px) 0 0/11px 7px repeat-x,linear-gradient(#fff,#fff) 0 100%/100% 4px no-repeat}
+.ttop{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 4px);inset-inline-end:12px;z-index:3}
+.chip.gear{width:42px;height:42px;padding:0;border-radius:50%;font-size:20px;display:grid;place-items:center;background:rgba(10,30,80,.65);border:2px solid rgba(210,240,255,.6);color:#fff}
+.setPop{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 54px);inset-inline-end:12px;z-index:5;background:rgba(8,26,70,.95);border:2px solid #9ad8ff;border-radius:16px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.setPop .trow{display:flex;flex-direction:column;gap:6px}
+html[dir=rtl] .ttop{inset-inline-end:auto;left:12px}html[dir=rtl] .setPop{inset-inline-end:auto;left:12px}
+@media (orientation:landscape) and (max-height:620px){#title .logo{left:max(16px,env(safe-area-inset-left));right:auto;top:auto;bottom:22px;transform:rotate(-3deg);font-size:32px}html[dir=rtl] #title .logo{left:auto;right:max(16px,env(safe-area-inset-right))}#title .logo .peak{width:200%;height:170%}.tpan{max-height:calc(100vh - 20px);overflow-y:auto}.ttop{top:10px}}
 </style>
 </head>
 <body>
@@ -106,7 +155,9 @@ body:not(.air) #bFlip,body:not(.air) #bGrab{opacity:.35}
 <div id="toast"></div>
 <section class="scr" id="title" hidden>
   <button class="rb homeT" id="homeT" hidden></button>
-  <h1 class="logo"><span class="a">POWDER</span><span class="b">RUSH</span></h1>
+  <div class="snowFx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1 class="logo"><svg class="peak" viewBox="0 0 320 170" aria-hidden="true"><defs><linearGradient id="pkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a6ad8"/><stop offset="1" stop-color="#0a1e5a"/></linearGradient></defs><path d="M0 170 L70 70 L104 104 L160 18 L214 96 L244 66 L320 170Z" fill="url(#pkG)"/><path d="M160 18 L184 54 L170 48 L160 62 L148 50 L136 56Z M70 70 L84 90 L74 86 L64 94 L58 86Z M244 66 L258 86 L248 82 L238 90Z" fill="#fff"/></svg><span class="a">POWDER</span><span class="b">RUSH</span><i class="tg">SNOW · TRICKS · SPEED</i></h1>
+  <div class="ttop"><button class="chip gear" id="tSet" aria-label="settings">⚙️</button></div>
   <div class="tpan">
     <div class="who" id="who"></div>
     <div class="seg two" id="gearSeg"></div>
@@ -114,8 +165,8 @@ body:not(.air) #bFlip,body:not(.air) #bGrab{opacity:.35}
     <div class="mts" id="mts"></div>
     <p id="tHint"></p>
     <button class="go2" id="goBtn"></button>
-    <div class="trow"><button class="chip" id="helpBtn"></button><button class="chip" id="qBtn"></button><button class="chip" id="sndChip"></button><button class="chip" id="ctlChip"></button></div>
-  </div>
+    </div>
+  <div class="setPop" id="setPop" hidden><div class="trow"><button class="chip" id="helpBtn"></button><button class="chip" id="qBtn"></button><button class="chip" id="sndChip"></button><button class="chip" id="ctlChip"></button></div></div>
 </section>
 <div id="wardS" hidden><div class="hd"><b id="wT"></b><button class="x" id="wX">✓</button></div><div id="wtabs"></div><div id="wgrid"></div></div>
 <div class="sheet" id="endSheet" hidden><div class="card"><div id="eE" style="font-size:52px;line-height:1"></div><h3 id="eT"></h3><div class="stars" id="eStars"><i>⭐</i><i>⭐</i><i>⭐</i></div><ul class="res" id="eRes"></ul><div class="row"><button class="btn" id="eMenu"></button><button class="btn pri" id="eAgain"></button></div></div></div>
@@ -125,5 +176,6 @@ body:not(.air) #bFlip,body:not(.air) #bGrab{opacity:.35}
 <div id="loading"><div><div class="sp"></div>…</div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module" src="ski/game.js"></script>
+<script>(()=>{const g=document.getElementById("tSet"),p=document.getElementById("setPop");g.onclick=e=>{e.stopPropagation();p.hidden=!p.hidden;};document.addEventListener("pointerdown",e=>{if(!p.hidden&&!e.target.closest("#setPop,#tSet"))p.hidden=true;});})();</script>
 </body>
 </html>

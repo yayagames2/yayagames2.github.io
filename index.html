@@ -196,7 +196,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .turn{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800}
 .turn i{width:18px;height:18px;border-radius:50%;display:inline-block}
 /* ---------- frame ---------- */
-#jetiWrap{position:fixed;inset:0;z-index:40;background:#000}
+#jetiWrap{position:fixed;inset:0;z-index:40;background:#000;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}/* games run in an iframe, where the phone's notch / status-bar insets are 0 - keep them below the status bar */
 #gLoad{position:fixed;inset:0;z-index:46;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2a2440,#07070d 70%);transition:opacity .35s}#gLoad.out{opacity:0}
 .gl-in{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px}
 .gl-in img{width:min(88vw,540px);aspect-ratio:16/10;object-fit:cover;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.12),0 20px 60px rgba(0,0,0,.7),0 0 80px rgba(120,90,255,.35);animation:glPop .5s cubic-bezier(.2,1.4,.4,1)}
@@ -977,7 +977,7 @@ $('langSheet').onclick=e=>{ const b=e.target.closest('[data-lang]'); if(b){ setL
 $('muteBtn').onclick=()=>{ S.mute=!S.mute; save(); staticText(); if(!S.mute){ ac(); SND.tap(); } };
 let proT=0;
 function open(id){ const g=GAMES.find(x=>x.id===id); if(!g) return; if(window.OA_PRO){ if(OA_PRO.minutesLeft(id)===0){ OA_PRO.sheet('time'); return; } if(!OA_PRO.canOpen(id)) return; clearInterval(proT); if(OA_PRO.minutesLeft(id)>0) proT=setInterval(()=>{ if(OA_PRO.useMinute(id)<=0){ clearInterval(proT); history.state&&history.state.g?history.back():closeGame(); setTimeout(()=>OA_PRO.sheet('time'),300); } },60000); } gc('/game/'+id,g.name,1); S.recent=[{id,t:Date.now()},...(S.recent||[]).filter(r=>r.id!==id)].slice(0,12); save();
-  if(g.frame){ const w=$('jetiWrap'); const old=w.querySelector('iframe'); if(old) old.remove(); const f=document.createElement('iframe'); showLoad(g); f.addEventListener('load',()=>setTimeout(hideLoad,650),{once:true}); clearTimeout(showLoad.t); showLoad.t=setTimeout(hideLoad,9000); f.src=EN&&!g.bi?g.frame.replace('.html','.'+(FRAME_LANGS.includes(LANG)?LANG:'en')+'.html'):g.frame; f.allow='autoplay; fullscreen'; w.appendChild(f); $('jetiBack').hidden=!!g.ownBack; w.hidden=false; sky.pause(); history.pushState({g:id},''); return; }
+  if(g.frame){ const w=$('jetiWrap'); const old=w.querySelector('iframe'); if(old) old.remove(); const f=document.createElement('iframe'); showLoad(g); f.addEventListener('load',()=>setTimeout(hideLoad,650),{once:true}); clearTimeout(showLoad.t); showLoad.t=setTimeout(hideLoad,9000); f.src=EN&&!g.bi?g.frame.replace('.html','.'+(FRAME_LANGS.includes(LANG)?LANG:'en')+'.html'):g.frame; f.allow='autoplay; fullscreen'; w.appendChild(f); $('jetiBack').hidden=!!g.ownBack; w.hidden=false; homeWatch(f,g); sky.pause(); history.pushState({g:id},''); return; }
   active=g; $('home').hidden=true; $('game').hidden=false; $('gTitle').textContent=g.ic+' '+g.name; const body=$('gbody'); body.innerHTML=''; scrollTo(0,0); g.mount(body); history.pushState({g:id},''); $('helpBtn').hidden=!HELP[id]; if(HELP[id]&&!S['help_'+id]) setTimeout(()=>{ if(active===g) showHelp(id,1); },350); }
 
 /* ---- favourites, search & age filter ---- */
@@ -1011,7 +1011,17 @@ async function offReady(){ const el=$('offStrip'); const n=NG(); let ok=false, s
   if(!ok&&can&&offTries++<40) setTimeout(offReady,3000); }
 function showLoad(g){ const l=$('gLoad'); l.querySelector('img').src=POSTER(g.id); l.querySelector('b').textContent=g.name; l.hidden=false; l.classList.remove('out'); }
 function hideLoad(){ const l=$('gLoad'); if(l.hidden) return; l.classList.add('out'); setTimeout(()=>{ l.hidden=true; },350); }
-function closeGame(){ clearInterval(proT); hideLoad(); setTimeout(()=>window.OA_PRO&&OA_PRO.daily(),800); if(!$('jetiWrap').hidden){ $('jetiWrap').hidden=true; const f=$('jetiWrap').querySelector('iframe'); f&&f.remove(); }
+// safety net: games that draw their own home button sometimes hide it (title screens, menus) - if none is visible, show the hub's menu button
+const HOME_SIG='M3 11.5 12 4l9 7.5';
+function homeVisible(d){ const W=d.defaultView; if(!W) return true; const vw=W.innerWidth, vh=W.innerHeight;
+  for(const el of d.querySelectorAll('[id*=home i],[class*=home i],[aria-label*=home i],button')){ const id=((el.id||'')+' '+(typeof el.className==='string'?el.className:'')+' '+(el.getAttribute('aria-label')||'')).toLowerCase();
+    if(!(id.includes('home')||(el.tagName==='BUTTON'&&(el.innerHTML.includes(HOME_SIG)||el.textContent.includes('🏠'))))) continue;
+    const r=el.getBoundingClientRect(); if(r.width<10||r.height<10||r.right<0||r.bottom<0||r.left>vw||r.top>vh) continue;
+    const cs=W.getComputedStyle(el); if(cs.visibility==='hidden'||cs.display==='none'||+cs.opacity<.15) continue;
+    const t=d.elementFromPoint(Math.min(vw-1,Math.max(0,r.left+r.width/2)),Math.min(vh-1,Math.max(0,r.top+r.height/2))); if(t&&(t===el||el.contains(t)||t.contains(el))) return true; }
+  return false; }
+let homeT=0; function homeWatch(f,g){ clearInterval(homeT); if(!g.ownBack) return; homeT=setInterval(()=>{ if($('jetiWrap').hidden||!f.isConnected){ clearInterval(homeT); return; } let vis=true; try{ vis=homeVisible(f.contentDocument); }catch(e){ vis=true; } $('jetiBack').hidden=vis; },700); }
+function closeGame(){ clearInterval(proT); clearInterval(homeT); hideLoad(); setTimeout(()=>window.OA_PRO&&OA_PRO.daily(),800); if(!$('jetiWrap').hidden){ $('jetiWrap').hidden=true; const f=$('jetiWrap').querySelector('iframe'); f&&f.remove(); }
   if(active){ active.unmount(); active=null; } $('ov').hidden=true; $('game').hidden=true; $('home').hidden=false; renderHome(); sky.resume(); }
 $('backBtn').onclick=()=>{ SND.tap(); history.state&&history.state.g?history.back():closeGame(); };
 $('helpBtn').onclick=()=>{ SND.tap(); active&&showHelp(active.id); };
