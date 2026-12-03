@@ -4,6 +4,11 @@ import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, FX
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
+loadClips();
+const ZCL = { t: 0, w: 0, last: 0, id: null, d: 0 };
+function zoriPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (ZCL.last || now)); ZCL.last = now; let id = null; if (state === 'done') id = 'cheer'; else if (state === 'title') id = ['dance2', 'wave', 'dance1'][ZCL.d % 3];
+  if (id && id !== ZCL.id) ZCL.t = 0; if (id) ZCL.id = id; ZCL.t += dt; if (state === 'title' && ZCL.t > (ZCL.id === 'wave' ? 3 : 8)) { ZCL.d++; } ZCL.w += ((id ? 1 : 0) - ZCL.w) * Math.min(1, dt * 5); if (ZCL.id && ZCL.w > .01) clipLayer(m, ZCL.id, clipU(ZCL.id, ZCL.t), ZCL.w); }
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -648,7 +653,7 @@ scene.add(HERO.root);
 // real (Mixamo) Zori driven by the procedural rig; the cartoon body stays until the model has loaded
 let ZMX = null; const _zq = new THREE.Quaternion(), _z0 = new THREE.Vector3();
 const ZMAP = [['body', 'Hips'], ['head', 'Head'], ['armL', 'LeftArm'], ['foreL', 'LeftForeArm'], ['handL', 'LeftHand'], ['armR', 'RightArm'], ['foreR', 'RightForeArm'], ['handR', 'RightHand'], ['legL', 'LeftUpLeg'], ['shinL', 'LeftLeg'], ['legR', 'RightUpLeg'], ['shinR', 'RightLeg']];
-loadMix('lib/chars/zori.glb').then(src => { if (!src) return; ZMX = new MixRig(src, 1.72); HERO.root.add(ZMX.holder); HERO.root.traverse(o => { if (o.isMesh && !ZMX.meshes.includes(o)) o.visible = false; }); });
+loadMix('lib/chars/zori.glb').then(src => { if (!src) return; ZMX = new MixRig(src, 1.72); ZMX.pre = zoriPre; HERO.root.add(ZMX.holder); HERO.root.traverse(o => { if (o.isMesh && !ZMX.meshes.includes(o)) o.visible = false; }); });
 const _zx = new THREE.Vector3(1, 0, 0), _zz = new THREE.Vector3(0, 0, 1), _za = new THREE.Quaternion(), _zb = new THREE.Quaternion(), ZRUN = { a: 0 };
 // fwd: swing forward (radians), side: outward tilt; built in character space on top of the rest pose (arms first hang down)
 function zSet(b, fwd, side, corr) { _za.setFromAxisAngle(_zx, -fwd); if (side) _za.multiply(_zb.setFromAxisAngle(_zz, side)); if (corr) _za.multiply(corr); ZMX.set(b, _za.clone().multiply(ZMX.restW[b])); }
@@ -930,7 +935,7 @@ function animateHero(dt, t) {
   h.legL.rotation.x = pose.ll; h.legR.rotation.x = pose.lr; h.shinL.rotation.x = pose.sl; h.shinR.rotation.x = pose.sr;
   h.body.rotation.x = pose.lean; h.tail.rotation.x = .5 + Math.min(1, sp / 6) * .6 + Math.sin(t * 9) * .08 * Math.min(1, sp / 4);
   P.squash = Math.max(0, P.squash - dt); const sq = 1 - P.squash * .6; h.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-  h.root.position.copy(P.pos); let fy = P.face; if (P.vine || P.zip) fy = 0;
+  h.root.position.copy(P.pos); let fy = P.face; if (P.vine || P.zip) fy = 0; if (state === 'title' || state === 'done') fy = Math.PI;
   const df = Math.atan2(Math.sin(fy - h.root.rotation.y), Math.cos(fy - h.root.rotation.y)); h.root.rotation.y += df * Math.min(1, dt * 12); driveZori();
   h.root.visible = !(P.inv > 0 && Math.floor(t * 16) % 2 === 0);
 }

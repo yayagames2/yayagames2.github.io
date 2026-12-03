@@ -1,6 +1,8 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch } from '../lib/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
+loadClips();
 const S = store('capy-save', { best: 0, oranges: 0, raft: 0, rafts: [0], char: 0, cards: {}, tut: 0, runs: 0 });
 const LOWQ = S.q === 'low', FOGK = LOWQ ? .6 : 1; // saver: shorter view distance = far fewer things to draw
 const E = engine(S, { fov: 64, far: 520, bloom: [.32, .5, 1.02], exposure: 1.06, vignette: .24, sat: 1.12 });
@@ -323,9 +325,9 @@ const CAVE_MAT = std('#2a4a7a', { roughness: .6, side: THREE.DoubleSide, emissiv
 const MIXSRC = {}, SPECS = []; const SPEC_FILES = ['kai', 'luna', 'rio', 'zori'];
 function loadSpecs() { if (S.q === 'low') return; SPEC_FILES.forEach(f => loadMix('lib/chars/' + f + '.glb').then(src => { if (src) MIXSRC[f] = src; })); }
 function addSpec(ch, s, side, r) { const keys = Object.keys(MIXSRC); if (!keys.length) return; try { const Mx = new MixRig(MIXSRC[keys[(r() * keys.length) | 0]], 1.62); frame(s, F1); const lp = surf(F1, side * TH); const p = lp.clone().addScaledVector(F1.sd, side * .6).addScaledVector(F1.up, .3);
-    Mx.holder.position.copy(p); const look = F1.p.clone().addScaledVector(F1.up, 1.2); look.y = p.y; Mx.holder.lookAt(look); Mx.k = .25; scene.add(Mx.holder); const sp = { Mx, s, ph: r() * 6, k: 0 }; SPECS.push(sp); (ch.specs = ch.specs || []).push(sp); } catch (e) { } }
+    Mx.holder.position.copy(p); const look = F1.p.clone().addScaledVector(F1.up, 1.2); look.y = p.y; Mx.holder.lookAt(look); Mx.k = .25; scene.add(Mx.holder); const sp = { Mx, s, ph: r() * 6, k: 0, clip: ['cheer', 'dance1', 'wave', 'dance2', 'cheer', 'dance3'][(r() * 6) | 0] }; Mx.pre = m => { if (!sp.shock) clipLayer(m, sp.clip, clipU(sp.clip, sp.t + sp.ph), 1); }; SPECS.push(sp); (ch.specs = ch.specs || []).push(sp); } catch (e) { } }
 const _sl = V3();
-function poseSpecs(t) { for (const sp of SPECS) { const d = sp.s - G.s; if (d < -25 || d > 70) continue; const M = sp.Mx, P = M.restP, shock = G.state === 'run' && d < 16 && d > -6;
+function poseSpecs(t) { for (const sp of SPECS) { const d = sp.s - G.s; if (d < -25 || d > 70) continue; const M = sp.Mx, P = M.restP, shock = G.state === 'run' && d < 16 && d > -6; sp.shock = shock; sp.t = t;
   if (shock) { const hd = P.Head; for (const [sd, sg2] of [['Left', 1], ['Right', -1]]) { M.limbIK(sd + 'Arm', sd + 'ForeArm', sd + 'Hand', P[sd + 'Arm'], V3(hd.x + sg2 * .12, hd.y + .04, hd.z + .03), V3(sg2, .3, -.5).normalize()); } M.aim('Spine', 'Spine1', V3(0, 1, -.22).normalize()); }
   else { const w = Math.sin(t * 7 + sp.ph); for (const [sd, sg2] of [['Left', 1], ['Right', -1]]) { M.aim(sd + 'Arm', sd + 'ForeArm', V3(sg2 * .5, .85, .1).normalize()); M.aim(sd + 'ForeArm', sd + 'Hand', V3(sg2 * (.15 + w * sg2 * .3), 1, .15).normalize()); } M.aim('Spine', 'Spine1', V3(Math.sin(t * 3 + sp.ph) * .08, 1, .05).normalize()); }
   M.holder.updateMatrixWorld(true); _sl.copy(rp); M.holder.worldToLocal(_sl); const ld = _sl.sub(P.Head).normalize(); ld.y = clamp(ld.y, -.5, .35); if (ld.z < .1) ld.z = .1; M.aim('Neck', 'Head', ld.normalize()); M.apply(); } }

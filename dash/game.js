@@ -3,6 +3,12 @@ import { makeBoard } from '../lib/ranks.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
+loadClips();
+const DCL = { t: 0, w: 0, last: 0, id: null, d: 0 };
+function dashPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (DCL.last || now)); DCL.last = now; let id = null; if (state === 'title') id = ['dance1', 'dance2', 'dance3'][DCL.d % 3]; else if (state === 'over') id = 'fall';
+  if (id !== DCL.id && id) { DCL.t = 0; } if (id) DCL.id = id; DCL.t += dt; if (state === 'title' && DCL.t > 9) { DCL.d++; } DCL.w += ((id ? 1 : 0) - DCL.w) * Math.min(1, dt * 5);
+  if (DCL.id && DCL.w > .01) clipLayer(m, DCL.id, DCL.id === 'fall' ? Math.min(.35, clipU('fall', DCL.t, false)) : clipU(DCL.id, DCL.t), DCL.w, DCL.id === 'fall' ? { hips: 1 } : {}); }
 
 const S = store('dash-save', { best: 0, coins: 0, char: 0, owned: [0], up: { mag: 0, jet: 0, x2: 0, shield: 0 }, tut: 0, runs: 0 });
 const E = engine(S, { fov: 62, far: 320, bloom: [.3, .5, 1.02], exposure: 1.06, vignette: .22, sat: 1.16 });
@@ -224,7 +230,7 @@ let jetG = null, balG = null, flames = [];
 function mkHero() { if (pg) scene.remove(pg); pg = new THREE.Group(); rollG = new THREE.Group(); rollG.position.y = .62; pg.add(rollG); const off = new THREE.Group(); off.position.y = -.62; rollG.add(off); tiltG = new THREE.Group(); off.add(tiltG);
   mkSkel(); body.rotation.y = Math.PI; tiltG.add(body); MX = null; hero.ph = 0; hero.land = 0; hero.deadT = 0;
   const fb = mannequin(CHARS[S.char].col); const mine = pg;
-  loadMix('lib/chars/' + CHARS[S.char].f + '.glb').then(src => { if (!src || pg !== mine) return; MX = new MixRig(src, 1.7); body.add(MX.holder); fb.forEach(m => m.visible = false); });
+  loadMix('lib/chars/' + CHARS[S.char].f + '.glb').then(src => { if (!src || pg !== mine) return; MX = new MixRig(src, 1.7); MX.pre = dashPre; body.add(MX.holder); fb.forEach(m => m.visible = false); });
   P = { g: tiltG, legs: [J.thL, J.thR], arms: [J.shL, J.shR], update() { } };
   // paper plane the hero rides on
   jetG = new THREE.Group(); pg.add(jetG); flames = []; { const pm = std('#fbfaf6', { roughness: .7, side: THREE.DoubleSide }), fm = std('#e8e4da', { roughness: .7, side: THREE.DoubleSide });

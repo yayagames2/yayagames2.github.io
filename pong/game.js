@@ -1,6 +1,10 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, T, isTouch, store, engine, studioEnv, std, shadowAll, cnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, soundButton, qualityButton } from '../lib/kit.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU, UPPER } from '../lib/mixclips.js';
+loadClips();
+const PCL = { last: 0 };
+function pongPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (PCL.last || now)); PCL.last = now; OP.cheerT = Math.max(0, (OP.cheerT || 0) - dt); OP.cw = (OP.cw || 0) + ((OP.cheerT > 0 ? 1 : 0) - (OP.cw || 0)) * Math.min(1, dt * 6); if (OP.cw > .01) clipLayer(m, 'cheer', clipU('cheer', 1.7 - OP.cheerT + .3), OP.cw, { rel: 1, only: UPPER }); }
 
 /* ================= SETUP ================= */
 const S = store('pong-save', { coins: 0, lvl: 0, mode: 'cpu', tour: 0, tro: {}, chal: {}, tut: 0, wins: 0, best: 0 });
@@ -145,7 +149,7 @@ const OP = { g: new THREE.Group(), x: 0, tx: 0, M: null, plan: null, swingT: -1,
 scene.add(OP.g); OP.g.position.set(0, 0, -2.05);
 let OPTOK = 0;
 function loadOpp(file) { if (OP.load === file && (OP.M || OP.pending)) return; OP.load = file; const tok = ++OPTOK; OP.pending = true; if (OP.M) { OP.g.remove(OP.M.holder); OP.M = null; }
-  loadMix('lib/chars/' + file + '.glb').then(src => { if (tok !== OPTOK) return; OP.pending = false; if (!src) return; for (const c of [...OP.g.children]) OP.g.remove(c); const Mx = new MixRig(src, 1.74); Mx.holder.traverse(o => { if (o.isMesh) o.castShadow = true; }); OP.g.add(Mx.holder); OP.M = Mx; }); }
+  loadMix('lib/chars/' + file + '.glb').then(src => { if (tok !== OPTOK) return; OP.pending = false; if (!src) return; for (const c of [...OP.g.children]) OP.g.remove(c); const Mx = new MixRig(src, 1.74); Mx.pre = pongPre; Mx.holder.traverse(o => { if (o.isMesh) o.castShadow = true; }); OP.g.add(Mx.holder); OP.M = Mx; }); }
 const _v1 = V3(), _v2 = V3(), _q = new THREE.Quaternion();
 function posePlayerRig(dt, t) { const Mx = OP.M; if (!Mx) return; OP.cele = Math.max(0, (OP.cele || 0) - dt); OP.sad = Math.max(0, (OP.sad || 0) - dt); const sw = OP.swingT >= 0 ? OP.swingT / .32 : -1; const fore = OP.fore !== false;
   const tw = sw >= 0 ? (fore ? lerp(-.55, .45, ease(sw)) : lerp(.45, -.4, ease(sw))) : (OP.plan && OP.plan.ok ? (OP.plan.side < 0 ? -.3 : .3) : 0); OP.tw = lerp(OP.tw || 0, tw, Math.min(1, dt * 14));
@@ -262,7 +266,7 @@ function onEvent(k, side) { if (!B.live) return; if (k === 'table') { sfxBounce(
   else if (k === 'net') { sfxBounce(true); B.net = true; }
   else if (k === 'floor') { const recv = B.last === 'p' ? 'a' : 'p'; const bounced = recv === 'p' ? B.bP : B.bA; if (bounced >= 1 && !B.serve) return win(B.last, recv === 'p' ? T('לא החזרת', 'Missed!') : T('נקודה!', 'Winner!')); return fault(B.last, B.net ? T('ברשת', 'Net!') : T('בחוץ', 'Out!')); } }
 function fault(who, why) { win(who === 'p' ? 'a' : 'p', why); }
-function win(who, why) { if (!B.live) return; (window.__why = window.__why || []).push([who, why, B.last, B.bP, B.bA, OP.plan ? OP.plan.ok : null]); B.live = false; B.serve = false; B.firstB = null; if (CH) { chalBallDone(); return; } const i = who === 'p' ? 0 : 1; M.sc[i]++; M.points++; M.longest = Math.max(M.longest, M.rally); $('rally').hidden = true;
+function win(who, why) { if (!B.live) return; (window.__why = window.__why || []).push([who, why, B.last, B.bP, B.bA, OP.plan ? OP.plan.ok : null]); B.live = false; B.serve = false; B.firstB = null; if (CH) { chalBallDone(); return; } const i = who === 'p' ? 0 : 1; if (i === 1) OP.cheerT = 1.7; M.sc[i]++; M.points++; M.longest = Math.max(M.longest, M.rally); $('rally').hidden = true;
   if (i === 0) { OP.sad = 1.4; big(T('נקודה!', 'POINT!'), why, false); crowdCheer(M.rally > 6 ? 2 : 1); A.tone(880, .12, 'triangle', .06); A.tone(1320, .18, 'triangle', .06, .1); } else { OP.cele = 1.3; big(T('נקודה ליריב', 'Their point'), why, true); A.tone(330, .2, 'triangle', .05); crowdCheer(.6); }
   setHUD(); state = 'point'; msgT = 1.7; const [a, b] = M.sc; const to = M.to; if ((a >= to || b >= to) && Math.abs(a - b) >= 2) { M.over = true; msgT = 2.2; return; }
   M.serves++; const per = (a >= to - 1 && b >= to - 1) ? 1 : 2; if (M.serves >= per) { M.serves = 0; M.server = 1 - M.server; } }

@@ -1,5 +1,9 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, T, store, engine, std, cnv, ctex, particles, audio, toast, ICO, hubButtons, soundButton, qualityButton, mergeStatic } from '../lib/kit.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
+loadClips();
+const CLP = { id: null, t: 0, w: 0, last: 0 };
+function clipPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (CLP.last || now)); CLP.last = now; const p = R.pose; const id = p === 'paddle' ? 'swim' : p === 'cheer' ? 'cheer' : null; if (id && id !== CLP.id) { CLP.id = id; CLP.t = 0; } CLP.t += dt; CLP.w += ((id ? 1 : 0) - CLP.w) * Math.min(1, dt * 6); if (CLP.id && CLP.w > .01) clipLayer(m, CLP.id, clipU(CLP.id, CLP.t * (CLP.id === 'swim' ? .8 + Math.min(1.2, Math.abs(sf.pv || 0) * .25) : 1)), CLP.w, CLP.id === 'swim' ? { rel: 1, only: ['LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','Neck','Head'] } : { rel: 1, only: ['Spine','Spine1','Spine2','Neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand'] }); }
 
 /* ============ SAVE / ENGINE ============ */
 const S = store('surf-save', { best: 0, coins: 0, char: 0, owned: [0], board: 0, boards: [0], tut: 0, career: {}, spot: 0, items: [], acc: { hat: -1, glasses: -1, neck: -1 }, chal: 0 });
@@ -129,7 +133,7 @@ function mkBeach() { const g = new THREE.Group(); scene.add(g);
   crowd = { M: [], jump: 0 }; const NC = S.q === 'low' ? 6 : S.q === 'ultra' ? 15 : 12;
   Promise.all(CHARS.map(c => loadMix('lib/chars/' + c.f + '.glb'))).then(srcs => { for (let i = 0; i < NC; i++) { const src = srcs[(i * 3 + 1) % srcs.length]; if (!src) continue; const M = new MixRig(src, rnd(1.58, 1.86)); recolor(M, i);
       const row = i % 3, x = (Math.floor(i / 3) - (NC / 3 - 1) / 2) * (21 / (NC / 3)) + (row - 1) * 1.1 + rnd(-.4, .4), z = 8.6 + row * 1.35 + rnd(-.25, .25), d = z + 10; const y = d < 18 ? -.7 + d / 18 * 1.25 : .55 + Math.min(1.2, (d - 18) * .02);
-      M.holder.position.set(Math.abs(x) < 1.6 ? x + Math.sign(x || 1) * 1.8 : x, y, z); M.holder.rotation.y = Math.PI + rnd(-.35, .35); const m = { M, y, ph: rnd(0, TAU), sp: rnd(6, 9), st: i % 3 }; poseFan(m, 0); M.apply();
+      M.holder.position.set(Math.abs(x) < 1.6 ? x + Math.sign(x || 1) * 1.8 : x, y, z); M.holder.rotation.y = Math.PI + rnd(-.35, .35); const m = { M, y, ph: rnd(0, TAU), sp: rnd(6, 9), st: i % 3, clip: ['cheer', 'dance1', 'cheer', 'dance2', 'dance3'][i % 5] }; poseFan(m, 0); M.apply(); M.pre = mm => { if (crowd.jump > 0) clipLayer(mm, m.clip, clipU(m.clip, (crowd.t || 0) + m.ph), Math.min(1, crowd.jump * 1.5)); };
       const pick = ITEMS.filter(it => it.cat === 'hat'), it2 = ITEMS.filter(it => it.cat === 'glasses'), it3 = ITEMS.filter(it => it.cat === 'neck'); M.holder.updateMatrixWorld(true);
       for (const [arr, p] of [[pick, .55], [it2, .45], [it3, .35]]) if (Math.random() < p) attachStatic(M, arr[Math.floor(Math.random() * arr.length)]);
       g.add(M.holder); crowd.M.push(m); } });
@@ -152,7 +156,7 @@ const _fd = V3();
 function poseFan(m, t) { const M = m.M, w = Math.sin(t * m.sp + m.ph); for (const [sd, sx] of [['Left', 1], ['Right', -1]]) { if (m.st === 0) { _fd.set(sx * (.45 + w * sx * .25), 1, .15).normalize(); M.aim(sd + 'Arm', sd + 'ForeArm', _fd); M.aim(sd + 'ForeArm', sd + 'Hand', _fd); }
     else if (m.st === 1) { const c = Math.abs(Math.sin(t * 7 + m.ph)); _fd.set(sx * (.12 + c * .3), .35, 1).normalize(); M.aim(sd + 'Arm', sd + 'ForeArm', _fd); _fd.set(-sx * .5, .4, .8).normalize(); M.aim(sd + 'ForeArm', sd + 'Hand', _fd); }
     else { if (sd === 'Left') { _fd.set(.3, 1, .1 + w * .2).normalize(); M.aim('LeftArm', 'LeftForeArm', _fd); _fd.set(.15 + w * .35, 1, .2).normalize(); M.aim('LeftForeArm', 'LeftHand', _fd); } else { _fd.set(-.25, -1, .08).normalize(); M.aim('RightArm', 'RightForeArm', _fd); M.aim('RightForeArm', 'RightHand', _fd); } } } }
-function crowdTick(dt, t) { if (!crowd || !crowd.M) return; for (const m of crowd.M) { const j = crowd.jump * Math.max(0, Math.sin(t * m.sp * .9 + m.ph)) * (m.st === 0 ? .4 : .15); m.M.holder.position.y = m.y + j; if (crowd.jump > 0) { poseFan(m, t); m.M.apply(); } } }
+function crowdTick(dt, t) { if (!crowd || !crowd.M) return; crowd.t = t; for (const m of crowd.M) { const j = crowd.jump * Math.max(0, Math.sin(t * m.sp * .9 + m.ph)) * (m.st === 0 ? .4 : .15); m.M.holder.position.y = m.y + j; if (crowd.jump > 0) { poseFan(m, t); m.M.apply(); } } }
 let BF = null; let CHEER_YAW = -Math.PI / 2;
 function beachFinale(after, title) { if (!beachG) beachG = mkBeach(); BF = { t: 0, after, x: sf.x + (RW ? RW.px - RW.px : 0) }; const bx = boardG.position.x; BF.x = bx; beachG.position.set(bx, 0, BZ - 10); beachG.scale.x = MIR; beachG.visible = true; state = 'beach'; $('hud').hidden = true; $('lineHud').hidden = true; $('rideHud').hidden = true; $('chalBar').hidden = true; ghint(''); A.loopOff('rush');
   BF.z0 = Math.min(boardG.position.z, BZ - 14); BF.dur = clamp((BZ - 7.2 - BF.z0) / 12, 3.2, 7); R.pose = 'stand'; R.land = .8; crowd.jump = .3; setTimeout(() => showPop(title || T('🏖️ ברוכים הבאים לחוף YAYA GAMES!', '🏖️ Welcome to YAYA GAMES beach!')), 600); A.loopOn('rush', 'bandpass', 900, .35, .05); }
@@ -248,7 +252,7 @@ function mkSurfer() { if (boardG) scene.remove(boardG); boardG = new THREE.Group
   const fin = new THREE.Mesh(new THREE.ConeGeometry(.12, .2, 3), std('#2a2a30')); fin.scale.z = .15; fin.rotation.x = Math.PI; fin.position.set(0, -.07, -.82); boardG.add(fin);
   const leash = new THREE.Mesh(new THREE.TorusGeometry(.05, .008, 6, 12), std('#2a2a30')); leash.position.set(0, .1, -.95); leash.rotation.x = Math.PI / 2; boardG.add(leash);
   rider = new THREE.Group(); boardG.add(rider); mkSkel(); rider.add(body); MX = null; const fb = mannequin(CHARS[S.char].col); const mine = boardG;
-  loadMix('lib/chars/' + CHARS[S.char].f + '.glb').then(src => { if (!src || boardG !== mine) return; MX = new MixRig(src, 1.7); body.add(MX.holder); buildAcc(MX); fb.forEach(m => m.visible = false); MX.holder.traverse(o => { if (o.isMesh) o.castShadow = true; }); });
+  loadMix('lib/chars/' + CHARS[S.char].f + '.glb').then(src => { if (!src || boardG !== mine) return; MX = new MixRig(src, 1.7); MX.pre = clipPre; body.add(MX.holder); buildAcc(MX); fb.forEach(m => m.visible = false); MX.holder.traverse(o => { if (o.isMesh) o.castShadow = true; }); });
   scene.add(boardG); }
 const _mq = new THREE.Quaternion(), _md = V3();
 function driveMix() { if (!MX) return; body.getWorldQuaternion(_mq).invert(); for (const [j, b] of MXMAP) MX.from(b, J[j], _mq); MX.hips(_md.copy(J.hips.position).sub(HIP0)); MX.apply(); updAcc(); }

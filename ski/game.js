@@ -1,6 +1,13 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, std, cnv, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch } from '../lib/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU, clipLen, UPPER } from '../lib/mixclips.js';
+loadClips();
+const SCL = { t: 0, w: 0, last: 0, id: null };
+function skiPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (SCL.last || now)); SCL.last = now; SCL.t += dt; let id = null, u = 0;
+  if (state === 'title') { const L = clipLen('wave'), per = L + 4.5, k = SCL.t % per; if (k < L) { id = 'wave'; u = k / L; } }
+  else if (state === 'done') { id = 'cheer'; u = clipU('cheer', SCL.t); }
+  SCL.w += ((id ? 1 : 0) - SCL.w) * Math.min(1, dt * 5); if (id) SCL.id = id; if (SCL.id && SCL.w > .01) clipLayer(m, SCL.id, SCL.id === 'wave' && !id ? 1 : u, SCL.w, { rel: 1, only: UPPER }); }
 import { openChest } from '../lib/chest.js';
 
 const TAU = Math.PI * 2;
@@ -347,7 +354,7 @@ function buildRider(ci, o, gear) {
   else { for (const s of [-1, 1]) { const sk = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.11, .03, 1.65), GM); b.position.z = .05; sk.add(b); const tip = new THREE.Mesh(new THREE.BoxGeometry(.11, .03, .22), GM); tip.position.set(0, .05, .93); tip.rotation.x = -.45; sk.add(tip); const bi = new THREE.Mesh(new THREE.BoxGeometry(.13, .06, .28), BASE); bi.position.y = .04; sk.add(bi); sk.position.set(s * .13, .02, 0); sk.traverse(m => m.castShadow = true); gearG.add(sk); }
     for (const a of arms) { const pole = new THREE.Group(); const sh2 = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, 1.15, 6), std('#c8c8d8', { metalness: .8, roughness: .3 })); sh2.position.y = -.5; pole.add(sh2); const bk = new THREE.Mesh(new THREE.TorusGeometry(.05, .01, 4, 10), BASE); bk.rotation.x = Math.PI / 2; bk.position.y = -.98; pole.add(bk); pole.position.y = -.52; pole.rotation.x = .5; a.add(pole); poles.push(pole); } }
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
-  let mx = null; if (ch.mix && MIXSRC[ch.mix]) { mx = new MixRig(MIXSRC[ch.mix], ch.h); body.add(mx.holder); const keep = new Set(); gearG.traverse(m => keep.add(m)); poles.forEach(pl => pl.traverse(m => keep.add(m))); body.traverse(m => { if (m.isMesh && !keep.has(m) && !mx.meshes.includes(m)) m.visible = false; });
+  let mx = null; if (ch.mix && MIXSRC[ch.mix]) { mx = new MixRig(MIXSRC[ch.mix], ch.h); mx.pre = skiPre; body.add(mx.holder); const keep = new Set(); gearG.traverse(m => keep.add(m)); poles.forEach(pl => pl.traverse(m => keep.add(m))); body.traverse(m => { if (m.isMesh && !keep.has(m) && !mx.meshes.includes(m)) m.visible = false; });
     dressMix(mx, ci, o, head.children.slice(accStart), HR); }
   return { root, body, hips, torso, head, neck, arms, legs, gear: gearG, poles, board: gear === 'board', girl: ch.girl, mx };
 }
@@ -803,7 +810,7 @@ $('bJump').querySelector('small').textContent = T('קפיצה', 'jump');
 /* ================= LOOP ================= */
 let last = performance.now(), flT = 0;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.04, (now - last) / 1000); last = now; A.tick(); skyU.t.value = now / 1000; aurora.children.forEach(p => p.material.uniforms.t.value = now / 1000); aurora.position.set(camera.position.x, 0, camera.position.z);
-  if (state === 'title') { tAng += dt * .25; const s = RS; const r = innerWidth < innerHeight ? 5.6 : 4.4, ph = Math.sin(tAng) * .5 + (S.gear === 'board' ? .8 : .35); if (!camLock) { camera.position.set(s.x + Math.sin(ph) * r, s.y + 1.7, s.z + Math.cos(ph) * r); camera.lookAt(s.x, s.y + (innerWidth < innerHeight ? -.12 : .7), s.z); } camera.fov = 50; camera.updateProjectionMatrix();
+  if (state === 'title') { if (rider && rider.mx) poseWorld(dt); tAng += dt * .25; const s = RS; const r = innerWidth < innerHeight ? 5.6 : 4.4, ph = Math.sin(tAng) * .5 + (S.gear === 'board' ? .8 : .35); if (!camLock) { camera.position.set(s.x + Math.sin(ph) * r, s.y + 1.7, s.z + Math.cos(ph) * r); camera.lookAt(s.x, s.y + (innerWidth < innerHeight ? -.12 : .7), s.z); } camera.fov = 50; camera.updateProjectionMatrix();
     sky.position.copy(camera.position); peaks.position.set(camera.position.x, camera.position.y * .9, camera.position.z); sun.position.set(s.x + M.sunDir[0] * 40, s.y + 40, s.z + M.sunDir[2] * 40); sun.target.position.set(s.x, s.y, s.z); poseRider(rider, { lean: Math.sin(now / 900) * .15, crouch: .25, t: now / 1000 }, dt); }
   else if (RS) { if (state === 'count') { cdTick(dt); RS.lean = 0; }
     if (state === 'lift') liftTick(dt); if (state === 'replay') replayTick(dt);

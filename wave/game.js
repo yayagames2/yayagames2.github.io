@@ -1,4 +1,10 @@
 import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU, clipLen, UPPER } from '../lib/mixclips.js';
+loadClips();
+const WCL = { t: 0, w: 0, last: 0, id: null };
+function wavePre(m) { if (m !== (racers[0] && racers[0].mx)) return; const now = performance.now() / 1000, dt = Math.min(.05, now - (WCL.last || now)); WCL.last = now; WCL.t += dt; let id = null, u = 0;
+  if (state === 'title') { const L = clipLen('wave'), k = WCL.t % (L + 3.5); if (k < L) { id = 'wave'; u = k / L; } } else if (state === 'done') { id = 'cheer'; u = clipU('cheer', WCL.t); }
+  if (id) WCL.id = id; WCL.w += ((id ? 1 : 0) - WCL.w) * Math.min(1, dt * 5); if (WCL.id && WCL.w > .01) clipLayer(m, WCL.id, id ? u : 1, WCL.w, { rel: 1, only: UPPER }); }
 import { openChest } from '../lib/chest.js';
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, studioEnv, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch } from '../lib/kit.js';
 const S = store('wave-save', { stars: {}, best: {}, track: 0, tut: 0, q: 'high' });
@@ -160,7 +166,7 @@ function seatPose(M) { // static seated pose on the jet ski (faces +z)
   for (const [sd, s] of [['Left', 1], ['Right', -1]]) { M.limbIK(sd + 'Arm', sd + 'ForeArm', sd + 'Hand', M.pos(sd + 'Arm'), V3(s * .36, .98, .3), V3(s, -.6, 0).normalize());
     M.limbIK(sd + 'UpLeg', sd + 'Leg', sd + 'Foot', M.pos(sd + 'UpLeg'), V3(s * .24, .3 + M.ankleH * .6, -.02), V3(0, 0, 1)); M.set(sd + 'Foot', M.restW[sd + 'Foot']); }
   M.apply(['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']); }
-function dressRider(r) { const src = RSRC[RIDERS[r.k]]; if (!src || r.mx) return; const M = new MixRig(src, 1.74); seatPose(M); r.rd.traverse(o => { if (o.isMesh) o.visible = false; }); r.rd.add(M.holder); r.mx = M; }
+function dressRider(r) { const src = RSRC[RIDERS[r.k]]; if (!src || r.mx) return; const M = new MixRig(src, 1.74); M.pre = wavePre; seatPose(M); r.rd.traverse(o => { if (o.isMesh) o.visible = false; }); r.rd.add(M.holder); r.mx = M; }
 RIDERS.forEach(u => loadMix(u).then(src => { if (!src) return; RSRC[u] = src; racers.forEach(dressRider); }));
 
 /* ================= RACERS ================= */
@@ -470,6 +476,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.04, (no
       itemsUpdate(dt); wildlife(dt); weather(dt); if (TR.free) freeTick(dt); else { if (me.fin && state === 'play') finish(); if (raceT > 600) finish(); }
       try { const e = A.loop('eng'); if (e && e.o) e.o.frequency.setTargetAtTime(60 + Math.abs(me.sp) * 5.5 + (me.air ? 60 : 0), 0, .05); } catch (er) { } hudT -= dt; if (hudT <= 0) { hudT = .15; updHud(); drawMini(); } }
     else if (state !== 'title') { itemsUpdate(0); }
+    if ((state === 'title' || state === 'done') && racers[0] && racers[0].mx) seatPose(racers[0].mx);
     if (state === 'title') { const t = now / 1000; const R0 = racers[0]; if (R0) { for (const r of racers) { r.pos.y = waveH(r.pos.x, r.pos.z); try { poseRacer(r, dt); } catch (e) { } } const a = R0.yaw + .8 + Math.sin(t * .22) * .45, pd = innerWidth > innerHeight ? 5.6 : 7.4, pp = R0.pos; camera.position.set(pp.x + Math.sin(a) * pd, Math.max(pp.y + 2.3, waveH(pp.x + Math.sin(a) * pd, pp.z + Math.cos(a) * pd) + 1.2), pp.z + Math.cos(a) * pd); if (innerWidth > innerHeight) { const sx = Math.cos(a), sz = -Math.sin(a), o = document.documentElement.dir === 'rtl' ? -1.6 : 1.6; camera.lookAt(pp.x + sx * o, pp.y + .3, pp.z + sz * o); } else camera.lookAt(pp.x, pp.y - 1.3, pp.z); } else { const p = PATH.P[Math.floor(t * 6) % PATH.N]; camL.lerp(p, .02); camera.position.set(camL.x + Math.cos(t * .1) * 30, 9, camL.z + Math.sin(t * .1) * 30); camera.lookAt(camL.x, 1, camL.z); } itemsUpdate(dt); wildlifeIdle(dt); }
     for (const r of racers) { poseRacer(r, dt); updWake(r, dt); }
     if (me && state === 'done') { const t = now / 1000 * .35; camP.lerp(V3(me.pos.x + Math.sin(t) * 7, me.pos.y + 3, me.pos.z + Math.cos(t) * 7), Math.min(1, dt * 2)); camera.position.copy(camP); camera.lookAt(me.pos.x, me.pos.y + 1.2, me.pos.z); me.sp *= Math.pow(.3, dt); }
