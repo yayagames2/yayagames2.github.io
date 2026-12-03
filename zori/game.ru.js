@@ -955,13 +955,14 @@ function animateHero(dt, t) {
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); const CAMS = { k: 0, air: 0, side: 1, was: 0, fly: 0 };
 function updateCamera(dt) {
   // cinematic side view while swinging / flying between branches, smoothly back behind on the ground
-  CAMS.air = P.ground ? 0 : CAMS.air + dt; if (P.vine || P.zip) CAMS.fly = 1; else if (P.ground || P.dead) CAMS.fly = 0; const want = !P.dead && (P.vine || P.zip || CAMS.fly || CAMS.air > .95) ? 1 : 0; CAMS.k += (want - CAMS.k) * Math.min(1, dt * (want ? 1.5 : 1.1)); const sk = CAMS.k * CAMS.k * (3 - 2 * CAMS.k);
+  CAMS.air = P.ground ? 0 : CAMS.air + dt; if (P.vine || P.zip) CAMS.fly = 1; else if (P.ground || P.dead) CAMS.fly = 0; const want = !P.dead && (P.vine || P.zip || CAMS.fly || CAMS.air > .95) ? 1 : 0; CAMS.k += (want - CAMS.k) * Math.min(1, dt * (want ? 1.6 : 3.2)); const sk = CAMS.k * CAMS.k * (3 - 2 * CAMS.k);
   if (want && !CAMS.was) CAMS.side = (W.xAt(P.pos.z + 12) - P.pos.x) > .5 ? -1 : 1; CAMS.was = want;
   const back = lerp(P.vine || P.zip ? 9.6 : 7.3, 5.2, sk), up = lerp(P.vine ? 4.2 : 3.6, 2.6, sk);
   const tx = lerp(P.pos.x, W.xAt(P.pos.z + 4), .3);
   V1.set(tx + CAMS.side * 7.2 * sk, Math.max(P.pos.y, (P.cp ? P.cp.y : 0) - 2) + up, P.pos.z - back);
   camPos.lerp(V1, Math.min(1, dt * 4.5));
-  V2.set(P.pos.x * .7 + W.xAt(P.pos.z + 10) * .3 - CAMS.side * 1.2 * sk, P.pos.y + 1.4 - .3 * sk, P.pos.z + 6 - 2.5 * sk); camLook.lerp(V2, Math.min(1, dt * 6));
+  V2.set(P.pos.x * .7 + W.xAt(P.pos.z + 10) * .3 - CAMS.side * 1.2 * sk, P.pos.y + 1.4 - .3 * sk, P.pos.z + 6 - 2.5 * sk); if (sk > .02) { let tg = P.vine ? P.vine.A : null; if (!tg && CAMS.fly) { let bd = 14; for (const v of W.vines) { const dz = v.A.z - P.pos.z; if (dz > 1 && dz < bd && Math.abs(v.A.x - P.pos.x) < 6) { bd = dz; tg = v.A; } } } if (tg) { CAMS.tg = CAMS.tg || new THREE.Vector3(); CAMS.tg.lerp(tg, CAMS.tgOK ? Math.min(1, dt * 4) : 1); CAMS.tgOK = 1; V2.lerp(V1.set(CAMS.tg.x, (CAMS.tg.y * .55 + P.pos.y * .45) + .4, CAMS.tg.z), .42 * sk); V1.set(0, 0, 0); } else CAMS.tgOK = 0; }
+  camLook.lerp(V2, Math.min(1, dt * 6));
   camera.position.copy(camPos); camera.lookAt(camLook);
   const fov = 60 + clamp(P.vel.length() - 8, 0, 12) * .5; if (Math.abs(camera.fov - fov) > .1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   sun.position.set(P.pos.x + W.T.sunDir[0] * 60, P.pos.y + W.T.sunDir[1] * 60, P.pos.z + W.T.sunDir[2] * 60 - 20); sun.target.position.set(P.pos.x, P.pos.y, P.pos.z + 6);

@@ -26,7 +26,7 @@ const LV = [
   { n: T('אלוף', 'Champion'), spd: 4.8, react: .12, err: .075, pw: [.58, .9], spin: .75, smart: .78, reach: .82, mag: .08, hr: .17, hint: 0, pop: .12, miss: .3 },
   { n: T('אגדה', 'Legend'), spd: 5.6, react: .08, err: .05, pw: [.68, 1], spin: .9, smart: .9, reach: .88, mag: 0, hr: .16, hint: 0, pop: .08, miss: .22 },
 ];
-const OPP = [['Leo', '🇧🇷', 'remy'], ['Mia', '🇸🇪', 'luna'], ['Kenji', '🇯🇵', 'kai'], ['Sofia', '🇪🇸', 'rio'], ['Wang', '🇨🇳', 'kai'], ['Max', '🇩🇪', 'remy'], ['Noa', '🇮🇱', 'luna'], ['Zoe', '🇫🇷', 'rio'], ['Raj', '🇮🇳', 'zori']];
+const OPP = [['Leo', '🇧🇷', 'remy'], ['Mia', '🇸🇪', 'luna'], ['Kenji', '🇯🇵', 'kai'], ['Sofia', '🇪🇸', 'rio'], ['Wang', '🇨🇳', 'kai'], ['Max', '🇩🇪', 'remy'], ['Noa', '🇮🇱', 'luna'], ['Zoe', '🇫🇷', 'rio'], ['Raj', '🇮🇳', 'zori'], ['AJ', '🇺🇸', 'aj'], ['Nia', '🇰🇪', 'nia'], ['Ty', '🇬🇧', 'ty']];
 const TOURS = [
   { n: T('גביע השכונה', 'Local Cup'), e: '🥉', lv: [0, 1, 1], pts: [7, 7, 11], prize: 60 },
   { n: T('האליפות הארצית', 'National Open'), e: '🥈', lv: [1, 2, 2], pts: [7, 11, 11], prize: 120 },

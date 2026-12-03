@@ -4,9 +4,17 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
-loadClips();
+loadClips(); loadClips('lib/anim/zori.json');
 const DCL = { t: 0, w: 0, last: 0, id: null, d: 0 };
-function dashPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (DCL.last || now)); DCL.last = now; let id = null; if (state === 'title') id = ['dance1', 'dance2', 'dance3'][DCL.d % 3]; else if (state === 'over') id = 'fall';
+function dashPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (DCL.last || now)); DCL.last = now;
+  if (state === 'intro') { const k = introT, NR = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+    if (k < .7) clipLayer(m, 'run', clipU('run', k * .55), .65, { only: NR });
+    else if (k > 1.4 && k < 1.75) clipLayer(m, 'jump', .5 + (k - 1.4) / .35 * .45, .9, { only: NR });
+    else if (k >= 1.75) clipLayer(m, 'run', clipU('run', k * 1.35), Math.min(1, (k - 1.75) * 5), { only: NR });
+    return; }
+  if (state === 'run' && !pl.dead) { DCL.rt = (DCL.rt || 0) + dt * (.9 + (pl.sp || 12) / 30); const onG = !pl.air && pl.y < .05 && !(pl.slide > 0); DCL.rw = (DCL.rw || 0) + ((onG ? 1 : 0) - (DCL.rw || 0)) * Math.min(1, dt * 10);
+    if (DCL.rw > .01) clipLayer(m, 'run', clipU('run', DCL.rt), DCL.rw * .9); if (pl.air && pl.vy > 0) clipLayer(m, 'jump', .55, .6); return; }
+  let id = null; if (state === 'title') id = ['dance1', 'dance2', 'dance3'][DCL.d % 3]; else if (state === 'over') id = 'fall';
   if (id !== DCL.id && id) { DCL.t = 0; } if (id) DCL.id = id; DCL.t += dt; if (state === 'title' && DCL.t > 9) { DCL.d++; } DCL.w += ((id ? 1 : 0) - DCL.w) * Math.min(1, dt * 5);
   if (DCL.id && DCL.w > .01) clipLayer(m, DCL.id, DCL.id === 'fall' ? Math.min(.35, clipU('fall', DCL.t, false)) : clipU(DCL.id, DCL.t), DCL.w, DCL.id === 'fall' ? { hips: 1 } : {}); }
 
@@ -26,6 +34,9 @@ const CHARS = [
   { n: 'Luna', f: 'luna', price: 900, col: '#ff6ab0', fem: 1 },
   { n: 'Rio', f: 'rio', price: 1800, col: '#8ad0c8' },
   { n: 'Zori', f: 'zori', price: 3500, col: '#ffb23a', fem: 1 },
+  { n: 'AJ', f: 'aj', price: 5000, col: '#ff4a2a' },
+  { n: 'Nia', f: 'nia', price: 7000, col: '#ffd23a', fem: 1 },
+  { n: 'Ty', f: 'ty', price: 9000, col: '#b8c0c8' },
 ];
 if (!(S.char < CHARS.length)) S.char = 0;
 const UPS = [['mag', '🧲', T('מגנט', 'Magnet')], ['jet', '🎈', T('בלונים', 'Balloons')], ['x2', '✖️2', T('כפול מטבעות', 'Double coins')], ['shield', '🫧', T('בועת מגן', 'Shield bubble')]];

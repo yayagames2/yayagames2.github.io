@@ -82,11 +82,12 @@ body:not(.air) #bFlip,body:not(.air) #bGrab{opacity:.35}
 @media (orientation:landscape) and (max-height:620px){#title{flex-direction:row;justify-content:flex-end;align-items:center;background:linear-gradient(90deg,rgba(6,20,40,0) 30%,rgba(6,20,40,.82) 52%,rgba(6,20,40,.94))}#title .logo{right:auto;left:max(16px,env(safe-area-inset-left));top:auto;bottom:18px;text-align:start;width:auto}#title .logo .b{font-size:54px}.tpan{width:min(440px,56vw);gap:6px;max-height:100%;overflow-y:auto;padding:4px}.seg button{min-height:44px}.go2{height:50px}#wardS{left:auto;width:min(460px,60vw);max-height:80vh}}
 @media (orientation:landscape) and (max-height:620px){html[dir=rtl] #title{background:linear-gradient(270deg,rgba(6,20,40,0) 30%,rgba(6,20,40,.82) 52%,rgba(6,20,40,.94))}html[dir=rtl] #title .logo{left:auto;right:max(16px,env(safe-area-inset-right))}}
 
-.who{overflow-x:auto;overflow-y:visible;padding-top:8px;margin-top:-8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.who::-webkit-scrollbar{display:none}
+.who{max-width:100%;min-width:0;overflow-x:auto;overflow-y:visible;padding-top:8px;margin-top:-8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.who::-webkit-scrollbar{display:none}
 .who button{flex:none;min-width:86px;padding:0 12px;position:relative;font-size:14px}
 .who button em{position:absolute;top:-8px;inset-inline-end:-2px;font-style:normal;font-size:10px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ffcf3a,#f08a1a);padding:2px 6px;border-radius:999px;box-shadow:0 2px 0 #b8600a;direction:ltr}
 .who button.lk{opacity:.6}
 /* ---- themed title (snow) ---- */
+html,body{overflow-x:hidden}#title{overflow-x:hidden;overflow-x:clip}.tpan{min-width:0;max-width:100%}
 #title{background:linear-gradient(180deg,rgba(8,30,80,0) 0%,rgba(8,30,80,0) 34%,rgba(10,40,100,.7) 52%,rgba(6,20,60,.95) 100%)}
 #title .logo{top:max(10px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%) rotate(-3deg);display:flex;flex-direction:column;align-items:center;line-height:.86;font-size:clamp(26px,8vw,46px);width:auto;z-index:1}
 #title .logo .peak{position:absolute;left:50%;top:44%;width:240%;height:190%;transform:translate(-50%,-50%);z-index:-1;opacity:.95;filter:drop-shadow(0 6px 12px rgba(0,10,40,.45))}
