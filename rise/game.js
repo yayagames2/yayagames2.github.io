@@ -171,7 +171,31 @@ const HU = makeHuman(); scene.add(HU.root); const J = HU.J; const JN = Object.ke
 let MX = null; const MXMAP = [['hips', 'Hips'], ['spine', 'Spine'], ['chest', 'Spine2'], ['neck', 'Neck'], ['head', 'Head'], ['shL', 'RightArm'], ['elL', 'RightForeArm'], ['haL', 'RightHand'], ['shR', 'LeftArm'], ['elR', 'LeftForeArm'], ['haR', 'LeftHand'], ['thL', 'RightUpLeg'], ['knL', 'RightLeg'], ['anL', 'RightFoot'], ['thR', 'LeftUpLeg'], ['knR', 'LeftLeg'], ['anR', 'LeftFoot']];
 const _mxQ = new THREE.Quaternion(), _mxD = V3(), HIP0 = J.hips.userData.base.clone();
 loadMix().then(src => { if (!src) return; MX = new MixRig(src, 1.78); HU.root.add(MX.holder); HU.root.traverse(o => { if (o.isMesh && !MX.meshes.includes(o)) o.visible = false; }); });
-function driveMix() { if (!MX) return; HU.root.getWorldQuaternion(_mxQ).invert(); for (const [j, b] of MXMAP) MX.from(b, J[j], _mxQ); MX.hips(_mxD.copy(J.hips.position).sub(HIP0)); MX.apply(); }
+/* ---- Mixamo motion clips (jump / fall / land / hang / climb / cheer) layered over the procedural rig ---- */
+const ANIM = { C: null, cur: null, prev: null, fade: 1, w: 0, dt: 0 };
+const ACL = { hang: { k: 'Hanging Idle', loop: 1, dur: 4.7 }, climb: { k: 'Climbing Up Wall' }, jump: { k: 'Jumping Up', from: .46, sp: 1.15 }, wall: { k: 'Jump From Wall', from: .3, sp: 1.1 },
+  fall: { k: 'Falling Idle', loop: 1 }, land: { k: 'Falling To Landing', from: .34, to: .9, hy: 1 }, hard: { k: 'Hard Landing (1)', from: .33, to: .92, hy: 1 }, cheer: { k: 'Cheering', loop: 1 } };
+fetch('rise/anim.json').then(r => r.json()).then(j => { const dec = (s, sc) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const a = new Int16Array(u.buffer), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / sc; return f; };
+  const C = {}; for (const k in j) { const c = j[k]; const o = { n: c.n, fps: c.fps, b: {}, h: dec(c.h, 10000) }; for (const b in c.b) o.b[b] = dec(c.b[b], 32767); C[k] = o; } ANIM.C = C; }).catch(() => { });
+function animPlay(id) { if ((ANIM.cur && ANIM.cur.id) === id) return; if (ANIM.cur) ANIM.prev = ANIM.cur; ANIM.fade = 0; ANIM.cur = id ? { id, t: 0 } : null; }
+function animU(a) { const d = ACL[a.id], c = ANIM.C[d.k]; if (!c) return 0; const len = (c.n - 1) / c.fps; if (a.id === 'climb') return Math.min(1, PL.cu || 0); if (d.loop) return (a.t / len) % 1; const f = d.from || 0, to = d.to || 1; return Math.min(to, f + a.t * (d.sp || 1) / len); }
+const _aq = new THREE.Quaternion(), _aq2 = new THREE.Quaternion(), _aq3 = new THREE.Quaternion();
+function animQ(a, b, out) { const c = ANIM.C[ACL[a.id].k], arr = c && c.b[b]; if (!arr) return false; const fl = animU(a) * (c.n - 1), i0 = Math.floor(fl), i1 = Math.min(c.n - 1, i0 + 1), k = fl - i0;
+  out.set(arr[i0 * 4], arr[i0 * 4 + 1], arr[i0 * 4 + 2], arr[i0 * 4 + 3]); _aq3.set(arr[i1 * 4], arr[i1 * 4 + 1], arr[i1 * 4 + 2], arr[i1 * 4 + 3]); return out.slerp(_aq3, k).normalize(); }
+function animHy(a) { const c = ANIM.C[ACL[a.id].k]; if (!c || !ACL[a.id].hy) return 0; const fl = animU(a) * (c.n - 1), i0 = Math.floor(fl); return clamp(c.h[i0 * 3 + 1], -.7, .04); }
+function animSelect(dt) { const P = PL; let id = null; P.landT = Math.max(0, (P.landT || 0) - dt);
+  if (state === 'win') id = 'cheer';
+  else if (P.st === 'hang') id = 'hang';
+  else if (P.st === 'climb') id = 'climb';
+  else if (P.st === 'air') { const cid = ANIM.cur && ANIM.cur.id; if (P.fromHang && P.airT < .85) id = 'wall'; else if (P.jumped && P.v.y > -2 && P.airT < .75) id = 'jump'; else if (P.airT > .3 || P.v.y < -5) id = 'fall'; else if (cid === 'jump' || cid === 'wall') id = cid; }
+  else if (P.landT > 0) { if (Math.hypot(P.v.x, P.v.z) > 1.6) P.landT = Math.min(P.landT, .12); id = P.landK > .55 ? 'hard' : 'land'; }
+  animPlay(id); if (ANIM.cur) ANIM.cur.t += dt; if (ANIM.prev) ANIM.prev.t += dt; ANIM.fade = Math.min(1, ANIM.fade + dt / .16); if (ANIM.fade >= 1) ANIM.prev = null;
+  ANIM.w += ((ANIM.cur ? 1 : 0) - ANIM.w) * Math.min(1, dt * (ANIM.cur ? 12 : 7)); }
+function animLayer() { if (!ANIM.C || ANIM.w < .01) return; const A1 = ANIM.cur || ANIM.prev; if (!A1) return; const A0 = ANIM.cur && ANIM.prev && ANIM.fade < 1 ? ANIM.prev : null;
+  for (const b of MX.order) { if (!animQ(A1, b, _aq)) continue; if (A0 && animQ(A0, b, _aq2)) _aq.copy(_aq2.slerp(_aq, ANIM.fade)); _aq.multiply(MX.restW[b]);
+    if (MX.T[b]) MX.T[b].slerp(_aq, ANIM.w); else if (ANIM.w > .5) MX.set(b, _aq); }
+  _mxD.y = lerp(_mxD.y, animHy(A1) * MX.hipsH, ANIM.w); if (ANIM.w > .5) { _mxD.x *= 1 - ANIM.w; _mxD.z *= 1 - ANIM.w; } }
+function driveMix() { if (!MX) return; HU.root.getWorldQuaternion(_mxQ).invert(); for (const [j, b] of MXMAP) MX.from(b, J[j], _mxQ); _mxD.copy(J.hips.position).sub(HIP0); animSelect(ANIM.dt); animLayer(); MX.hips(_mxD); MX.apply(); }
 const blob = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TX.blob, transparent: true, depthWrite: false })); scene.add(blob);
 
 /* ================= PLAYER ================= */
@@ -197,16 +221,16 @@ function tryGrab(mi) { const P = PL.p; const intent = mi.L > .2 ? mi.d : V3(PL.v
     if (COL.some(o => o !== c && o.t === 'b' && Math.abs(o.y - o.hy - top) < 1.2 && o.y - o.hy > top - .2 && (() => { const [a, b] = loc(o, wx - n.x * .4, wz - n.z * .4); return Math.abs(a) < o.hx && Math.abs(b) < o.hz; })())) continue;
     PL.hang = { c, n, e: V3(wx, top, wz) }; P.set(wx + n.x * (RAD + .04), top - 2.02, wz + n.z * (RAD + .04)); PL.v.set(0, 0, 0); PL.st = 'hang'; PL.face = Math.atan2(-n.x, -n.z); A.noise(.08, 'lowpass', 900, 1, .08); A.tone(180, .08, 'triangle', .05); return true; } return false; }
 function stepPlayer(dt) { const P = PL, mi = moveIntent(); P.noGrab -= dt; P.jb -= dt; P.coy -= dt; if (inp.jump) { P.jb = .18; inp.jump = 0; } P.stun = Math.max(0, P.stun - dt);
-  if (P.st === 'hang') { const n = P.hang.n; if (P.jb > 0 || (mi.L > .5 && mi.d.dot(n) < -.6)) { P.jb = 0; P.st = 'climb'; P.cu = 0; P.from.copy(P.p); P.to.copy(P.hang.e).addScaledVector(n, -.42); A.noise(.25, 'lowpass', 700, 1, .06); } else if (mi.L > .5 && mi.d.dot(n) > .5) { P.st = 'air'; P.noGrab = .45; P.v.set(n.x * 1.6, 0, n.z * 1.6); P.airT = 0; P.peak = P.p.y; } return; }
+  if (P.st === 'hang') { const n = P.hang.n; if (P.jb > 0 || (mi.L > .5 && mi.d.dot(n) < -.6)) { P.jb = 0; P.st = 'climb'; P.cu = 0; P.from.copy(P.p); P.to.copy(P.hang.e).addScaledVector(n, -.42); A.noise(.25, 'lowpass', 700, 1, .06); } else if (mi.L > .5 && mi.d.dot(n) > .5) { P.st = 'air'; P.fromHang = 1; P.jumped = 0; P.noGrab = .45; P.v.set(n.x * 1.6, 0, n.z * 1.6); P.airT = 0; P.peak = P.p.y; } return; }
   if (P.st === 'climb') { P.cu += dt / 1.05; const u = Math.min(1, P.cu); const e1 = t => t * t * (3 - 2 * t); if (u < .55) { const q = e1(u / .55); P.p.set(P.from.x, lerp(P.from.y, P.to.y, q), P.from.z); } else { const q = e1((u - .55) / .45); P.p.set(lerp(P.from.x, P.to.x, q), P.to.y, lerp(P.from.z, P.to.z, q)); } if (u >= 1) { P.st = 'idle'; P.onG = 1; P.v.set(0, 0, 0); P.gH = P.p.y; } return; }
   let spd = 0; if (mi.L > 0 && !P.stun) spd = mi.L < .75 ? 2.3 * mi.L / .75 : 5.4; const tv = mi.d.clone().multiplyScalar(spd); const k = Math.min(1, (P.onG ? 14 : 3.2) * dt); P.v.x = lerp(P.v.x, tv.x, k); P.v.z = lerp(P.v.z, tv.z, k);
   if (mi.L > .1 && !P.stun) { const tf = Math.atan2(mi.d.x, mi.d.z); let d = tf - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * (P.onG ? 12 : 5)); }
-  if (P.jb > 0 && (P.onG || P.coy > 0) && !P.stun) { P.v.y = 7.7; P.onG = 0; P.coy = 0; P.jb = 0; P.st = 'air'; P.airT = 0; P.peak = P.p.y; A.noise(.08, 'lowpass', 600, 1, .05); A.voice && Math.random() < .3 && A.tone(260, .08, 'sine', .03); }
+  if (P.jb > 0 && (P.onG || P.coy > 0) && !P.stun) { P.v.y = 7.7; P.jumped = 1; P.fromHang = 0; P.onG = 0; P.coy = 0; P.jb = 0; P.st = 'air'; P.airT = 0; P.peak = P.p.y; A.noise(.08, 'lowpass', 600, 1, .05); A.voice && Math.random() < .3 && A.tone(260, .08, 'sine', .03); }
   P.p.x += P.v.x * dt; P.p.z += P.v.z * dt; collideH();
   const y0 = P.p.y; P.v.y = Math.max(-40, P.v.y - 20 * dt); P.p.y += P.v.y * dt; if (P.v.y > 0) ceiling();
   const g = groundAt(P.p.x, P.p.z, Math.max(y0, P.p.y)); P.gH = g.h;
   if (P.onG) { if (g.h >= P.p.y - .45 && P.v.y <= 0) { P.p.y = g.h; P.v.y = 0; } else { P.onG = 0; P.coy = .17; P.st = 'air'; P.airT = 0; P.peak = P.p.y; } }
-  else { P.airT += dt; P.peak = Math.max(P.peak, P.p.y); if (P.v.y <= 0 && P.p.y <= g.h) { const fall = P.peak - g.h; P.p.y = g.h; P.v.y = 0; P.onG = 1; P.st = 'idle'; P.land = clamp(fall / 4, .2, 1); A.noise(.1, 'lowpass', 400 + 200 * (1 - P.land), 1, .05 + P.land * .08); FX.burst(P.p.clone().add(V3(0, .05, 0)), 6 + (P.land * 12 | 0), [[.7, .68, .62]], 1 + P.land * 2, .1, .5, 2);
+  else { P.airT += dt; P.peak = Math.max(P.peak, P.p.y); if (P.v.y <= 0 && P.p.y <= g.h) { const fall = P.peak - g.h; P.p.y = g.h; P.v.y = 0; P.onG = 1; P.st = 'idle'; P.land = clamp(fall / 4, .2, 1); P.landT = fall > 1.2 ? .62 : 0; P.landK = P.land; P.fromHang = 0; P.jumped = 0; A.noise(.1, 'lowpass', 400 + 200 * (1 - P.land), 1, .05 + P.land * .08); FX.burst(P.p.clone().add(V3(0, .05, 0)), 6 + (P.land * 12 | 0), [[.7, .68, .62]], 1 + P.land * 2, .1, .5, 2);
         if (fall > 7) { P.stun = .7; shake = .4; buzz(60); A.tone(140, .25, 'sine', .12, 0, 70); if (fall > 12) bigTxt('−' + Math.round(fall) + T(' מ׳ 😱', ' m 😱'), '', 1200); } }
       else if (P.noGrab <= 0 && P.airT > .1 && P.v.y < 2.5) tryGrab(mi); }
   if (P.onG) P.st = Math.hypot(P.v.x, P.v.z) > .3 ? 'move' : 'idle';
@@ -216,7 +240,7 @@ function stepPlayer(dt) { const P = PL, mi = moveIntent(); P.noGrab -= dt; P.jb 
 const TG = {}; JN.forEach(n => TG[n] = [0, 0, 0]); let hipY = .96, hipYc = .96, lastStepS = 0;
 function sT(n, x = 0, y = 0, z = 0) { const a = TG[n]; a[0] = x; a[1] = y; a[2] = z; }
 function addT(n, x = 0, y = 0, z = 0) { const a = TG[n]; a[0] += x; a[1] += y; a[2] += z; }
-function animHuman(dt, t) { const P = PL; JN.forEach(n => sT(n)); hipY = .96; let kS = 13;
+function animHuman(dt, t) { ANIM.dt = dt; const P = PL; JN.forEach(n => sT(n)); hipY = .96; let kS = 13;
   const spd = Math.hypot(P.v.x, P.v.z); const rb = clamp((spd - 2.2) / 2.8, 0, 1); const L = ['L', 'R'];
   if (P.st === 'move') { P.ph += dt * (3.4 + spd * 1.3); const ph = P.ph; const amp = clamp(spd / 2.2, .25, 1);
     L.forEach((k, i) => { const s = i ? 1 : -1, a = ph + (i ? Math.PI : 0), sa = Math.sin(a), ca = Math.cos(a);
