@@ -46,22 +46,22 @@ const THEMES = {
 };
 /* segment scripts: each level is built from these pieces */
 const LEVELS = [
-  { th: 'sunrise', seed: 11, sway: .02, segs: ['start', 'ground:10', 'branches:3', 'ground:8', 'vines:2', 'ground:8', 'check', 'branches:4', 'vines:3', 'bounce:1', 'ground:6', 'end'],
+  { th: 'sunrise', seed: 11, sway: .02, segs: ['start', 'ground:10', 'branches:3', 'ground:8', 'vines:2', 'ground:8', 'check', 'branches:4', 'vines:3', 'bounce:1', 'check', 'ground:6', 'branches:4', 'vines:3', 'bounce:1', 'ground:5', 'vines:2', 'ground:6', 'end'],
     tips: [[6, isTouch ? 'Gerakkan joystick untuk berlari' : 'Panah / WASD – lari'], [20, isTouch ? 'Tekan "Lompat" untuk melompat antar cabang' : 'Spasi – lompat'], [50, 'Lompat ke tanaman rambat untuk meraihnya!'], [56, 'Lompat lagi untuk melepas – saat berayun ke depan'], [100, 'Jamur pantul – lontarkan dirimu tinggi!']] },
-  { th: 'river', seed: 22, sway: .025, segs: ['start', 'ground:8', 'logs:3', 'ground:6', 'vines:3', 'snake:10', 'check', 'logs:4', 'zigzag:4', 'vines:3', 'ground:6', 'end'],
+  { th: 'river', seed: 22, sway: .025, segs: ['start', 'ground:8', 'logs:3', 'ground:6', 'vines:3', 'snake:10', 'check', 'logs:4', 'zigzag:4', 'vines:3', 'check', 'logs:3', 'vines:3', 'zigzag:3', 'snake:10', 'ground:6', 'end'],
     tips: [[16, 'Rakitnya bergerak – atur waktu lompatanmu'], [62, 'Ular! Injak atau lempar batu'], [100, 'Cabang zigzag – lompat ke kiri dan kanan']] },
-  { th: 'falls', seed: 33, sway: .018, segs: ['start', 'ground:8', 'pillars:5', 'vines:4', 'check', 'ground:6', 'zip:34', 'crumble:4', 'vinesX:3', 'ground:6', 'end'],
+  { th: 'falls', seed: 33, sway: .018, segs: ['start', 'ground:8', 'pillars:5', 'vines:4', 'check', 'ground:6', 'zip:34', 'crumble:4', 'vinesX:3', 'check', 'pillars:4', 'vines:3', 'zip:26', 'vinesX:3', 'ground:6', 'end'],
     tips: [[22, 'Tiang dengan tinggi berbeda – lompat naik dan turun!'], [90, 'Flying fox! Lompat ke kabel untuk meluncur'], [124, 'Batunya runtuh – terus bergerak!']] },
-  { th: 'bamboo', seed: 44, sway: .03, segs: ['start', 'ground:8', 'zigzag:5', 'wasp', 'vines:4', 'check', 'bounce:3', 'zip:28', 'snakes:16', 'vinesX:4', 'ground:6', 'end'],
+  { th: 'bamboo', seed: 44, sway: .03, segs: ['start', 'ground:8', 'zigzag:5', 'wasp', 'vines:4', 'check', 'bounce:3', 'zip:28', 'snakes:16', 'vinesX:4', 'check', 'zigzag:4', 'vines:4', 'wasp', 'bounce:2', 'vinesX:3', 'ground:6', 'end'],
     tips: [[26, 'Tawon! Lempari mereka dengan batu']] },
-  { th: 'night', seed: 55, sway: .02, segs: ['start', 'ground:8', 'bounce:3', 'vinesX:4', 'check', 'pillars:6', 'wasp', 'bounce:2', 'vines:4', 'snakes:14', 'ground:6', 'end'], tips: [[12, 'Dalam gelap – ikuti kunang-kunang ✨']] },
-  { th: 'temple', seed: 66, sway: .016, segs: ['start', 'ground:8', 'crumble:5', 'vines:3', 'snakes:14', 'check', 'zip:30', 'gauntlet:5', 'pillars:5', 'vinesX:4', 'ground:6', 'end'], tips: [] },
-  { th: 'volcano', seed: 77, sway: .022, segs: ['start', 'ground:8', 'crumble:4', 'vinesX:4', 'check', 'bounce:2', 'logs:4', 'wasp', 'pillars:6', 'check', 'gauntlet:5', 'vinesX:5', 'ground:6', 'end'], tips: [[10, 'Lava! Jangan jatuh…']] },
-  { th: 'storm', seed: 88, sway: .028, segs: ['start', 'ground:8', 'vinesX:5', 'check', 'zip:36', 'crumble:4', 'wasp', 'vinesX:6', 'check', 'bounce:2', 'snakes:12', 'zip:30', 'zigzag:5', 'vines:4', 'ground:6', 'end'], tips: [[8, 'Badai! Tanaman rambat berayun kencang']] },
-  { th: 'river', nm: 'Celah Ular', ne: 'SNAKE PASS', seed: 99, sway: .03, segs: ['start', 'ground:8', 'snakes:18', 'logs:4', 'check', 'zigzag:6', 'snakes:16', 'vinesX:4', 'check', 'logs:5', 'snakes:14', 'ground:6', 'end'], tips: [[10, 'Ular di mana-mana! Lempar batu atau injak mereka']] },
-  { th: 'falls', nm: 'Lompatan Nekat', ne: 'LEAP OF FAITH', seed: 111, sway: .02, segs: ['start', 'ground:8', 'pillars:7', 'check', 'vinesX:6', 'zip:40', 'check', 'pillars:6', 'crumble:5', 'vinesX:5', 'ground:6', 'end'], tips: [[10, 'Lompatan tinggi dan rendah – harus tepat!']] },
-  { th: 'night', nm: 'Lembah Tawon', ne: 'WASP HOLLOW', seed: 122, sway: .024, segs: ['start', 'ground:8', 'gauntlet:6', 'wasp', 'check', 'bounce:3', 'vinesX:5', 'wasp', 'check', 'gauntlet:6', 'zigzag:6', 'ground:6', 'end'], tips: [[10, 'Kawanan tawon! Siapkan batu']] },
-  { th: 'volcano', nm: 'Jantung Gunung Api', ne: 'HEART OF THE VOLCANO', seed: 133, sway: .03, segs: ['start', 'ground:8', 'crumble:5', 'pillars:6', 'check', 'vinesX:6', 'zip:34', 'gauntlet:6', 'check', 'logs:5', 'snakes:14', 'vinesX:6', 'zigzag:6', 'ground:6', 'end'], tips: [[8, 'Tantangan terakhir! Hanya juara yang sampai ke akhir 🏆']] }
+  { th: 'night', seed: 55, sway: .02, segs: ['start', 'ground:8', 'bounce:3', 'vinesX:4', 'check', 'pillars:6', 'wasp', 'bounce:2', 'vines:4', 'snakes:14', 'check', 'vines:4', 'pillars:4', 'bounce:2', 'vinesX:4', 'ground:6', 'end'], tips: [[12, 'Dalam gelap – ikuti kunang-kunang ✨']] },
+  { th: 'temple', seed: 66, sway: .016, segs: ['start', 'ground:8', 'crumble:5', 'vines:3', 'snakes:14', 'check', 'zip:30', 'gauntlet:5', 'pillars:5', 'vinesX:4', 'check', 'crumble:4', 'vines:4', 'zip:26', 'vinesX:3', 'ground:6', 'end'], tips: [] },
+  { th: 'volcano', seed: 77, sway: .022, segs: ['start', 'ground:8', 'crumble:4', 'vinesX:4', 'check', 'bounce:2', 'logs:4', 'wasp', 'pillars:6', 'check', 'gauntlet:5', 'vinesX:5', 'check', 'logs:3', 'vinesX:4', 'crumble:4', 'ground:6', 'end'], tips: [[10, 'Lava! Jangan jatuh…']] },
+  { th: 'storm', seed: 88, sway: .028, segs: ['start', 'ground:8', 'vinesX:5', 'check', 'zip:36', 'crumble:4', 'wasp', 'vinesX:6', 'check', 'bounce:2', 'snakes:12', 'zip:30', 'zigzag:5', 'vines:4', 'check', 'vinesX:4', 'zip:28', 'bounce:2', 'ground:6', 'end'], tips: [[8, 'Badai! Tanaman rambat berayun kencang']] },
+  { th: 'river', nm: 'Celah Ular', ne: 'SNAKE PASS', seed: 99, sway: .03, segs: ['start', 'ground:8', 'snakes:18', 'logs:4', 'check', 'zigzag:6', 'snakes:16', 'vinesX:4', 'check', 'logs:5', 'snakes:14', 'check', 'zigzag:4', 'vinesX:4', 'snakes:12', 'ground:6', 'end'], tips: [[10, 'Ular di mana-mana! Lempar batu atau injak mereka']] },
+  { th: 'falls', nm: 'Lompatan Nekat', ne: 'LEAP OF FAITH', seed: 111, sway: .02, segs: ['start', 'ground:8', 'pillars:7', 'check', 'vinesX:6', 'zip:40', 'check', 'pillars:6', 'crumble:5', 'vinesX:5', 'check', 'pillars:5', 'vinesX:4', 'zip:30', 'ground:6', 'end'], tips: [[10, 'Lompatan tinggi dan rendah – harus tepat!']] },
+  { th: 'night', nm: 'Lembah Tawon', ne: 'WASP HOLLOW', seed: 122, sway: .024, segs: ['start', 'ground:8', 'gauntlet:6', 'wasp', 'check', 'bounce:3', 'vinesX:5', 'wasp', 'check', 'gauntlet:6', 'zigzag:6', 'check', 'vines:4', 'bounce:2', 'vinesX:4', 'ground:6', 'end'], tips: [[10, 'Kawanan tawon! Siapkan batu']] },
+  { th: 'volcano', nm: 'Jantung Gunung Api', ne: 'HEART OF THE VOLCANO', seed: 133, sway: .03, segs: ['start', 'ground:8', 'crumble:5', 'pillars:6', 'check', 'vinesX:6', 'zip:34', 'gauntlet:6', 'check', 'logs:5', 'snakes:14', 'vinesX:6', 'zigzag:6', 'check', 'pillars:4', 'zip:28', 'vinesX:4', 'ground:6', 'end'], tips: [[8, 'Tantangan terakhir! Hanya juara yang sampai ke akhir 🏆']] }
 ];
 
 /* ================= renderer ================= */
@@ -936,13 +936,16 @@ function animateHero(dt, t) {
 }
 
 /* ================= camera ================= */
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); const CAMS = { k: 0, air: 0, side: 1, was: 0, fly: 0 };
 function updateCamera(dt) {
-  const back = P.vine || P.zip ? 9.6 : 7.3, up = P.vine ? 4.2 : 3.6;
+  // cinematic side view while swinging / flying between branches, smoothly back behind on the ground
+  CAMS.air = P.ground ? 0 : CAMS.air + dt; if (P.vine || P.zip) CAMS.fly = 1; else if (P.ground || P.dead) CAMS.fly = 0; const want = !P.dead && (P.vine || P.zip || CAMS.fly || CAMS.air > .95) ? 1 : 0; CAMS.k += (want - CAMS.k) * Math.min(1, dt * (want ? 1.5 : 1.1)); const sk = CAMS.k * CAMS.k * (3 - 2 * CAMS.k);
+  if (want && !CAMS.was) CAMS.side = (W.xAt(P.pos.z + 12) - P.pos.x) > .5 ? -1 : 1; CAMS.was = want;
+  const back = lerp(P.vine || P.zip ? 9.6 : 7.3, 5.2, sk), up = lerp(P.vine ? 4.2 : 3.6, 2.6, sk);
   const tx = lerp(P.pos.x, W.xAt(P.pos.z + 4), .3);
-  V1.set(tx, Math.max(P.pos.y, (P.cp ? P.cp.y : 0) - 2) + up, P.pos.z - back);
+  V1.set(tx + CAMS.side * 7.2 * sk, Math.max(P.pos.y, (P.cp ? P.cp.y : 0) - 2) + up, P.pos.z - back);
   camPos.lerp(V1, Math.min(1, dt * 4.5));
-  V2.set(P.pos.x * .7 + W.xAt(P.pos.z + 10) * .3, P.pos.y + 1.4, P.pos.z + 6); camLook.lerp(V2, Math.min(1, dt * 6));
+  V2.set(P.pos.x * .7 + W.xAt(P.pos.z + 10) * .3 - CAMS.side * 1.2 * sk, P.pos.y + 1.4 - .3 * sk, P.pos.z + 6 - 2.5 * sk); camLook.lerp(V2, Math.min(1, dt * 6));
   camera.position.copy(camPos); camera.lookAt(camLook);
   const fov = 60 + clamp(P.vel.length() - 8, 0, 12) * .5; if (Math.abs(camera.fov - fov) > .1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   sun.position.set(P.pos.x + W.T.sunDir[0] * 60, P.pos.y + W.T.sunDir[1] * 60, P.pos.z + W.T.sunDir[2] * 60 - 20); sun.target.position.set(P.pos.x, P.pos.y, P.pos.z + 6);

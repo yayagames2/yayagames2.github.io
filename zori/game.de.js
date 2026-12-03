@@ -46,22 +46,22 @@ const THEMES = {
 };
 /* segment scripts: each level is built from these pieces */
 const LEVELS = [
-  { th: 'sunrise', seed: 11, sway: .02, segs: ['start', 'ground:10', 'branches:3', 'ground:8', 'vines:2', 'ground:8', 'check', 'branches:4', 'vines:3', 'bounce:1', 'ground:6', 'end'],
+  { th: 'sunrise', seed: 11, sway: .02, segs: ['start', 'ground:10', 'branches:3', 'ground:8', 'vines:2', 'ground:8', 'check', 'branches:4', 'vines:3', 'bounce:1', 'check', 'ground:6', 'branches:4', 'vines:3', 'bounce:1', 'ground:5', 'vines:2', 'ground:6', 'end'],
     tips: [[6, isTouch ? 'Beweg den Joystick zum Laufen' : 'Pfeile / WASD – laufen'], [20, isTouch ? 'Drück „Springen“, um zwischen Ästen zu hüpfen' : 'Leertaste – springen'], [50, 'Spring an die Liane, um sie zu greifen!'], [56, 'Spring nochmal, um loszulassen – während du nach vorne schwingst'], [100, 'Sprungpilz – katapultier dich hoch!']] },
-  { th: 'river', seed: 22, sway: .025, segs: ['start', 'ground:8', 'logs:3', 'ground:6', 'vines:3', 'snake:10', 'check', 'logs:4', 'zigzag:4', 'vines:3', 'ground:6', 'end'],
+  { th: 'river', seed: 22, sway: .025, segs: ['start', 'ground:8', 'logs:3', 'ground:6', 'vines:3', 'snake:10', 'check', 'logs:4', 'zigzag:4', 'vines:3', 'check', 'logs:3', 'vines:3', 'zigzag:3', 'snake:10', 'ground:6', 'end'],
     tips: [[16, 'Die Flöße bewegen sich – timen den Sprung'], [62, 'Schlange! Spring drauf oder wirf einen Stein'], [100, 'Zickzack-Äste – spring nach links und rechts']] },
-  { th: 'falls', seed: 33, sway: .018, segs: ['start', 'ground:8', 'pillars:5', 'vines:4', 'check', 'ground:6', 'zip:34', 'crumble:4', 'vinesX:3', 'ground:6', 'end'],
+  { th: 'falls', seed: 33, sway: .018, segs: ['start', 'ground:8', 'pillars:5', 'vines:4', 'check', 'ground:6', 'zip:34', 'crumble:4', 'vinesX:3', 'check', 'pillars:4', 'vines:3', 'zip:26', 'vinesX:3', 'ground:6', 'end'],
     tips: [[22, 'Pfosten in verschiedenen Höhen – spring rauf und runter!'], [90, 'Seilrutsche! Spring aufs Seil, um zu rutschen'], [124, 'Die Felsen bröckeln – bleib in Bewegung!']] },
-  { th: 'bamboo', seed: 44, sway: .03, segs: ['start', 'ground:8', 'zigzag:5', 'wasp', 'vines:4', 'check', 'bounce:3', 'zip:28', 'snakes:16', 'vinesX:4', 'ground:6', 'end'],
+  { th: 'bamboo', seed: 44, sway: .03, segs: ['start', 'ground:8', 'zigzag:5', 'wasp', 'vines:4', 'check', 'bounce:3', 'zip:28', 'snakes:16', 'vinesX:4', 'check', 'zigzag:4', 'vines:4', 'wasp', 'bounce:2', 'vinesX:3', 'ground:6', 'end'],
     tips: [[26, 'Wespen! Wirf Steine auf sie']] },
-  { th: 'night', seed: 55, sway: .02, segs: ['start', 'ground:8', 'bounce:3', 'vinesX:4', 'check', 'pillars:6', 'wasp', 'bounce:2', 'vines:4', 'snakes:14', 'ground:6', 'end'], tips: [[12, 'Im Dunkeln – folge den Glühwürmchen ✨']] },
-  { th: 'temple', seed: 66, sway: .016, segs: ['start', 'ground:8', 'crumble:5', 'vines:3', 'snakes:14', 'check', 'zip:30', 'gauntlet:5', 'pillars:5', 'vinesX:4', 'ground:6', 'end'], tips: [] },
-  { th: 'volcano', seed: 77, sway: .022, segs: ['start', 'ground:8', 'crumble:4', 'vinesX:4', 'check', 'bounce:2', 'logs:4', 'wasp', 'pillars:6', 'check', 'gauntlet:5', 'vinesX:5', 'ground:6', 'end'], tips: [[10, 'Lava! Nicht runterfallen…']] },
-  { th: 'storm', seed: 88, sway: .028, segs: ['start', 'ground:8', 'vinesX:5', 'check', 'zip:36', 'crumble:4', 'wasp', 'vinesX:6', 'check', 'bounce:2', 'snakes:12', 'zip:30', 'zigzag:5', 'vines:4', 'ground:6', 'end'], tips: [[8, 'Sturm! Die Lianen schwingen heftig']] },
-  { th: 'river', nm: 'Schlangenpass', ne: 'SNAKE PASS', seed: 99, sway: .03, segs: ['start', 'ground:8', 'snakes:18', 'logs:4', 'check', 'zigzag:6', 'snakes:16', 'vinesX:4', 'check', 'logs:5', 'snakes:14', 'ground:6', 'end'], tips: [[10, 'Überall Schlangen! Wirf Steine oder spring drauf']] },
-  { th: 'falls', nm: 'Sprung ins Ungewisse', ne: 'LEAP OF FAITH', seed: 111, sway: .02, segs: ['start', 'ground:8', 'pillars:7', 'check', 'vinesX:6', 'zip:40', 'check', 'pillars:6', 'crumble:5', 'vinesX:5', 'ground:6', 'end'], tips: [[10, 'Hohe und niedrige Sprünge – sei genau!']] },
-  { th: 'night', nm: 'Wespenschlucht', ne: 'WASP HOLLOW', seed: 122, sway: .024, segs: ['start', 'ground:8', 'gauntlet:6', 'wasp', 'check', 'bounce:3', 'vinesX:5', 'wasp', 'check', 'gauntlet:6', 'zigzag:6', 'ground:6', 'end'], tips: [[10, 'Ein Wespenschwarm! Halte Steine bereit']] },
-  { th: 'volcano', nm: 'Herz des Vulkans', ne: 'HEART OF THE VOLCANO', seed: 133, sway: .03, segs: ['start', 'ground:8', 'crumble:5', 'pillars:6', 'check', 'vinesX:6', 'zip:34', 'gauntlet:6', 'check', 'logs:5', 'snakes:14', 'vinesX:6', 'zigzag:6', 'ground:6', 'end'], tips: [[8, 'Die letzte Herausforderung! Nur Champions schaffen es bis zum Ende 🏆']] }
+  { th: 'night', seed: 55, sway: .02, segs: ['start', 'ground:8', 'bounce:3', 'vinesX:4', 'check', 'pillars:6', 'wasp', 'bounce:2', 'vines:4', 'snakes:14', 'check', 'vines:4', 'pillars:4', 'bounce:2', 'vinesX:4', 'ground:6', 'end'], tips: [[12, 'Im Dunkeln – folge den Glühwürmchen ✨']] },
+  { th: 'temple', seed: 66, sway: .016, segs: ['start', 'ground:8', 'crumble:5', 'vines:3', 'snakes:14', 'check', 'zip:30', 'gauntlet:5', 'pillars:5', 'vinesX:4', 'check', 'crumble:4', 'vines:4', 'zip:26', 'vinesX:3', 'ground:6', 'end'], tips: [] },
+  { th: 'volcano', seed: 77, sway: .022, segs: ['start', 'ground:8', 'crumble:4', 'vinesX:4', 'check', 'bounce:2', 'logs:4', 'wasp', 'pillars:6', 'check', 'gauntlet:5', 'vinesX:5', 'check', 'logs:3', 'vinesX:4', 'crumble:4', 'ground:6', 'end'], tips: [[10, 'Lava! Nicht runterfallen…']] },
+  { th: 'storm', seed: 88, sway: .028, segs: ['start', 'ground:8', 'vinesX:5', 'check', 'zip:36', 'crumble:4', 'wasp', 'vinesX:6', 'check', 'bounce:2', 'snakes:12', 'zip:30', 'zigzag:5', 'vines:4', 'check', 'vinesX:4', 'zip:28', 'bounce:2', 'ground:6', 'end'], tips: [[8, 'Sturm! Die Lianen schwingen heftig']] },
+  { th: 'river', nm: 'Schlangenpass', ne: 'SNAKE PASS', seed: 99, sway: .03, segs: ['start', 'ground:8', 'snakes:18', 'logs:4', 'check', 'zigzag:6', 'snakes:16', 'vinesX:4', 'check', 'logs:5', 'snakes:14', 'check', 'zigzag:4', 'vinesX:4', 'snakes:12', 'ground:6', 'end'], tips: [[10, 'Überall Schlangen! Wirf Steine oder spring drauf']] },
+  { th: 'falls', nm: 'Sprung ins Ungewisse', ne: 'LEAP OF FAITH', seed: 111, sway: .02, segs: ['start', 'ground:8', 'pillars:7', 'check', 'vinesX:6', 'zip:40', 'check', 'pillars:6', 'crumble:5', 'vinesX:5', 'check', 'pillars:5', 'vinesX:4', 'zip:30', 'ground:6', 'end'], tips: [[10, 'Hohe und niedrige Sprünge – sei genau!']] },
+  { th: 'night', nm: 'Wespenschlucht', ne: 'WASP HOLLOW', seed: 122, sway: .024, segs: ['start', 'ground:8', 'gauntlet:6', 'wasp', 'check', 'bounce:3', 'vinesX:5', 'wasp', 'check', 'gauntlet:6', 'zigzag:6', 'check', 'vines:4', 'bounce:2', 'vinesX:4', 'ground:6', 'end'], tips: [[10, 'Ein Wespenschwarm! Halte Steine bereit']] },
+  { th: 'volcano', nm: 'Herz des Vulkans', ne: 'HEART OF THE VOLCANO', seed: 133, sway: .03, segs: ['start', 'ground:8', 'crumble:5', 'pillars:6', 'check', 'vinesX:6', 'zip:34', 'gauntlet:6', 'check', 'logs:5', 'snakes:14', 'vinesX:6', 'zigzag:6', 'check', 'pillars:4', 'zip:28', 'vinesX:4', 'ground:6', 'end'], tips: [[8, 'Die letzte Herausforderung! Nur Champions schaffen es bis zum Ende 🏆']] }
 ];
 
 /* ================= renderer ================= */
@@ -936,13 +936,16 @@ function animateHero(dt, t) {
 }
 
 /* ================= camera ================= */
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); const CAMS = { k: 0, air: 0, side: 1, was: 0, fly: 0 };
 function updateCamera(dt) {
-  const back = P.vine || P.zip ? 9.6 : 7.3, up = P.vine ? 4.2 : 3.6;
+  // cinematic side view while swinging / flying between branches, smoothly back behind on the ground
+  CAMS.air = P.ground ? 0 : CAMS.air + dt; if (P.vine || P.zip) CAMS.fly = 1; else if (P.ground || P.dead) CAMS.fly = 0; const want = !P.dead && (P.vine || P.zip || CAMS.fly || CAMS.air > .95) ? 1 : 0; CAMS.k += (want - CAMS.k) * Math.min(1, dt * (want ? 1.5 : 1.1)); const sk = CAMS.k * CAMS.k * (3 - 2 * CAMS.k);
+  if (want && !CAMS.was) CAMS.side = (W.xAt(P.pos.z + 12) - P.pos.x) > .5 ? -1 : 1; CAMS.was = want;
+  const back = lerp(P.vine || P.zip ? 9.6 : 7.3, 5.2, sk), up = lerp(P.vine ? 4.2 : 3.6, 2.6, sk);
   const tx = lerp(P.pos.x, W.xAt(P.pos.z + 4), .3);
-  V1.set(tx, Math.max(P.pos.y, (P.cp ? P.cp.y : 0) - 2) + up, P.pos.z - back);
+  V1.set(tx + CAMS.side * 7.2 * sk, Math.max(P.pos.y, (P.cp ? P.cp.y : 0) - 2) + up, P.pos.z - back);
   camPos.lerp(V1, Math.min(1, dt * 4.5));
-  V2.set(P.pos.x * .7 + W.xAt(P.pos.z + 10) * .3, P.pos.y + 1.4, P.pos.z + 6); camLook.lerp(V2, Math.min(1, dt * 6));
+  V2.set(P.pos.x * .7 + W.xAt(P.pos.z + 10) * .3 - CAMS.side * 1.2 * sk, P.pos.y + 1.4 - .3 * sk, P.pos.z + 6 - 2.5 * sk); camLook.lerp(V2, Math.min(1, dt * 6));
   camera.position.copy(camPos); camera.lookAt(camLook);
   const fov = 60 + clamp(P.vel.length() - 8, 0, 12) * .5; if (Math.abs(camera.fov - fov) > .1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   sun.position.set(P.pos.x + W.T.sunDir[0] * 60, P.pos.y + W.T.sunDir[1] * 60, P.pos.z + W.T.sunDir[2] * 60 - 20); sun.target.position.set(P.pos.x, P.pos.y, P.pos.z + 6);
