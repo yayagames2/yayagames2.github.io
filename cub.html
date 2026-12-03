@@ -78,6 +78,12 @@ body{background:#f3e3cf;color:#5a3418;overflow:hidden}
 .coinpop{position:fixed;z-index:9;font-weight:900;font-size:24px;color:#ffb81f;text-shadow:0 2px 0 #7a4a0a;pointer-events:none;animation:up 1.2s ease-out forwards;transform:translateX(-50%)}
 @keyframes up{to{transform:translate(-50%,-70px);opacity:0}}
 #hunger{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:min(230px,60vw);height:22px;border-radius:999px;background:rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(0,0,0,.15);overflow:hidden;pointer-events:none;direction:ltr}#hunger i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ff8a3a,#ffd23a);transition:width .3s;border-radius:999px}#hunger span{position:absolute;z-index:2;left:6px;top:0;font-size:16px;line-height:22px}#hunger.low i{background:linear-gradient(90deg,#ff3a3a,#ff8a5a);animation:hl .5s ease-in-out infinite alternate}@keyframes hl{to{opacity:.55}}
+.cubs{display:flex;gap:8px;justify-content:center;width:100%}
+.cubs .cb{position:relative;flex:1;max-width:116px;height:64px;border-radius:18px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #ecd0ac;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:#8a4a1c;font-weight:900}
+.cubs .cb i{font-style:normal;font-size:26px;line-height:1}.cubs .cb b{font-size:13px}
+.cubs .cb.on{border-color:#ff8a3a;background:#fff4e6;box-shadow:0 4px 0 #e8743a}
+.cubs .cb em{position:absolute;top:-9px;inset-inline-end:-4px;font-style:normal;font-size:10px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ffcf3a,#f08a1a);padding:2px 6px;border-radius:999px;box-shadow:0 2px 0 #b8600a;direction:ltr;letter-spacing:.5px}
+.cubs .cb.lk{opacity:.75}.cubs .cb.lk i{filter:grayscale(.6)}
 </style>
 </head>
 <body>
@@ -97,7 +103,7 @@ body{background:#f3e3cf;color:#5a3418;overflow:hidden}
   <button class="rb homeT" id="homeT" hidden></button>
   <h1 class="logo"><span class="a">COZY CUB</span><span class="b">KITCHEN</span></h1>
   <p class="sub" id="tSub"></p>
-  <div class="tbtns"><div class="stat" id="stat"></div><button class="btn pri" id="cookBtn"></button><button class="btn" id="hatBtn"></button></div>
+  <div class="tbtns"><div class="cubs" id="cubs"></div><div class="stat" id="stat"></div><button class="btn pri" id="cookBtn"></button><button class="btn" id="hatBtn"></button></div>
   <div class="chips" style="margin-top:12px"><button class="chip" id="qBtn"></button><button class="chip" id="voiceBtn"></button></div>
 </section>
 <div class="sheet" id="bookSheet" hidden><div class="card"><h3 id="bookT"></h3><div class="book" id="book"></div><div class="row" style="margin-top:12px"><button class="btn" id="bookX"></button></div></div></div>

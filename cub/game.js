@@ -132,7 +132,7 @@ const B = { g: new THREE.Group(), mood: 'idle', look: V3(0, 0, .2), t: 0, clap: 
   const head = new THREE.Group(); head.position.y = .55; g.add(head); B.head = head;
   const sk = new THREE.Mesh(new THREE.SphereGeometry(.29, 44, 34), furM); sk.scale.set(1.1, .96, 1); head.add(sk);
   const mz = new THREE.Mesh(new THREE.SphereGeometry(.14, 32, 24), lightM); mz.scale.set(1.2, .82, .9); mz.position.set(0, -.08, .23); head.add(mz);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(.048, 24, 16), darkM); nose.scale.set(1.35, .85, .9); nose.position.set(0, -.025, .355); head.add(nose);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(.048, 24, 16), darkM); B.nose = nose; nose.scale.set(1.35, .85, .9); nose.position.set(0, -.025, .355); head.add(nose);
   const hl = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hl.position.set(-.015, -.005, .395); head.add(hl);
   const mouthM = std('#4a1a1a', { roughness: .5 });
   const mouth = new THREE.Mesh(new THREE.SphereGeometry(.05, 20, 12, 0, TAU, Math.PI / 2, Math.PI / 2), mouthM); mouth.scale.set(1.2, 0, .5); mouth.position.set(0, -.115, .33); head.add(mouth); B.mouth = mouth;
@@ -145,13 +145,27 @@ const B = { g: new THREE.Group(), mood: 'idle', look: V3(0, 0, .2), t: 0, clap: 
     head.add(e); B.eyes.push(e);
     const he = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(-.035, 0, 0), V3(0, .04, .01), V3(.035, 0, 0)), 12, .009, 6), darkM); he.position.set(s * .105, .035, .27); he.visible = false; head.add(he); B.happyEyes.push(he);
     const ch = new THREE.Mesh(new THREE.CircleGeometry(.045, 20), new THREE.MeshBasicMaterial({ color: '#ff8a8a', transparent: true, opacity: .45, depthWrite: false })); ch.position.set(s * .19, -.07, .235); ch.lookAt(s * .5, -.1, .9); head.add(ch);
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(.1, 24, 18), furM); ear.scale.set(1, 1, .55); ear.position.set(s * .22, .22, -.03); head.add(ear);
-    const ei = new THREE.Mesh(new THREE.SphereGeometry(.06, 18, 12), lightM); ei.scale.set(1, 1, .4); ei.position.set(s * .222, .215, .015); head.add(ei); }
-  B.arms = []; for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(s * .27, .16, .1); const a = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .2, 6, 16), furM); a.position.y = -.14; sh.add(a);
-    const paw = new THREE.Mesh(new THREE.SphereGeometry(.085, 20, 14), furM); paw.position.y = -.28; paw.scale.set(1, .9, 1); sh.add(paw); const pad = new THREE.Mesh(new THREE.SphereGeometry(.05, 14, 10), lightM); pad.scale.set(1, 1, .4); pad.position.set(0, -.3, .07); sh.add(pad);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(.1, 24, 18), furM); ear.scale.set(1, 1, .55); ear.position.set(s * .22, .22, -.03); head.add(ear); (B.ears = B.ears || []).push(ear);
+    const ei = new THREE.Mesh(new THREE.SphereGeometry(.06, 18, 12), lightM); ei.scale.set(1, 1, .4); ei.position.set(s * .222, .215, .015); head.add(ei); B.ears.push(ei); }
+  B.arms = []; for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(s * .27, .16, .1); const a = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .2, 6, 16), furM); a.position.y = -.14; sh.add(a); (B.limbs = B.limbs || []).push(a);
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(.085, 20, 14), furM); paw.position.y = -.28; paw.scale.set(1, .9, 1); sh.add(paw); B.limbs.push(paw); const pad = new THREE.Mesh(new THREE.SphereGeometry(.05, 14, 10), lightM); pad.scale.set(1, 1, .4); pad.position.set(0, -.3, .07); sh.add(pad);
     sh.rotation.x = -1.0; sh.rotation.z = s * .25; g.add(sh); B.arms.push(sh); }
   B.hat = new THREE.Group(); B.hat.position.y = .25; head.add(B.hat);
   shadowAll(g, true, false); head.children.forEach(c => { if (c !== sk) c.castShadow = false; }); g.position.set(0, -.02, -.88); scene.add(g); })();
+/* ---- extra characters (bunny & panda are Pro) ---- */
+const CUBS = [{ id: 'bear', e: '🐻', n: T('דובי', 'Cubby') }, { id: 'bunny', e: '🐰', n: T('ארנבונית', 'Bunny') }, { id: 'panda', e: '🐼', n: T('פנדה', 'Panda') }];
+const pandaM = phys('#1e1c22', { roughness: .9, sheen: .6, sheenColor: C('#6a6a7a'), bumpMap: FURB, bumpScale: 1.2 }), pinkM = std('#ff8aa8', { roughness: .4 }), innerM = phys('#ffc2d2', { roughness: .9 });
+const bunEars = new THREE.Group(); for (const s of [-1, 1]) { const e = new THREE.Group(); const o = new THREE.Mesh(new THREE.CapsuleGeometry(.062, .3, 8, 18), furM); o.scale.set(1, 1, .5); o.position.y = .2; e.add(o); const i = new THREE.Mesh(new THREE.CapsuleGeometry(.036, .24, 6, 14), innerM); i.scale.set(1, 1, .3); i.position.set(0, .2, .022); e.add(i); e.position.set(s * .16, .2, -.04); e.rotation.set(-.15, 0, s * -.32); bunEars.add(e); }
+bunEars.visible = false; B.head.add(bunEars);
+const patches = new THREE.Group(); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.SphereGeometry(.068, 20, 14), pandaM); p.scale.set(.95, 1.25, .32); p.position.set(s * .108, .03, .238); p.rotation.z = s * -.55; patches.add(p); }
+patches.visible = false; B.head.add(patches);
+function setCub(id) { const k = CUBS.findIndex(c => c.id === id) < 0 ? 'bear' : id;
+  furM.color.set(k === 'bunny' ? '#f4ece6' : k === 'panda' ? '#f4f2ee' : '#a5683a'); furM.sheenColor.set(k === 'bear' ? '#ffd2a0' : '#ffffff');
+  lightM.color.set(k === 'bunny' ? '#ffd8e2' : k === 'panda' ? '#ffffff' : '#f1d2a6');
+  bunEars.visible = k === 'bunny'; patches.visible = k === 'panda';
+  (B.ears || []).forEach(m => { m.visible = k !== 'bunny'; m.material = k === 'panda' ? pandaM : (m.geometry.parameters.radius > .08 ? furM : lightM); });
+  (B.limbs || []).forEach(m => m.material = k === 'panda' ? pandaM : furM);
+  if (B.nose) B.nose.material = k === 'bunny' ? pinkM : darkM; }
 function setHat(k) { B.hat.clear(); const h = B.hat; const w = std('#ffffff', { roughness: .75 });
   if (k === 'chef') { const band = new THREE.Mesh(new THREE.CylinderGeometry(.17, .18, .1, 30), w); band.position.y = .02; h.add(band); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; const p = new THREE.Mesh(new THREE.SphereGeometry(.1, 18, 14), w); p.position.set(Math.cos(a) * .1, .14, Math.sin(a) * .1); h.add(p); } const tp = new THREE.Mesh(new THREE.SphereGeometry(.13, 20, 14), w); tp.position.y = .17; h.add(tp); }
   if (k === 'bow') { const m = std('#ff5a9a', { roughness: .4 }); for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(.08, 18, 12), m); l.scale.set(1.2, .8, .45); l.position.set(s * .08, .01, .02); l.rotation.z = s * .3; h.add(l); } const c = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 10), m); c.position.y = .01; h.add(c); h.children.forEach(o => o.position.x += .13); }
@@ -161,6 +175,12 @@ function setHat(k) { B.hat.clear(); const h = B.hat; const w = std('#ffffff', { 
   if (k === 'party') { const c = cnv(128, 128), g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ff5a9a' : '#ffd23a'; g.fillRect(0, i * 16, 128, 16); } const cone = new THREE.Mesh(new THREE.ConeGeometry(.1, .26, 28), std('#ffffff', { map: ctex(c) })); cone.position.y = .12; h.add(cone); const pom = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 10), std('#3aa8ff')); pom.position.y = .26; h.add(pom); h.rotation.z = .2; }
   shadowAll(h, true, false); }
 setHat(S.hat);
+const cubP = () => { try { return parent !== window && parent.OA_PRO; } catch (e) { return null; } };
+function cubLocked(i) { const P = cubP(); return !!(P && P.charLocked && P.charLocked('cub', i)); }
+function cubPro(i) { const P = cubP(); return !!(P && P.cfg && P.cfg.CHARS && i >= P.cfg.CHARS.cub); }
+{ const i0 = CUBS.findIndex(c => c.id === S.cub); if (i0 < 0 || cubLocked(i0)) S.cub = 'bear'; setCub(S.cub); }
+function cubsUI() { const el = $('cubs'); if (!el) return; el.innerHTML = CUBS.map((c, i) => `<button class="cb${c.id === S.cub ? ' on' : ''}${cubLocked(i) ? ' lk' : ''}" data-i="${i}"><i>${c.e}</i><b>${c.n}</b>${cubPro(i) ? `<em>${cubLocked(i) ? '🔒' : '👑'} PRO</em>` : ''}</button>`).join(''); }
+
 function bearMood(m, dur = 0) { B.mood = m; B.moodT = dur; const happy = m === 'love' || m === 'yum' || m === 'giggle' || m === 'belly' || m === 'boop';
   B.eyes.forEach(e => e.visible = !happy); B.happyEyes.forEach(e => e.visible = happy); B.tongue.visible = m === 'love'; }
 function bearTick(t, dt) { B.t += dt; const g = B.g, h = B.head; if (B.moodT > 0) { B.moodT -= dt; if (B.moodT <= 0) bearMood('idle'); }
@@ -793,7 +813,7 @@ $('hats').onclick = e => { const b = e.target.closest('.hat'); if (!b) return; c
   S.hat = k; S.save(); setHat(k); bearCheer(); showHats(); statUI(); };
 $('hatX').onclick = () => { $('hatSheet').hidden = true; };
 function statUI() { const st = Object.values(S.stars).reduce((a, b) => a + b, 0); $('stat').innerHTML = `<span>🪙 ${S.coins}</span><span>⭐ ${st}/${RECIPES.length * 3}</span>`; }
-function showTitle() { clearKitchen(); state = 'title'; RUN = null; cur = null; $('hud').hidden = true; panel.hidden = true; setGuide(null); $('resSheet').hidden = true; $('title').hidden = false; statUI(); setView('title', 1.1); bearMood('idle'); B.look.set(0, .5, 2); A.stopMusic();
+function showTitle() { clearKitchen(); state = 'title'; RUN = null; cur = null; $('hud').hidden = true; panel.hidden = true; setGuide(null); $('resSheet').hidden = true; $('title').hidden = false; statUI(); cubsUI(); setView('title', 1.1); bearMood('idle'); B.look.set(0, .5, 2); A.stopMusic();
   // a little showcase dish on the counter
   const d = new THREE.Group(); const p = mkPlate(.22); d.add(p); for (let i = 0; i < 3; i++) { const pc = pancakeMesh('#d8953e'); pc.scale.setScalar(.8); pc.position.y = .036 + i * .024; pc.rotation.y = i; d.add(pc); } const hn = new THREE.Mesh(new THREE.SphereGeometry(.1, 24, 12, 0, TAU, 0, Math.PI / 2), phys('#e8a020', { roughness: .05, clearcoat: 1, transparent: true, opacity: .85 })); hn.scale.set(1.1, .12, 1.1); hn.position.y = .1; d.add(hn);
   for (let i = 0; i < 6; i++) { const m = SPR.berries.make(); const a = i / 6 * TAU; m.position.set(Math.cos(a) * .06, .112, Math.sin(a) * .06); d.add(m); } d.position.set(.0, 0, -.28); ST.add(d); }
@@ -817,6 +837,8 @@ $('backBtn').onclick = () => { $('resSheet').hidden = true; showTitle(); };
 $('tSub').textContent = T('מבשלים צעד אחר צעד – שוברים ביצים, חותכים, מטגנים ומקשטים – ומאכילים את הדובי הרעב!', 'Cook step by step – crack, slice, fry and decorate – and feed the hungry cub!');
 $('cookBtn').textContent = T('🍳 בואו נבשל!', '🍳 Let’s cook!'); $('hatBtn').textContent = T('🎩 הארון של הדובי', '🎩 The cub’s closet');
 { const vb = $('voiceBtn'); const vu = () => vb.textContent = S.voice === 0 ? T('🔇 הדובי שותק', '🔇 Cub voice off') : T('🗣️ הדובי מדבר', '🗣️ Cub talks'); vu(); vb.onclick = () => { S.voice = S.voice === 0 ? 1 : 0; S.save(); vu(); if (S.voice) { pickVoice(); if (VOICE.v) speak(T('שלום! אני רעב!', 'Hi! I’m hungry!')); else toast(T('אין במכשיר הזה קול בעברית – הדובי ידבר בבועות', 'No voice for this language on this device – the cub talks in bubbles'), 2600); } }; }
+$('cubs').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; try { const P = cubP(); if (P && P.char && !P.char('cub', i)) return; } catch (_e) { } A.ac(); SFX.pop(); S.cub = CUBS[i].id; S.save(); setCub(S.cub); cubsUI(); bearMood('giggle', 1.2); A.voice('yay', 1.6); };
+cubsUI();
 $('cookBtn').onclick = () => { A.ac(); SFX.pop(); showBook(); }; $('hatBtn').onclick = () => { A.ac(); SFX.pop(); showHats(); };
 setTimeout(() => { E.resize(); viewPose('title', CAM); CAM.k = 1; showTitle(); CAM.k = 1; $('loading').hidden = true; requestAnimationFrame(frame); window.__cubOK = true; }, 30);
 window.__cub = { flyStart, mouseStart, MOUSE, FLY, HUN, speak, pokeBear, sneakStart, SNEAK, VIEWS, setView, get state() { return state; }, get cur() { return cur; }, get RUN() { return RUN; }, startRecipe, RECIPES, B, S, done: q => done(q), onPlane, toScr, W };
