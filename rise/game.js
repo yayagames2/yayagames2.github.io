@@ -178,7 +178,7 @@ const ACL = { hang: { k: 'Hanging Idle', loop: 1, dur: 4.7 }, climb: { k: 'Climb
 fetch('rise/anim.json').then(r => r.json()).then(j => { const dec = (s, sc) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const a = new Int16Array(u.buffer), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / sc; return f; };
   const C = {}; for (const k in j) { const c = j[k]; const o = { n: c.n, fps: c.fps, b: {}, h: dec(c.h, 10000) }; for (const b in c.b) o.b[b] = dec(c.b[b], 32767); C[k] = o; } ANIM.C = C; }).catch(() => { });
 function animPlay(id) { if ((ANIM.cur && ANIM.cur.id) === id) return; if (ANIM.cur) ANIM.prev = ANIM.cur; ANIM.fade = 0; ANIM.cur = id ? { id, t: 0 } : null; }
-function animU(a) { const d = ACL[a.id], c = ANIM.C[d.k]; if (!c) return 0; const len = (c.n - 1) / c.fps; if (a.id === 'climb') return Math.min(1, PL.cu || 0); if (d.loop) return (a.t / len) % 1; const f = d.from || 0, to = d.to || 1; return Math.min(to, f + a.t * (d.sp || 1) / len); }
+function animU(a) { const d = ACL[a.id], c = ANIM.C[d.k]; if (!c) return 0; const len = (c.n - 1) / c.fps; if (a.id === 'climb') return Math.min(.5, (PL.cu || 0) / .55 * .5); if (d.loop) return (a.t / len) % 1; const f = d.from || 0, to = d.to || 1; return Math.min(to, f + a.t * (d.sp || 1) / len); }
 const _aq = new THREE.Quaternion(), _aq2 = new THREE.Quaternion(), _aq3 = new THREE.Quaternion();
 function animQ(a, b, out) { const c = ANIM.C[ACL[a.id].k], arr = c && c.b[b]; if (!arr) return false; const fl = animU(a) * (c.n - 1), i0 = Math.floor(fl), i1 = Math.min(c.n - 1, i0 + 1), k = fl - i0;
   out.set(arr[i0 * 4], arr[i0 * 4 + 1], arr[i0 * 4 + 2], arr[i0 * 4 + 3]); _aq3.set(arr[i1 * 4], arr[i1 * 4 + 1], arr[i1 * 4 + 2], arr[i1 * 4 + 3]); return out.slerp(_aq3, k).normalize(); }
@@ -186,7 +186,7 @@ function animHy(a) { const c = ANIM.C[ACL[a.id].k]; if (!c || !ACL[a.id].hy) ret
 function animSelect(dt) { const P = PL; let id = null; P.landT = Math.max(0, (P.landT || 0) - dt);
   if (state === 'win') id = 'cheer';
   else if (P.st === 'hang') id = 'hang';
-  else if (P.st === 'climb') id = 'climb';
+  else if (P.st === 'climb' && (P.cu || 0) < .58) id = 'climb';
   else if (P.st === 'air') { const cid = ANIM.cur && ANIM.cur.id; if (P.fromHang && P.airT < .85) id = 'wall'; else if (P.jumped && P.v.y > -2 && P.airT < .75) id = 'jump'; else if (P.airT > .3 || P.v.y < -5) id = 'fall'; else if (cid === 'jump' || cid === 'wall') id = cid; }
   else if (P.landT > 0) { if (Math.hypot(P.v.x, P.v.z) > 1.6) P.landT = Math.min(P.landT, .12); id = P.landK > .55 ? 'hard' : 'land'; }
   animPlay(id); if (ANIM.cur) ANIM.cur.t += dt; if (ANIM.prev) ANIM.prev.t += dt; ANIM.fade = Math.min(1, ANIM.fade + dt / .16); if (ANIM.fade >= 1) ANIM.prev = null;

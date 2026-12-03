@@ -5,10 +5,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
-loadClips();
+loadClips(); loadClips('lib/anim/zori.json');
 const ZCL = { t: 0, w: 0, last: 0, id: null, d: 0 };
-function zoriPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (ZCL.last || now)); ZCL.last = now; let id = null; if (state === 'done') id = 'cheer'; else if (state === 'title') id = ['dance2', 'wave', 'dance1'][ZCL.d % 3];
-  if (id && id !== ZCL.id) ZCL.t = 0; if (id) ZCL.id = id; ZCL.t += dt; if (state === 'title' && ZCL.t > (ZCL.id === 'wave' ? 3 : 8)) { ZCL.d++; } ZCL.w += ((id ? 1 : 0) - ZCL.w) * Math.min(1, dt * 5); if (ZCL.id && ZCL.w > .01) clipLayer(m, ZCL.id, clipU(ZCL.id, ZCL.t), ZCL.w); }
+function zoriPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (ZCL.last || now)); ZCL.last = now; ZCL.t += dt;
+  if (state === 'title' || state === 'done') { let id = state === 'done' ? 'cheer' : ['dance2', 'wave', 'dance1'][ZCL.d % 3]; if (id !== ZCL.id) ZCL.t = 0; ZCL.id = id; if (state === 'title' && ZCL.t > (id === 'wave' ? 3 : 8)) ZCL.d++; ZCL.w += (1 - ZCL.w) * Math.min(1, dt * 5); clipLayer(m, id, clipU(id, ZCL.t), ZCL.w); return; }
+  if (state !== 'play') return; ZCL.id = null; const UP = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'], ARMS = UP.slice(5);
+  // landing detection
+  if (P.ground && !ZCL.g && ZCL.vy < -7 && !P.vine && !P.zip) ZCL.landT = .42; ZCL.g = P.ground && !P.vine && !P.zip; ZCL.vy = P.vel.y; ZCL.landT = Math.max(0, (ZCL.landT || 0) - dt);
+  ZCL.airT = ZCL.g || P.vine || P.zip ? 0 : (ZCL.airT || 0) + dt; ZCL.hangT = P.vine || P.zip ? (ZCL.hangT || 0) + dt : 0;
+  const sp = Math.hypot(P.vel.x, P.vel.z);
+  if (P.vine || P.zip) clipLayer(m, 'hang', clipU('hang', ZCL.hangT), Math.min(1, ZCL.hangT * 6), { rel: 1, only: ARMS });
+  else if (!P.ground && !P.dead) { if (P.vel.y > 0 && ZCL.airT < .7) clipLayer(m, 'jump', Math.min(1, .46 + ZCL.airT * .9), .85); else clipLayer(m, 'fallidle', clipU('fallidle', ZCL.airT), Math.min(.85, Math.max(0, ZCL.airT - .25) * 3)); }
+  else if (ZCL.landT > 0 && sp < 3) clipLayer(m, 'land', .34 + (.42 - ZCL.landT) / .42 * .5, Math.min(1, ZCL.landT * 5), { hips: 1 });
+  else if (ZRUN.a > .05) clipLayer(m, 'run', ((P.phase / (Math.PI * 2)) % 1 + 1) % 1, Math.min(1, ZRUN.a * 1.2));
+  ZCL.thrT = Math.max(0, (ZCL.thrT || 0) - dt); if (ZCL.thrT > 0) clipLayer(m, 'throw', .18 + (.55 - ZCL.thrT) / .55 * .4, Math.min(1, ZCL.thrT * 8), { rel: 1, only: UP });
+  ZCL.hitT = Math.max(0, (ZCL.hitT || 0) - dt); if (ZCL.hitT > 0) clipLayer(m, 'hit', .1 + (.6 - ZCL.hitT) / .6 * .55, Math.min(1, ZCL.hitT * 6), { rel: 1, only: UP }); }
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -701,7 +712,7 @@ function respawn(first) {
   P.pos.copy(P.cp); P.vel.set(0, 0, 0); P.vine = null; P.zip = null; P.ground = true; P.prevY = P.pos.y; P.inv = first ? 0 : 1.5; P.dead = false; P.face = 0;
   camPos.set(P.pos.x, P.pos.y + 4, P.pos.z - 9); HERO.root.visible = true;
 }
-function hurt(knock) {
+function hurt(knock) { ZCL.hitT = .6;
   if (P.inv > 0 || state !== 'play') return;
   P.hearts--; P.inv = 1.4; sfx.hurt(); buzz([40, 30, 60]); flashHurt();
   if (knock) { P.vel.add(knock); P.ground = false; }
@@ -839,7 +850,7 @@ function releaseVine() {
 /* ================= enemies, collectibles, projectiles ================= */
 const stones = [];
 const stoneMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(.16, 0), new THREE.MeshStandardMaterial({ color: C('#8a8070'), roughness: .9 }));
-function throwStone() {
+function throwStone() { ZCL.thrT = .55;
   if (P.throwCD > 0 || state !== 'play' || P.dead) return; P.throwCD = .35;
   const m = stoneMesh.clone(); handPos(V1); m.position.copy(V1); W.group.add(m);
   const dir = new THREE.Vector3(Math.sin(P.face), .12, Math.cos(P.face)).normalize();
