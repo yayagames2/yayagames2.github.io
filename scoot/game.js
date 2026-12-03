@@ -1,7 +1,7 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, store, engine, studioEnv, cnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, soundButton, qualityButton } from '../lib/kit.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-const S = store('scoot-save', { coins: 0, best: {}, goals: {}, park: 0, ctl: 'touch', skin: 0, owned: [0], tut: 0, mode: 'comp', wins: 0, diff: 1, wd: [0, 0, 0, 0] });
+const S = store('scoot-save', { ride: 'scoot', coins: 0, best: {}, goals: {}, park: 0, ctl: 'touch', skin: 0, owned: [0], tut: 0, mode: 'comp', wins: 0, diff: 1, wd: [0, 0, 0, 0] });
 const E = engine(S, { fov: 60, far: 420, bloom: [.28, .4, .92], exposure: 1.02, vignette: .3, sat: 1.12 });
 const { scene, camera, renderer } = E; studioEnv(E, '#fff4e4', '#6a7a5a', .55);
 const A = audio(S); const FX = particles(E, 900); const GLOW = particles(E, 700, true);
@@ -204,6 +204,17 @@ const scM = { deck: new THREE.MeshPhysicalMaterial({ color: '#16161c', roughness
   const cross = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .56, 12).rotateZ(Math.PI / 2), scM.bars); cross.position.y = .79; cross.castShadow = true; barG.add(cross);
   for (const e of [-1, 1]) { const gr = new THREE.Mesh(new THREE.CylinderGeometry(.019, .019, .13, 14).rotateZ(Math.PI / 2), scM.rub); gr.position.set(e * .23, .79, 0); barG.add(gr); const end = new THREE.Mesh(new THREE.CylinderGeometry(.021, .021, .012, 14).rotateZ(Math.PI / 2), scM.rub); end.position.set(e * .3, .79, 0); barG.add(end); } }
 function wheel() { const g = new THREE.Group(); const tire = new THREE.Mesh(new THREE.TorusGeometry(.042, .016, 12, 28).rotateY(Math.PI / 2), scM.wheel); tire.castShadow = true; g.add(tire); const core = new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .024, 16).rotateZ(Math.PI / 2), scM.core); g.add(core); for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.026, .004, .06), scM.wheel); sp.rotation.x = i * TAU / 5; g.add(sp); } return g; }
+
+const skateG = new THREE.Group(); trickOff.add(skateG); skateG.position.set(0, 0, .06); skateG.rotation.order = 'YXZ';
+{ const dm = new THREE.MeshPhysicalMaterial({ color: '#d8a86a', roughness: .55, clearcoat: .3 }), art = new THREE.MeshStandardMaterial({ color: '#ff4a6a', roughness: .5 }), tm = new THREE.MeshStandardMaterial({ color: '#c8ccd6', metalness: .85, roughness: .3 }), wm = new THREE.MeshPhysicalMaterial({ color: '#ffe24a', roughness: .45, clearcoat: .3 });
+  const mid = new THREE.Mesh(new RoundedBoxGeometry(.2, .022, .56, 3, .01), dm); mid.position.y = .1; skateG.add(mid);
+  for (const e of [-1, 1]) { const tail = new THREE.Mesh(new RoundedBoxGeometry(.2, .022, .16, 3, .01), dm); tail.position.set(0, .115, e * .34); tail.rotation.x = -e * .32; skateG.add(tail); const nose = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .022, 20, 1, false, 0, Math.PI), dm); nose.rotation.y = e > 0 ? -Math.PI / 2 : Math.PI / 2; nose.position.set(0, .14, e * .42); nose.rotation.x = 0; nose.rotation.order = 'YXZ'; skateG.add(nose); }
+  const gp = new THREE.Mesh(new THREE.PlaneGeometry(.19, .55).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: gripT, color: '#55585e', roughness: 1 })); gp.position.y = .1115; skateG.add(gp);
+  const und = new THREE.Mesh(new THREE.PlaneGeometry(.18, .5).rotateX(Math.PI / 2), art); und.position.y = .0885; skateG.add(und);
+  skateG.userData.w = []; for (const z of [-.2, .2]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(.16, .03, .05), tm); tr.position.set(0, .07, z); skateG.add(tr); for (const x of [-.085, .085]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .035, 16).rotateZ(Math.PI / 2), wm); w.position.set(x, .03, z); skateG.add(w); skateG.userData.w.push(w); } }
+  skateG.traverse(o => { if (o.isMesh) o.castShadow = true; }); }
+const SKATE = () => S.ride === 'skate';
+function rideVis() { pivot.visible = !SKATE(); skateG.visible = SKATE(); }
 function paintScooter(k) { const s = SKINS[k]; scM.deck.color.set(s.deck); scM.bars.color.set(s.bars); scM.wheel.color.set(s.wheel); scM.rub.color.set(s.grip || '#141416'); scM.bars.metalness = s.metal ? 1 : .85; scM.deck.metalness = s.metal ? .9 : .4; }
 
 { // teddy mascot sitting on the deck (our purple bear)
@@ -235,10 +246,10 @@ const BASEP = { bar: 500, whip: 650, spin: 350, flip: 800, roll: 850 };
 const odd = v => (Math.round(v / Math.PI) % 2 + 2) % 2 === 1;
 function orient() { return (odd(Q.roll.a) ? 'Bottom-Up ' : '') + (odd(Q.flip.a) ? 'Reverse ' : ''); }
 function regTrick(k, delta) { const h = Math.round(Math.abs(delta) / Math.PI); if (!h) return; const dir = Math.sign(delta); let name, pts;
-  if (k === 'bar' || k === 'whip') { const n = Math.round(h / 2); if (!n) return; const ori = orient(); name = ori + NUMN(n) + (dir < 0 ? 'Opposite ' : '') + (k === 'bar' ? 'Barspin' : 'Tailwhip'); pts = BASEP[k] * n * (ori ? 1.5 : 1) * (dir < 0 ? 1.1 : 1); if (k === 'bar') runStats.bar = 1; if (n > 1) runStats.double = 1; }
+  if (k === 'bar' || k === 'whip') { const n = Math.round(h / 2); if (!n) return; const ori = orient(); name = SKATE() ? ori + NUMN(n) + (k === 'bar' ? (dir < 0 ? 'Heelflip' : 'Kickflip') : (dir < 0 ? 'Frontside ' : '') + '360 Shove-it') : ori + NUMN(n) + (dir < 0 ? 'Opposite ' : '') + (k === 'bar' ? 'Barspin' : 'Tailwhip'); pts = BASEP[k] * n * (ori ? 1.5 : 1) * (dir < 0 ? 1.1 : 1); if (k === 'bar') runStats.bar = 1; if (n > 1) runStats.double = 1; }
   else if (k === 'spin') { name = h * 180 + ' Spin'; pts = BASEP.spin * h; }
-  else if (k === 'flip') { name = halfName(h, (dir > 0 ? 'Front' : 'Back') + ' Scooter Flip'); pts = BASEP.flip * h; runStats.flip = 1; }
-  else { name = halfName(h, (dir < 0 ? 'Opposite ' : '') + 'Side Scooter Flip'); pts = BASEP.roll * h; runStats.flip = 1; }
+  else if (k === 'flip') { name = SKATE() ? halfName(h, (dir > 0 ? 'Front' : 'Back') + ' Impossible') : halfName(h, (dir > 0 ? 'Front' : 'Back') + ' Scooter Flip'); pts = BASEP.flip * h; runStats.flip = 1; }
+  else { name = SKATE() ? halfName(h, (dir < 0 ? 'Opposite ' : '') + 'Board Roll') : halfName(h, (dir < 0 ? 'Opposite ' : '') + 'Side Scooter Flip'); pts = BASEP.roll * h; runStats.flip = 1; }
   P.done.push({ name, pts: Math.round(pts) }); A.tone(880 + P.done.length * 110, .06, 'triangle', .045); try { navigator.vibrate && navigator.vibrate(12); } catch (e) { } }
 const nearestT = p => Math.round(p.a / p.step) * p.step;
 function catchPart(k) { const p = Q[k], t = nearestT(p); p.a = t; p.w = 0; p.free = false; p.auto = null; if (Math.abs(t - p.a0) > .1) { regTrick(k, t - p.a0); p.a0 = t; } }
@@ -448,11 +459,12 @@ function updCam(dt) { const tgt = V3(P.x, P.y, P.z); if (camInit) { rig.position
 /* ================= INPUT (two fingers on the scooter) ================= */
 const ptrs = new Map(); const keys = {}; const ringB = $('ringB'), ringD = $('ringD'), scr = V3();
 function screenOf(obj, off) { scr.copy(off); obj.localToWorld(scr); scr.project(camera); return [(scr.x + 1) / 2 * innerWidth, (1 - scr.y) / 2 * innerHeight]; }
-const BARPT = V3(0, .79, 0), DECKPT = V3(0, .03, .3);
-function placeRings() { const show = state === 'play' && S.ctl === 'touch'; ringB.hidden = ringD.hidden = !show; if (!show) return; const [bx, by] = screenOf(barG, BARPT), [dx, dy] = screenOf(deckG, DECKPT);
+const BARPT = V3(0, .79, 0), DECKPT = V3(0, .03, .3), SKN = V3(0, .13, -.36), SKT = V3(0, .13, .3);
+const ringPts = () => SKATE() ? [screenOf(skateG, SKN), screenOf(skateG, SKT)] : [screenOf(barG, BARPT), screenOf(deckG, DECKPT)];
+function placeRings() { const show = state === 'play' && S.ctl === 'touch'; ringB.hidden = ringD.hidden = !show; if (!show) return; const [[bx, by], [dx, dy]] = ringPts();
   ringB.style.transform = `translate(${bx - 36}px,${by - 36}px)`; ringD.style.transform = `translate(${dx - 36}px,${dy - 36}px)`; let hb = 0, hd = 0; for (const p of ptrs.values()) { if (p.role === 'bar') hb = 1; else hd = 1; } ringB.classList.toggle('on', !!hb); ringD.classList.toggle('on', !!hd); }
 function finger(role) { for (const p of ptrs.values()) if (p.role === role) return p; return null; }
-$('stage').addEventListener('pointerdown', e => { if (state !== 'play' || S.ctl !== 'touch') return; A.ac(); const [bx, by] = screenOf(barG, BARPT), [dx, dy] = screenOf(deckG, DECKPT);
+$('stage').addEventListener('pointerdown', e => { if (state !== 'play' || S.ctl !== 'touch') return; A.ac(); const [[bx, by], [dx, dy]] = ringPts();
   let role = Math.hypot(e.clientX - bx, e.clientY - by) < Math.hypot(e.clientX - dx, e.clientY - dy) ? 'bar' : 'deck'; const others = [...ptrs.values()]; if (others.length === 1 && others[0].role === role) role = role === 'bar' ? 'deck' : 'bar';
   if (others.length >= 2) return; const now = performance.now(); ptrs.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, h: [[e.clientX, e.clientY, now]], role, fastT: 0, stillT: now }); });
 addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p) return; const now = performance.now(); p.x = e.clientX; p.y = e.clientY; p.h.push([p.x, p.y, now]); while (p.h.length > 2 && now - p.h[0][2] > 140) p.h.shift(); const v = fvel(p, now); if (!p.pk || v.s > p.pk.s) p.pk = v; });
@@ -515,8 +527,8 @@ function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.04, (now - 
   P.fy = lerp(P.fy, P.fakie ? Math.PI : 0, Math.min(1, dt * 14));
   SC.position.set(P.x, P.y, P.z); SC.rotation.order = 'YXZ'; SC.rotation.y = -P.psi; SC.rotation.x = P.pitch; SC.rotation.z = -P.bar * clamp(Math.abs(P.u) / 10, 0, 1) * .5;
   riderG.rotation.set(0, 0, 0); if (P.rf) { if (P.rf.k === 'front') riderG.rotation.x = -P.rf.a; else if (P.rf.k === 'back') riderG.rotation.x = P.rf.a; else riderG.rotation.z = P.rf.dir * P.rf.a; }
-  yawG.rotation.y = -(Q.spin.a + P.autoA + P.fy); trickG.rotation.set(-Q.flip.a, 0, Q.roll.a); deckG.rotation.y = -Q.whip.a; barG.rotation.y = -((P.fakie ? -1 : 1) * P.bar * 1.5 + Q.bar.a);
-  const wr = P.u * dt / .058; if (!P.air) { deckG.userData.w.rotation.x -= wr; barG.userData.w.rotation.x -= wr; }
+  yawG.rotation.y = -(Q.spin.a + P.autoA + P.fy); trickG.rotation.set(-Q.flip.a, 0, Q.roll.a); deckG.rotation.y = -Q.whip.a; barG.rotation.y = -((P.fakie ? -1 : 1) * P.bar * 1.5 + Q.bar.a); if (SKATE()) skateG.rotation.set(0, -Q.whip.a, Q.bar.a);
+  const wr = P.u * dt / .058; if (!P.air) { deckG.userData.w.rotation.x -= wr; barG.userData.w.rotation.x -= wr; skateG.userData.w.forEach(w => w.rotation.x -= wr * 1.9); }
   if (P.crash) { SC.rotation.z += t * 9; SC.rotation.x += t * 5; }
   for (const b of bots) { if (S.mode === 'free' || state === 'title') b.root.visible = false; else botVisual(b, t); }
   placeRings(); FX.update(dt, -1e9); GLOW.update(dt); for (const l of ledScreens) l(t); E.render(); }
@@ -557,12 +569,14 @@ function renderMap() { const ts = totStars(); $('map').innerHTML = mapSVG() + PA
     + `<button class="pin lk soon" data-soon="1" style="left:${SOON[0]}%;top:${SOON[1]}%;--g:linear-gradient(180deg,#ffd27a,#ff9a5a)"><i><b>🏖️</b></i><span>${T('פארק החוף', 'Beach Park')}</span><small>${T('בקרוב', 'Soon')}</small></button>`; }
 function renderTitle() { const ts = totStars(); $('tStars').textContent = ts; $('tCoins').textContent = S.coins; renderMap();
   const R = PARKS[S.park], g = S.goals['p' + S.park] || [0, 0, 0]; $('goals').innerHTML = `<b class="gt">📍 ${R.n}</b>` + R.goals.map((x, i) => `<span class="${g[i] ? 'ok' : ''}">${g[i] ? '✅' : '⬜'} ${x[2]}</span>`).join('') + `<span>🏆 ${T('שיא', 'Best')}: ${(S.best['p' + S.park] || 0).toLocaleString('en-US')}${S.wins ? ' · 🥇 ' + S.wins : ''}</span>`;
+  rideVis(); $('rideRow').innerHTML = `<button data-r="scoot" class="${!SKATE() ? 'on' : ''}">🛴 ${T('קורקינט', 'Scooter')}</button><button data-r="skate" class="${SKATE() ? 'on' : ''}">🛹 ${T('סקייטבורד', 'Skateboard')}</button>`; airLabels();
   $('modeRow').innerHTML = `<button data-m="comp" class="${S.mode !== 'free' ? 'on' : ''}">🏆 ${T('תחרות מול רוכבים', 'Contest vs riders')}</button><button data-m="free" class="${S.mode === 'free' ? 'on' : ''}">🛴 ${T('סשן חופשי', 'Free session')}</button>`;
   const wd = S.wd || [0, 0, 0, 0]; $('diffRow').hidden = S.mode === 'free'; $('diffRow').innerHTML = DIFF.map((d, i) => `<button data-d="${i}" class="${(S.diff ?? 1) === i ? 'on' : ''}">${['🙂', '😎', '🔥', '👑'][i]} ${d.n}${wd[i] ? ' 🏆' + wd[i] : ''}</button>`).join('');
-  $('ctlRow').innerHTML = `<button data-c="touch" class="${S.ctl === 'touch' ? 'on' : ''}">✌️ ${T('אצבעות על הקורקינט', 'Fingers on scooter')}</button><button data-c="btn" class="${S.ctl === 'btn' ? 'on' : ''}">🎮 ${T('כפתורים', 'Buttons')}</button>`; $('goBtn').textContent = T('צא לרכיבה! 🛴', 'Ride! 🛴'); }
+  $('ctlRow').innerHTML = `<button data-c="touch" class="${S.ctl === 'touch' ? 'on' : ''}">✌️ ${SKATE() ? T('אצבעות על הסקייט', 'Fingers on board') : T('אצבעות על הקורקינט', 'Fingers on scooter')}</button><button data-c="btn" class="${S.ctl === 'btn' ? 'on' : ''}">🎮 ${T('כפתורים', 'Buttons')}</button>`; $('goBtn').textContent = SKATE() ? T('צא לרכיבה! 🛹', 'Ride! 🛹') : T('צא לרכיבה! 🛴', 'Ride! 🛴'); }
 $('map').onclick = e => { const b = e.target.closest('.pin'); if (!b) return; if (b.dataset.soon) { toast(T('פארק החוף יגיע בקרוב! 🏖️', 'Beach Park is coming soon! 🏖️')); return; } const i = +b.dataset.r; if (totStars() < PARKS[i].need) { toast(T('צריך עוד כוכבים ⭐', 'Need more stars ⭐') + ' (' + PARKS[i].need + ')'); return; } if (S.park === i) return; S.park = i; S.save(); A.tone(700, .05, 'triangle', .04); buildPark(i); applyTime(i); parkG.userData.p = i; renderTitle(); };
 $('diffRow').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; S.diff = +b.dataset.d; S.save(); A.tone(560 + S.diff * 120, .05, 'triangle', .04); renderTitle(); };
 $('modeRow').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; S.mode = b.dataset.m; S.save(); A.tone(620, .04, 'triangle', .04); renderTitle(); };
+$('rideRow').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.ride = b.dataset.r; S.save(); A.tone(S.ride === 'skate' ? 760 : 620, .05, 'triangle', .04); renderTitle(); };
 $('ctlRow').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; S.ctl = b.dataset.c; S.save(); renderTitle(); };
 function showTitle() { state = 'title'; A.stopMusic(); A.loopOff('roll'); A.loopOff('grind'); $('title').hidden = false; for (const id of ['hud', 'score', 'timeT', 'endSheet', 'pauseSheet', 'cue', 'lb', 'bL', 'bR', 'bJ', 'bP', 'airB']) $(id).hidden = true; $('combo').innerHTML = ''; $('big').innerHTML = ''; resetQ(); P.crash = 0; P.rf = null; renderTitle(); }
 function renderShop() { $('shopCoins').textContent = S.coins; $('skins').innerHTML = [0, 1, 2].map(tr => `<div class="tier t${tr}">${TIERS[tr]}</div>` + SKINS.map((s, i) => s.tier !== tr ? '' : `<button class="sk ${S.skin === i ? 'on' : ''}" data-k="${i}"><canvas data-c="${i}" width="144" height="112"></canvas><b>${s.n}</b><small>${S.owned.includes(i) ? (S.skin === i ? T('נבחר ✔', 'Selected ✔') : T('בחרו', 'Select')) : '🪙 ' + s.p}</small></button>`).join('')).join('');
@@ -574,7 +588,7 @@ function pause() { if (state !== 'play') return; state = 'pause'; $('pauseSheet'
 $('pauseBtn').onclick = pause; $('pGo').onclick = () => { $('pauseSheet').hidden = true; state = 'play'; last = performance.now(); ptrs.clear(); A.loopOn('roll', 'bandpass', 300, 1.2, .02); A.startMusic(); }; $('pMenu').onclick = () => showTitle(); $('pRe').onclick = () => start();
 $('pauseBtn').innerHTML = ICO.pause('#ffffff'); $('homeT').innerHTML = ICO.home('#ffffff'); soundButton('sndBtn', S, A, '#1a2a5a'); qualityButton('qBtn', S); hubButtons(['homeT'], A);
 $('shopBtn').textContent = T('🛴 שוק הקורקינטים', '🛴 Scooter Market'); $('shopT').textContent = T('שוק הקורקינטים', 'Scooter Market'); $('shopClose').textContent = T('סגירה', 'Close'); $('eAgain').textContent = T('עוד סשן! 🛴', 'Ride again! 🛴'); $('eMenu').textContent = T('תפריט', 'Menu'); $('pT').textContent = T('הפסקה', 'Paused'); $('pGo').textContent = T('המשך ▶', 'Resume ▶'); $('pMenu').textContent = T('תפריט', 'Menu'); $('pRe').textContent = T('מההתחלה', 'Restart');
-const AIRL = { bar: T('ברספין', 'BARSPIN'), whip: T('וויפ', 'WHIP'), spin: '360', flip: T('סלטה', 'FLIP') }; $('airB').querySelectorAll('button').forEach(b => b.textContent = AIRL[b.dataset.t]);
+const AIRL = { bar: T('ברספין', 'BARSPIN'), whip: T('וויפ', 'WHIP'), spin: '360', flip: T('סלטה', 'FLIP') }; function airLabels() { const L = SKATE() ? { bar: T('קיקפליפ', 'KICKFLIP'), whip: T('שוב־איט', 'SHOVE-IT'), spin: '360', flip: T('אימפוסיבל', 'IMPOSSIBLE') } : AIRL; $('airB').querySelectorAll('button').forEach(b => { if (L[b.dataset.t]) b.textContent = L[b.dataset.t]; }); } $('airB').querySelectorAll('button').forEach(b => b.textContent = AIRL[b.dataset.t]);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 park = S.park || 0; paintScooter(S.skin); buildPark(park); applyTime(park); parkG.userData.p = park;
 setTimeout(() => { E.resize(); showTitle(); $('loading').hidden = true; requestAnimationFrame(loop); window.__scOK = true; }, 30);
