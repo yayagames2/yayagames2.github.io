@@ -1,5 +1,7 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, T, EN, store, engine, studioEnv, std, shadowAll, cnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, soundButton, qualityButton, starsHTML, cutie, isTouch } from '../lib/kit.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, CLIPS, ARMS } from '../lib/mixclips.js';
 
 const S = store('brawl-save', { stars: {}, hero: 0, best: 0, tut: 0, coins: 0, up: { pw: 0, hp: 0, sp: 0, spd: 0 }, fit: [0, 0], ofo: ['0-0', '1-0'], surv: 0 });
 const E = engine(S, { fov: 34, bloom: [.35, .5, 1.05], exposure: 1.05, bg: '#ff9a6a', vignette: .3 });
@@ -206,14 +208,49 @@ function toon(o = {}) {
 }
 function mkFighter(o) { const O = new THREE.Group(); const P = toon(o.look); O.add(P.g); P.g.scale.setScalar(o.sc || 1); world.add(O);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(.42 * (o.sc || 1), 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; world.add(sh);
-  const f = Object.assign({ O, P, sh, x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, face: 1, st: 'idle', t: 0, combo: 0, hold: null, inv: 0, hitIds: new Set(), cd: 0, stun: 0, hits: 0, blink: 0 }, o); fighters.push(f); return f; }
+  const f = Object.assign({ O, P, sh, x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, face: 1, st: 'idle', t: 0, combo: 0, hold: null, inv: 0, hitIds: new Set(), cd: 0, stun: 0, hits: 0, blink: 0 }, o); fighters.push(f); attachMix(f, o.mix, o.look); return f; }
+/* ---------- Mixamo fighters (real 3D characters driven by the procedural rig + motion clips) ---------- */
+const HERO_MIX = [{ f: 'remy', tint: { Top: 'shirt', Bottom: 'pants', Shoes: 'shoe' }, k: 2.4 }, { f: 'ty', tint: { Hoodie: 'shirt', Pants: 'pants', Sneakers: 'shoe' }, k: 1.15 }];
+const FOE_MIX = { punk: [{ f: 'kai', hair: 1 }], runner: [{ f: 'rio' }], tosser: [{ f: 'luna' }, { f: 'zori' }, { f: 'nia' }], brute: [{ f: 'ty', tint: { Hoodie: '#3a3a46', Pants: '#22222a' }, k: 1.15 }], boss: [{ f: 'remy', tint: { Top: '#7a1414', Bottom: '#141418', Shoes: '#d8b030' }, k: 1.7 }] };
+const MIXH = 1.93; let mixOn = true; loadClips('brawl/anim.json');
+const preMix = () => { for (const f of ['remy', 'ty', 'kai', 'rio', 'luna', 'zori', 'nia']) loadMix('lib/chars/' + f + '.glb'); }; setTimeout(preMix, 400);
+function attachMix(f, spec, look) { if (!mixOn || !spec) return; f.mixTok = (f.mixTok || 0) + 1; const tok = f.mixTok;
+  loadMix('lib/chars/' + spec.f + '.glb').then(src => { if (!src || tok !== f.mixTok || !f.O.parent) return; const M = new MixRig(src, MIXH);
+    M.holder.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); const nm = (m.name + ' ' + (m.parent && m.parent.name) + ' ' + m.material.name); if (spec.tint) for (const key in spec.tint) if (nm.includes(key)) { const v = spec.tint[key]; const c = v[0] === '#' ? v : look && look[v]; if (c) m.material.color.set(c).multiplyScalar(spec.k || 1); } if (spec.hair && /hair/i.test(nm) && look && look.hair) m.material.color.set(look.hair).multiplyScalar(1.4); });
+    const P = f.P; P.g.traverse(m => { if (m.isMesh) m.visible = false; }); P.body.add(M.holder); f.M = M; f.mats = null; f.ac = { id: null, u: 0, w: 0 }; f.ap = { id: null, u: 0, w: 0 }; f.idleW = 1; f.lp = Math.random() * 3; }); }
+const MXB = P => [['Hips', P.body], ['Spine', P.body], ['Spine1', P.body], ['Spine2', P.body], ['Neck', P.body], ['Head', P.head], ['RightArm', P.arms[0]], ['RightForeArm', P.elbows[0]], ['RightHand', P.elbows[0]], ['LeftArm', P.arms[1]], ['LeftForeArm', P.elbows[1]], ['LeftHand', P.elbows[1]], ['RightUpLeg', P.legs[0]], ['RightLeg', P.knees[0]], ['RightFoot', P.knees[0]], ['LeftUpLeg', P.legs[1]], ['LeftLeg', P.knees[1]], ['LeftFoot', P.knees[1]]];
+// action clips: [clip, start frame, impact frame, end frame]
+const ACL = { p1: ['jab', 4, 15, 30], p3: ['jab', 4, 15, 30], p2: ['cross', 18, 34, 50], p4: ['hook', 16, 33, 52], upper: ['upper', 2, 14, 32], kick: ['mma', 4, 20, 40], hik: ['mma', 4, 20, 40], spin: ['round', 10, 32, 58], eatk: ['hook', 8, 33, 55], eatk2: ['cross', 18, 34, 50], roll: ['dodge', 2, 16, 32], getup: ['getup', 14, 50, 81] };
+const HURT = [['hhit', 0, 8, 26], ['shit', 0, 6, 22], ['react', 0, 10, 32]];
+const _mq = new THREE.Quaternion(), _hz = V3();
+function clipFrame(f, a) { const c = CLIPS[a[0]]; if (!c) return 0; let fr; const t = f.t, d = Math.max(.05, f.dur || .3), h = f.hitAt;
+  if (h != null && h > 0 && h < d) fr = t < h ? a[1] + (a[2] - a[1]) * t / h : a[2] + (a[3] - a[2]) * Math.min(1, (t - h) / (d - h)); else fr = a[1] + (a[3] - a[1]) * Math.min(1, t / d); return Math.min(1, fr / (c.n - 1)); }
+function driveMix(f, dt, t) { const M = f.M; if (!M) return; const P = f.P, st = f.st; f.P.body.getWorldQuaternion(_mq).invert();
+  for (const [b, j] of MXB(P)) { if (!M.B[b]) continue; if (j === P.body) M.set(b, M.restW[b]); else M.from(b, j, _mq); } M.hips(_hz.set(0, 0, 0));
+  const walking = Math.hypot(f.vx, f.vz) > .4 && f.y < .01, held = !!f.hold, air = f.y > .05;
+  // base loop
+  let base = null, bw = 0, bOpt = {}; if (st === 'win') { base = 'victory'; bw = 1; } else if (st === 'idle' && !air) { const taunt = f.team === 1 && hero && (hero.st === 'down' || hero.dead) && !walking; base = taunt ? 'taunt' : 'idle'; bw = walking ? .55 : 1; if (walking) bOpt.only = UPB; else if (f.guardT > 0) { base = 'block'; } }
+  f.idleW = lerp(f.idleW, bw, Math.min(1, dt * 10)); if (base) f.base = base; f.lp += dt;
+  if (f.base && f.idleW > .01) { const c = CLIPS[f.base]; if (c) { const u = f.base === 'block' ? .25 : ((f.lp / c.len) % 1); const o = { hips: !walking, only: bOpt.only }; if (held && o.only !== UPB) o.only = NOARM; else if (held) o.only = SPN; clipLayer(M, f.base, u, f.idleW, o); } }
+  // action slot
+  let a = ACL[st]; if (st === 'hurt') { if (!f.hurtA || f.hurtT !== f.hurtN) { f.hurtA = HURT[Math.floor(Math.random() * HURT.length)]; f.hurtN = f.hurtT; } a = f.hurtA; }
+  if (held && a && st !== 'hurt' && st !== 'getup' && st !== 'roll') a = null;
+  const ac = f.ac; if (a) { let u; if (st === 'hurt') { const d = Math.max(.2, f.stun0 || .35), k = Math.min(1, f.t / d); u = (a[1] + (a[3] - a[1]) * k) / (CLIPS[a[0]] ? CLIPS[a[0]].n - 1 : 1); } else u = clipFrame(f, a);
+    if (ac.id !== a[0] || ac.st !== st) { if (ac.w > .05) Object.assign(f.ap, { id: ac.id, u: ac.u, w: ac.w }); ac.id = a[0]; ac.st = st; ac.w = st === 'hurt' ? .5 : .15; } ac.u = u; ac.w = Math.min(1, ac.w + dt * 14); }
+  else ac.w = Math.max(0, ac.w - dt * 9);
+  f.ap.w = Math.max(0, f.ap.w - dt * 12); if (f.ap.id && f.ap.w > .01) clipLayer(M, f.ap.id, f.ap.u, f.ap.w, { hips: true });
+  if (ac.id && ac.w > .01) clipLayer(M, ac.id, ac.u, ac.w, { hips: true, only: held && st === 'hurt' ? NOARM : undefined });
+  if (st === 'down') { if (f.dn == null) f.dn = 0; f.dn = Math.min(1, f.dn + dt * 6); clipLayer(M, 'kd', air ? .5 : 1, f.dn, { rel: true }); } else f.dn = null;
+  M.apply(); }
+const UPB = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...ARMS], SPN = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'];
+const NOARM = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
 function heroLook(h) { const hi = HEROES.indexOf(h), o = OUTFITS[hi][(S.fit || [0, 0])[hi] || 0] || {}; const L = Object.assign({}, h.look); for (const k of ['shirt', 'pants', 'cap', 'shoe', 'glasses']) if (o[k]) L[k] = o[k]; return L; }
-function mkHero(x) { H = HEROES[S.hero || 0]; const u = U(), hp = H.hp + 4 * u.hp; const f = mkFighter({ team: 0, look: heroLook(H), sc: 1, hp, maxhp: hp, dmg: H.dmg * (1 + .12 * u.pw), reach: 1.0, x, z: 0, face: 1 }); f.maxhp = hp; return f; }
+function mkHero(x) { H = HEROES[S.hero || 0]; const u = U(), hp = H.hp + 4 * u.hp; const f = mkFighter({ team: 0, look: heroLook(H), mix: HERO_MIX[S.hero || 0], sc: 1, hp, maxhp: hp, dmg: H.dmg * (1 + .12 * u.pw), reach: 1.0, x, z: 0, face: 1 }); f.maxhp = hp; return f; }
 let hero = null, H = HEROES[0];
 const LV = () => surv ? Math.min(6, survW / 3) : stageIdx;
 function spawnFoe(kind, x, z) { const F = FOES[kind]; const c = F.cols[Math.floor(Math.random() * F.cols.length)];
   const look = kind === 'boss' ? { skin: '#e0ac82', shirt: c, hair: F.hair, pants: '#1a1a22', shoe: '#2a2a2a', beard: '#5a3a24', glasses: '#111', cap: null, vest: '#1a1a1a', gloves: '#2a2a2a' } : { skin: ['#f2c3a0', '#c98e6a', '#8a5a3c', '#e0ac82'][Math.floor(Math.random() * 4)], shirt: c, hair: F.hair, pants: kind === 'brute' ? '#2a2a3a' : '#3b3b4b', shoe: '#222', cap: kind === 'runner' && Math.random() < .6 ? '#ffd23a' : null, glasses: kind === 'brute' && Math.random() < .5 ? '#111' : null, long: kind === 'tosser', mohawk: kind === 'punk', bald: kind === 'brute' && Math.random() < .5, beard: kind === 'brute' && Math.random() < .5 ? '#2a1a10' : null, vest: kind === 'brute' ? '#2a2a30' : kind === 'punk' && Math.random() < .5 ? '#1a1a22' : null, sleeves: kind === 'tosser' ? 'long' : null };
-  const f = mkFighter({ team: 1, kind, look, sc: F.sc, hp: F.hp + (kind === 'boss' ? LV() * 6 : Math.round(LV() * .7 * (kind === 'brute' ? 2 : 1))), spd: F.spd * (1 + LV() * .045), dmg: F.dmg, reach: F.reach, cdMax: F.cd, knockAtk: !!F.knock, boss: !!F.boss, x, z, face: x < hero.x ? 1 : -1, role: 'wait', think: rnd(0, .4), cd: rnd(.6, 1.6) });
+  const fm = FOE_MIX[kind]; const f = mkFighter({ team: 1, kind, look, mix: fm && fm[Math.floor(Math.random() * fm.length)], sc: F.sc, hp: F.hp + (kind === 'boss' ? LV() * 6 : Math.round(LV() * .7 * (kind === 'brute' ? 2 : 1))), spd: F.spd * (1 + LV() * .045), dmg: F.dmg, reach: F.reach, cdMax: F.cd, knockAtk: !!F.knock, boss: !!F.boss, x, z, face: x < hero.x ? 1 : -1, role: 'wait', think: rnd(0, .4), cd: rnd(.6, 1.6) });
   f.bang = new THREE.Sprite(new THREE.SpriteMaterial({ map: bangTex, depthTest: false, transparent: true })); f.bang.scale.setScalar(.5); f.bang.position.y = 2.35; f.bang.renderOrder = 9; f.bang.visible = false; f.O.add(f.bang);
   f.maxhp = f.hp; if (kind === 'punk' && stageIdx >= 1 && Math.random() < .3) giveWeapon(f, Math.random() < .5 ? 'bat' : 'pipe'); if (f.boss) { MUS.boss = true; $('bossUI').hidden = false; $('bossI').style.width = '100%'; $('bossName').textContent = '👑 ' + STAGES[surv ? (survW / 5 - 1) % STAGES.length : stageIdx].boss; } return f; }
 
@@ -320,7 +357,7 @@ function damage(o, dmg, knock, dir, src, M = {}) {
   if (o.team === 1) dropHold(o); if (o.team === 0 && o.hold && !o.hold.weapon) dropHold(o, false);
   if (o.st === 'grabbed' && o.grabber) { o.grabber.grabbed = null; o.grabber.st = 'idle'; } if (o.team === 0 && o.grabbed) { o.grabbed.st = 'hurt'; o.grabbed.stun = .3; o.grabbed = null; }
   o.face = -dir; if (o.hp <= 0 || knock || o.hits >= 4) { const big = o.team === 1; o.st = 'down'; o.t = 0; o.vx = dir * (M.trip ? 1.5 : big ? 6 : 4.4); o.vy = M.launch || (M.trip ? 3 : big ? 5.8 : 4.8); o.hits = 0; o.tumble = 0; o.bounced = false; o.flying = big && !M.trip; if (big && src && src.team === 0) { camKick = Math.max(camKick, o.hp <= 0 ? 1 : .6); hitStop = o.hp <= 0 ? .14 : .1; } A.voice(o.team === 0 ? 'aww' : 'grr', o.team === 0 ? 1 : .7); if (o.hp <= 0) o.dead = true; }
-  else { o.st = 'hurt'; o.t = 0; o.vx = dir * 2.4; o.stun = M.stun || .35; }
+  else { o.st = 'hurt'; o.t = 0; o.vx = dir * 2.4; o.stun = o.stun0 = M.stun || .35; o.hurtT = (o.hurtT || 0) + 1; }
   if (o.boss && !o.enraged && o.hp > 0 && o.hp < o.maxhp * .5) { o.enraged = true; o.spd *= 1.3; o.cdMax *= .7; o.P.g.scale.multiplyScalar(1.08); toast(T('😡 הבוס התעצבן! זהירות מקפיצת ההדף – קפצו מעליה!', '😡 The boss is furious! Jump over the shockwave!'), 2200); shake = .6; A.voice('grr', .5); if (lock) { spawnBatch(['punk', 'runner']); } }
   if (o.boss) $('bossI').style.width = Math.max(0, o.hp / o.maxhp * 100) + '%'; if (o.team === 0) updHud(); }
 const ringTex = (() => { const c = cnv(128, 128), x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 10; x.beginPath(); x.arc(64, 64, 52, 0, 7); x.stroke(); x.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; x.save(); x.translate(64, 64); x.rotate(a); x.beginPath(); x.moveTo(-6, -30); x.lineTo(0, -62); x.lineTo(6, -30); x.fill(); x.restore(); } return ctex(c); })();
@@ -373,6 +410,7 @@ function pose(f, dt, t) { const P = f.P, s = Math.min(1, dt * 20), A0 = P.arms[0
   if (f.guardT > 0 && st === 'idle') { a0 = a1 = -2.1; z0 = .55; z1 = -.55; }
   if (st === 'down') { lean = -1.52; a0 = -2.5; a1 = -2.2; z0 = -.7; z1 = .7; l0 = -.35; l1 = -.75; }
   if (st === 'getup') { lean = lerp(-1.52, 0, k); a0 = a1 = lerp(-2.2, -1, k); by = -.25 * Math.sin(k * Math.PI); }
+  if (f.M) { if (st === 'getup') { lean = 0; by = 0; } if (st === 'spin') spin = 0; if (st === 'roll') { lean = 0; by = 0; } if (st === 'win') by = 0; }
   if (st === 'win') { a0 = a1 = -2.8; by = Math.abs(Math.sin(t * 8)) * .3; }
   const ps = Math.min(1, dt * 34); const reachE = pa >= 0 ? Math.max(0, st === 'upper' || st === 'dpunch' ? ext : snapE) : 0; A0.scale.y = lerp(A0.scale.y, pa === 0 ? 1 + .1 * reachE : 1, ps); A1.scale.y = lerp(A1.scale.y, pa === 1 ? 1 + .1 * reachE : 1, ps); const legE = pl >= 0 ? ext : 0; L1.scale.y = lerp(L1.scale.y, 1 + .06 * legE, ps);
   if (P.elbows) { const ar = [a0, a1]; for (let i = 0; i < 2; i++) { let b = ar[i] < -2.3 ? .2 : ar[i] > -.6 ? .35 : 1.65; if (pa === i) b = 1.65 * (1 - reachE); if (st === 'tornado' || st === 'swing' || st === 'throw' || st === 'grab' || (f.hold && !f.hold.weapon)) b = .15; if (st === 'down' || st === 'hurt') b = .5; lr(P.elbows[i].rotation, 'x', -b, ps); }
@@ -381,14 +419,15 @@ function pose(f, dt, t) { const P = f.P, s = Math.min(1, dt * 20), A0 = P.arms[0
   if (P.head) { f.snap = Math.max(0, (f.snap || 0) - dt * 5); P.head.rotation.x = -.5 * Math.sin((f.snap || 0) * Math.PI); }
   if (f.flash > 0 || f.flashOn) { f.flash = (f.flash || 0) - dt; const on = f.flash > 0; if (!f.mats) { f.mats = []; P.g.traverse(m => { if (m.isMesh && m.material && m.material.emissive) f.mats.push(m.material); }); } if (on !== !!f.flashOn) { f.flashOn = on; for (const m of f.mats) { m.emissive.setRGB(on ? .55 : 0, on ? .55 : 0, on ? .55 : 0); } } }
   lr(A0.rotation, 'x', a0, s); lr(A1.rotation, 'x', a1, s); lr(A0.rotation, 'z', z0, s); lr(A1.rotation, 'z', z1, s); lr(L0.rotation, 'x', l0, s); lr(L1.rotation, 'x', l1, s);
-  if (st === 'roll') { by = -.12; lean = .38; a0 = a1 = -1.3; z0 = .3; z1 = -.3; l0 = .7 - k * .5; l1 = -.6 + k * .5; }
-  if (st === 'flip') P.g.rotation.x = roll; else if (st === 'down' && f.flying && f.y > .05) P.g.rotation.x = -1.52 - (f.tumble || 0); else lr(P.g.rotation, 'x', lean, st === 'down' ? Math.min(1, dt * 10) : s);
+  if (st === 'roll') { by = -.12; lean = .38; a0 = a1 = -1.3; z0 = .3; z1 = -.3; l0 = .7 - k * .5; l1 = -.6 + k * .5; } if (f.M && st === 'roll') { lean = 0; by = 0; }
+  if (st === 'flip') P.g.rotation.x = roll; else if (st === 'down' && f.flying && f.y > .05) P.g.rotation.x = -1.52 - (f.tumble || 0); else lr(P.g.rotation, 'x', lean, st === 'down' ? Math.min(1, dt * 10) : f.M && st === 'getup' ? 1 : s);
   { const sc = f.sc || 1, CC = .78; f.byS = lerp(f.byS || 0, by, s); const rx = P.g.rotation.x; if (P.body) { P.body.position.y = -CC; P.g.position.y = (.17 + (CC - .17) * Math.abs(Math.cos(rx))) * sc + f.byS + (st === 'flip' ? .45 * Math.sin(k * Math.PI) : 0); } else P.g.position.y = f.byS + (st === 'down' ? .22 * sc : 0); }
   
   for (const e of P.eyes) e.scale.y = st === 'hurt' || st === 'down' ? .2 : (Math.sin(t * 1.3 + f.x) > .985 ? .1 : 1);
   P.setMood && (st === 'hurt' || st === 'down' ? P.mood !== 'sad' && P.setMood('sad') : f.team === 1 ? P.mood !== 'angry' && P.setMood('angry') : P.mood !== 'smile' && st !== 'win' && P.setMood('smile'));
   f.O.position.set(f.x, f.y, f.z); const yaw = f.face > 0 ? Math.PI / 2 : -Math.PI / 2; if (spin) f.O.rotation.y = yaw + spin * f.face; else f.O.rotation.y = lerp(f.O.rotation.y, yaw, Math.min(1, dt * 20)); f.sh.position.set(f.x, .02, f.z); f.sh.scale.setScalar(1 - Math.min(.6, f.y * .2));
   if (f.bang) f.bang.visible = f.team === 1 && (st === 'eatk' || st === 'eatk2' || st === 'ejump' || st === 'etoss' || st === 'charge') && f.t < (f.hitAt || .3);
+  driveMix(f, dt, t);
   f.O.visible = f.inv > 0 && f.team === 0 && st !== 'tornado' && st !== 'roll' ? Math.sin(t * 30) > -.3 : f.dead && st === 'down' && f.t > .9 ? Math.sin(t * 40) > 0 : true; }
 /* ---------- player control ---------- */
 const inp = { x: 0, z: 0, atk: false, kick: false, jmp: false, sp: false, dodge: false };
@@ -486,7 +525,7 @@ function stepFighter(f, dt) { f.inv = Math.max(0, f.inv - dt);
   if (f.st === 'down' && f.flying && f.team === 1) { f.tumble = (f.tumble || 0) + dt * 11; for (const o of fighters) { if (o === f || o.team !== 1 || o.dead || o.st === 'down' || o.st === 'grabbed') continue; if (Math.abs(o.x - f.x) < .75 && Math.abs(o.z - f.z) < .5 && Math.abs(f.vx) > 2.5) { damage(o, f.thrown ? 2.4 : 1.2, true, Math.sign(f.vx), hero || { team: 0 }, { kn: 1 }); popText(V3(o.x, 2, o.z), f.thrown ? 'STRIKE!' : 'BONK!', '#7dff5a'); } }
     for (const q of props.slice()) if (Math.abs(q.x - f.x) < .6 && Math.abs(q.z - f.z) < .5 && Math.abs(f.vx) > 2) breakProp(q, Math.sign(f.vx)); }
   if (f.st === 'down') { f.vx *= Math.pow(f.flying && f.y > .05 ? .6 : .15, dt); if (f.y <= 0 && f.t > .1 && f.vy <= 0 && !f.landed) { f.landed = true; A.noise(.15, 'lowpass', 300, 1, .25); shake = Math.max(shake, .15); }
-    if (f.t > (f.dead ? 1.4 : f.team === 0 ? .9 : 1.1) && f.y <= 0) { f.landed = false; if (f.dead) return kill(f); f.st = 'getup'; f.t = 0; f.dur = .35; } }
+    if (f.t > (f.dead ? 1.4 : f.team === 0 ? .9 : 1.1) && f.y <= 0) { f.landed = false; if (f.dead) return kill(f); f.st = 'getup'; f.t = 0; f.dur = f.M ? .62 : .35; } }
   if (f.st === 'getup' && f.t >= f.dur) { f.st = 'idle'; f.t = 0; f.inv = f.team === 0 ? 1 : .5; }
   if (f.st === 'grabbed') { const g = f.grabber; if (!g || g.dead || g.st !== 'grab' && g.st !== 'knee') { f.st = 'hurt'; f.stun = .3; f.t = 0; f.grabber = null; } else { f.x = g.x + g.face * .62; f.z = g.z; f.y = 0; f.vx = f.vz = f.vy = 0; f.face = -g.face; return; } }
   f.vy -= GRAV * dt; f.y += f.vy * dt; if (f.y <= 0 && f.st === 'down' && f.vy < -4 && !f.bounced) { f.bounced = true; f.vy = -f.vy * .38; f.y = .01; FX.burst(V3(f.x, .1, f.z), 18, [[.8, .75, .7]], 2.4, .09, .5, 3); A.noise(.18, 'lowpass', 260, 1, .3); shake = Math.max(shake, .22); }
@@ -571,7 +610,7 @@ function showTitle() { surv = false; $('waveUI').hidden = true; state = 'title';
   $('pick').innerHTML = HEROES.map((h, i) => `<button class="pk" data-h="${i}" aria-pressed="${i === (S.hero || 0)}"><b>${h.n}</b><small>${h.d}</small><div class="st">${h.stat.map(x => `<span>${x}</span>`).join('')}</div></button>`).join('');
   let g = ''; for (let i = 0; i < STAGES.length; i++) { const un = unlocked(i), st = S.stars[i] || 0; g += `<button class="lb ${un ? '' : 'lock'}" data-i="${i}" ${un ? '' : 'disabled'} style="font-size:15px">${un ? STAGE_ICO[i] : '🔒'}<small>${un ? starsHTML(st) : ''}</small></button>`; } g += `<button class="lb surv" data-s="1" style="font-size:15px">♾️<small>${T('שרידות', 'Survival')}${S.surv ? ' · ' + S.surv : ''}</small></button>`; $('lgrid').innerHTML = g; $('tCoins').textContent = S.coins || 0;
   startStage(0, true); hero.x = camX - 1.2; hero.face = 1; titleDemo(); }
-function titleDemo() { const other = HEROES[1 - (S.hero || 0)]; const f = mkFighter({ team: 2, look: heroLook(other), x: camX + 1.2, z: 0, face: -1, hp: 1, maxhp: 1 }); f.demo = true; }
+function titleDemo() { const other = HEROES[1 - (S.hero || 0)]; const f = mkFighter({ team: 2, look: heroLook(other), mix: HERO_MIX[1 - (S.hero || 0)], x: camX + 1.2, z: 0, face: -1, hp: 1, maxhp: 1 }); f.demo = true; }
 $('pick').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; A.ac(); S.hero = +b.dataset.h; S.save(); A.tone(600, .06, 'triangle', .06); showTitle(); };
 $('lgrid').onclick = e => { const sb = e.target.closest('[data-s]'); if (sb) { A.ac(); startStage(0, false, true); return; } const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; A.ac(); startStage(+b.dataset.i); };
 function renderShop() { const u = U(), hi = S.hero || 0; $('shopCoins').textContent = S.coins || 0;
