@@ -86,6 +86,9 @@ body:not(.air) #bFlip,body:not(.air) #bGrab{opacity:.35}
 .who button{flex:none;min-width:86px;padding:0 12px;position:relative;font-size:14px}
 .who button em{position:absolute;top:-8px;inset-inline-end:-2px;font-style:normal;font-size:10px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ffcf3a,#f08a1a);padding:2px 6px;border-radius:999px;box-shadow:0 2px 0 #b8600a;direction:ltr}
 .who button.lk{opacity:.6}
+.mts.car{grid-template-columns:repeat(6,1fr);gap:5px}
+.mts.car button{padding:5px 1px 3px;font-size:13px;gap:0;border-radius:12px}.mts.car button i{font-size:17px}.mts.car button b{font-size:15px;line-height:1.1}.mts.car button small{font-size:10px;line-height:1}
+@media (orientation:portrait) and (max-height:820px){#title .logo{font-size:clamp(22px,6.6vw,40px)}.seg button{min-height:44px}.who button{height:44px}.tpan{gap:7px;padding:12px 9px 9px}.go2{height:54px;font-size:21px}#tHint{font-size:12px;margin:0}}
 /* ---- themed title (snow) ---- */
 html,body{overflow-x:hidden}#title{overflow-x:hidden;overflow-x:clip}.tpan{min-width:0;max-width:100%}
 #title{background:linear-gradient(180deg,rgba(8,30,80,0) 0%,rgba(8,30,80,0) 34%,rgba(10,40,100,.7) 52%,rgba(6,20,60,.95) 100%)}
