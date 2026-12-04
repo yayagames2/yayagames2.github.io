@@ -1,4 +1,5 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, isTouch, store, engine, studioEnv, std, shadowAll, cnv, ctex, particles, audio, toast, ICO, hubButtons, soundButton, qualityButton, starsHTML, cutie } from '../lib/kit.js';
+import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const S = store('mud-save', { stars: {}, best: {}, veh: 0, rider: 0, mode: 'race', track: 0, tut: 0, auto: 0 });
@@ -211,7 +212,7 @@ const sh2 = c => '#' + C(c).multiplyScalar(.45).getHexString();
 const world = new THREE.Group(); scene.add(world);
 const hemi = new THREE.HemisphereLight('#dff0ff', '#6a5a3a', .85); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff4e0', 2.6); sun.castShadow = renderer.shadowMap.enabled; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 140 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; scene.add(sun, sun.target);
-const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: C('#5aa8ff') }, b: { value: C('#dff0ff') } }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'uniform vec3 a; uniform vec3 b; varying vec3 vP; void main(){ float h = normalize(vP).y; gl_FragColor = vec4(mix(b, a, smoothstep(-.02, .45, h)), 1.); }' });
+const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: C('#5aa8ff') }, b: { value: C('#dff0ff') }, ...cloudUniforms('#ffffff', .85, .0012) }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: CLOUD_GLSL + 'uniform vec3 a; uniform vec3 b; varying vec3 vP; void main(){ vec3 d = normalize(vP); vec3 c = mix(b, a, smoothstep(-.02, .45, d.y)); gl_FragColor = vec4(cloudsAuto(c, d, a, b), 1.); }' });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 12), skyM); scene.add(sky);
 let TK = null; const SIZE = 320, SEG = 220, CELL = SIZE / SEG;
 function hillFn(tr) { const n = perlin(tr.seed); return (x, z) => tr.hill * (n(x / 70, z / 70) + n(x / 28 + 5, z / 28) * .35) + Math.max(0, Math.hypot(x, z) - 125) * .45; }

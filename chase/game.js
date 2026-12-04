@@ -2,6 +2,7 @@ import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, isTouch, store, engine, 
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carMerged } from '../lib/carkit.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const S = store('chase-save', { stars: {}, side: 'rob', lvl: { rob: 0, cop: 0 }, car: { rob: 0, cop: 0 }, tut: 0 });
 const E = engine(S, { fov: 62, far: 560, bloom: [.62, .55, .78], exposure: 1.25, vignette: .38, sat: 1.18 });
@@ -124,7 +125,31 @@ const hemi = new THREE.HemisphereLight('#5a6ac8', '#141018', 1.1); scene.add(hem
 const moonL = new THREE.DirectionalLight('#9ab0ff', .9); moonL.position.set(-60, 120, -80); moonL.castShadow = true; const SC = moonL.shadow.camera; SC.left = SC.bottom = -55; SC.right = SC.top = 55; SC.near = 10; SC.far = 300; moonL.shadow.mapSize.setScalar(S.q === 'ultra' ? 2048 : 1024); moonL.shadow.bias = -.0005; scene.add(moonL, moonL.target);
 const headL = new THREE.SpotLight('#fff0d0', 22, 50, .5, .7, 1.2); scene.add(headL, headL.target);
 const copL = [new THREE.PointLight('#ff2a2a', 0, 22, 1.4), new THREE.PointLight('#2a6aff', 0, 22, 1.4)]; copL.forEach(l => scene.add(l));
-buildCity();
+buildCity(); cityProps();
+
+/* ================= STREET PROPS – Kenney Racing Kit (CC0) ================= */
+async function cityProps() { try { const { M } = await import('./m/rk.js'); const LD = new GLTFLoader(), G0 = {};
+  await Promise.all(Object.keys(M).map(n => new Promise(res => { const bin = Uint8Array.from(atob(M[n]), c => c.charCodeAt(0)); LD.parse(bin.buffer, '', g => { const r0 = g.scene.children[0]; r0.position.set(0, 0, 0); g.scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g.scene), c = bb.getCenter(V3()); r0.position.set(-c.x, -bb.min.y, -c.z); g.scene.updateMatrixWorld(true); G0[n] = g.scene; res(); }, () => res()); })));
+  const R = rng(919), L = {}, put = (n, x, z, yaw, sc) => (L[n] = L[n] || []).push(new THREE.Matrix4().compose(V3(x, .3, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), yaw), V3(sc, sc, sc)));
+  const inst = (n, mats, tweak) => { const src = G0[n.split('#')[0]]; if (!src || !mats.length) return; src.traverse(m => { if (!m.isMesh) return; const mt = m.material.clone(); let geo = m.geometry; if (tweak && tweak(mt)) { geo = geo.clone(); const uv = geo.attributes.uv; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let i = 0; i < uv.count; i++) { u0 = Math.min(u0, uv.getX(i)); u1 = Math.max(u1, uv.getX(i)); v0 = Math.min(v0, uv.getY(i)); v1 = Math.max(v1, uv.getY(i)); } for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - u0) / (u1 - u0 || 1), (uv.getY(i) - v0) / (v1 - v0 || 1)); } const im = new THREE.InstancedMesh(geo, mt, mats.length); const t = new THREE.Matrix4(); mats.forEach((Mx, i) => { t.multiplyMatrices(Mx, m.matrixWorld); im.setMatrixAt(i, t); }); im.castShadow = true; im.receiveShadow = true; scene.add(im); }); };
+  const town = blocks.filter(b => !b.park);
+  // traffic lights on two corners of every city block, facing the crossing traffic
+  for (const b of town) { put('rk-lightRedDouble', b.x0 + 1.1, b.z0 + 3.2, -Math.PI / 2, 6.5); put('rk-lightRedDouble', b.x1 - 1.1, b.z1 - 3.2, Math.PI / 2, 6.5); }
+  // road works: white/red barriers + cones along the curb
+  for (let k = 0; k < 14; k++) { const b = town[Math.floor(R() * town.length)], sd = Math.floor(R() * 4), t = .3 + R() * .3; const along = sd < 2, len = (along ? b.x1 - b.x0 : b.z1 - b.z0);
+    for (let q = -2; q <= 2; q++) { const u = t * len + q * 2.05, e = .7; let x, z, yaw; if (sd === 0) { x = b.x0 + u; z = b.z0 + e; yaw = 0; } else if (sd === 1) { x = b.x0 + u; z = b.z1 - e; yaw = Math.PI; } else if (sd === 2) { x = b.x0 + e; z = b.z0 + u; yaw = -Math.PI / 2; } else { x = b.x1 - e; z = b.z0 + u; yaw = Math.PI / 2; }
+      if (Math.abs(q) === 2) put('rk-pylon', x, z, R() * 6, 7); else put(q === 0 ? 'rk-barrierRed' : 'rk-barrierWhite', x, z, yaw, 8); } }
+  // speed cameras watching the streets
+  for (let k = 0; k < 10; k++) { const b = town[Math.floor(R() * town.length)], sd = Math.floor(R() * 4), u = .5; const cx = lerp(b.x0, b.x1, u), cz = lerp(b.z0, b.z1, u);
+    if (sd === 0) put('rk-camera_exclusive', cx, b.z0 + .8, Math.PI, 8); else if (sd === 1) put('rk-camera_exclusive', cx, b.z1 - .8, 0, 8); else if (sd === 2) put('rk-camera_exclusive', b.x0 + .8, cz, -Math.PI / 2, 8); else put('rk-camera_exclusive', b.x1 - .8, cz, Math.PI / 2, 8); }
+  // lit billboards outside the city wall, facing in – original ads
+  const ADS = [['YA YA', 'SODA', '#ff2a8a', '#2a0a3a'], ['SIREN FM', '98.4', '#2af0ff', '#06142a'], ['TURBO', 'TIRES', '#ffd23a', '#2a1a06'], ['NIGHT', 'PIZZA 24/7', '#3aff8a', '#062a14']].map(([a, b2, c1, c2]) => { const c = cnv(512, 256), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 512, 256); g.addColorStop(0, c2); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 512, 256); x.strokeStyle = c1; x.lineWidth = 10; x.strokeRect(14, 14, 484, 228); x.fillStyle = c1; x.textAlign = 'center'; x.font = '900 92px system-ui'; x.fillText(a, 256, 128); x.fillStyle = '#fff'; x.font = '800 48px system-ui'; x.fillText(b2, 256, 200); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
+  const bb = ADS.map(() => []); let ai = 0; for (let k = -O + 26; k < O; k += 52) for (const [x, z, yaw] of [[k, EDGE + 12, Math.PI], [k, -EDGE - 12, 0], [EDGE + 12, k, -Math.PI / 2], [-EDGE - 12, k, Math.PI / 2]]) { if (R() < .35) continue; bb[ai++ % ADS.length].push([x, z, yaw]); }
+  for (const [k, n] of Object.entries(L)) inst(k, n, k.includes('light') ? (mt => { if (mt.name === 'red') { mt.emissive = C('#ff2a1a'); mt.emissiveIntensity = 2.2; } }) : null);
+  bb.forEach((list, i) => { L['b' + i] = list.map(([x, z, yaw]) => new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), yaw), V3(32, 32, 32)));
+    inst('rk-billboardLow', L['b' + i]); const src = G0['rk-billboardLow']; let tk = null; src.traverse(m => { if (m.isMesh && m.material.name === 'tankco') tk = m; }); if (!tk) return; const box = new THREE.Box3(), pa = tk.geometry.attributes.position, ix = tk.geometry.index, vv = V3(); for (let q = 0; q < (ix ? ix.count : pa.count); q++) box.expandByPoint(vv.fromBufferAttribute(pa, ix ? ix.getX(q) : q).applyMatrix4(tk.matrixWorld)); const sz = box.getSize(V3()), ct = box.getCenter(V3());
+    const pg = new THREE.PlaneGeometry(Math.max(sz.x, .3), Math.max(sz.y, .2)); pg.translate(ct.x, ct.y, box.max.z + .004); const am = new THREE.MeshBasicMaterial({ map: ADS[i] }); am.color.setScalar(1.6); const im = new THREE.InstancedMesh(pg, am, L['b' + i].length); L['b' + i].forEach((Mx, q) => im.setMatrixAt(q, Mx)); scene.add(im); });
+} catch (e) { console.warn('props', e); } }
 
 /* ================= CARS ================= */
 function geoBox(w, h, l, x, y, z, col, r = 0) { let g = r ? new RoundedBoxGeometry(w, h, l, 2, r) : new THREE.BoxGeometry(w, h, l); g = g.index ? g.toNonIndexed() : g; g.translate(x, y, z); g.deleteAttribute('uv'); const c = C(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }

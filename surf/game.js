@@ -1,4 +1,5 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, T, store, engine, std, cnv, ctex, particles, audio, toast, ICO, hubButtons, soundButton, qualityButton, mergeStatic } from '../lib/kit.js';
+import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
 loadClips();
@@ -25,10 +26,11 @@ const SPOTS = [
 let SP = SPOTS[0];
 
 /* ============ SKY ============ */
-const skyU = { a: { value: C('#2a86f0') }, b: { value: C('#cdeeff') }, sd: { value: V3(0, 1, 0) }, sc: { value: C('#fff') } };
+const CLU = cloudUniforms('#ffffff', .85, .001);
+const skyU = { a: { value: C('#2a86f0') }, b: { value: C('#cdeeff') }, sd: { value: V3(0, 1, 0) }, sc: { value: C('#fff') }, ...CLU };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: 'uniform vec3 a; uniform vec3 b; uniform vec3 sd; uniform vec3 sc; varying vec3 vD; void main(){ float t=clamp(vD.y*1.5,0.,1.); vec3 c=mix(b,a,pow(t,.65)); float s=max(dot(vD,sd),0.); c+=sc*(pow(s,900.)*9.+pow(s,60.)*.5+pow(s,6.)*.18); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  fragmentShader: CLOUD_GLSL + 'uniform vec3 a; uniform vec3 b; uniform vec3 sd; uniform vec3 sc; varying vec3 vD; void main(){ float t=clamp(vD.y*1.5,0.,1.); vec3 c=mix(b,a,pow(t,.65)); float s=max(dot(vD,sd),0.); c=clouds(c,vD); c+=sc*(pow(s,900.)*9.+pow(s,60.)*.5+pow(s,6.)*.18); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
 sky.renderOrder = -1; scene.add(sky);
 const stars = (() => { const n = 700, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, e = Math.asin(Math.random() * .95 + .03); p[i * 3] = Math.cos(e) * Math.cos(a) * 1500; p[i * 3 + 1] = Math.sin(e) * 1500; p[i * 3 + 2] = Math.cos(e) * Math.sin(a) * 1500; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: .9 })); m.visible = false; m.renderOrder = -1; scene.add(m); return m; })();
 const rain = (() => { const n = 900, p = new Float32Array(n * 6); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3).setUsage(THREE.DynamicDrawUsage)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#d4dde8', transparent: true, opacity: .5, fog: false })); m.frustumCulled = false; m.visible = false; scene.add(m); m.userData.d = Array.from({ length: n }, () => [rnd(-25, 25), rnd(0, 22), rnd(-25, 25)]); return m; })();
@@ -287,7 +289,7 @@ const sf = { x: 0, z: 0, y: 0, pv: 0, xl: 6, s: .5, ts: .5, E: 4, vs: 0, air: fa
 const _p0 = V3(), _p1 = V3(), _n = V3(), _tx = V3(), _tp = V3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 function setSpot(i) { spotI = i; SP = SPOTS[i]; skyU.a.value.set(SP.skyA); skyU.b.value.set(SP.skyB); const sd = V3(...SP.sunD).normalize(); skyU.sd.value.copy(sd); skyU.sc.value.set(SP.sun);
   WU.uDeep.value.set(SP.deep); WU.uShallow.value.set(SP.shallow); WU.uSky.value.set(SP.skyA); WU.uHor.value.set(SP.skyB); WU.uSun.value.set(SP.sun); WU.uSunDir.value.copy(sd); WU.uSunDir.value.x *= MIR; WU.uFog.value.set(SP.fog);
-  sun.color.set(SP.sun); hemi.color.set(SP.hemi[0]); hemi.groundColor.set(SP.hemi[1]); renderer.setClearColor(SP.fog); W.H = SP.H; const wx = SP.wx || ''; stars.visible = wx === 'night'; rain.visible = wx === 'storm'; sun.intensity = wx === 'night' ? 1.5 : wx === 'storm' ? 1.3 : 2.6; hemi.intensity = wx === 'night' ? 1.05 : 1.1; clouds.children.forEach(c => { c.material.color.set(wx === 'storm' ? '#7a828c' : wx === 'night' ? '#3a4668' : '#ffffff'); c.material.opacity = wx === 'storm' ? .95 : .85; }); WX.next = 5; if (wx === 'storm') A.loopOn && A.loopOn('rain', 'highpass', 1800, .4, .035); else A.loopOff && A.loopOff('rain'); }
+  sun.color.set(SP.sun); hemi.color.set(SP.hemi[0]); hemi.groundColor.set(SP.hemi[1]); renderer.setClearColor(SP.fog); W.H = SP.H; const wx = SP.wx || ''; setClouds(CLU, wx === 'storm' ? '#8a929c' : wx === 'night' ? '#2a3658' : SP.skyB === '#ffb27a' ? '#ffd0b0' : '#ffffff', wx === 'storm' ? 1 : wx === 'night' ? .45 : .85); stars.visible = wx === 'night'; rain.visible = wx === 'storm'; sun.intensity = wx === 'night' ? 1.5 : wx === 'storm' ? 1.3 : 2.6; hemi.intensity = wx === 'night' ? 1.05 : 1.1; clouds.children.forEach(c => { c.material.color.set(wx === 'storm' ? '#7a828c' : wx === 'night' ? '#3a4668' : '#ffffff'); c.material.opacity = wx === 'storm' ? .95 : .85; }); WX.next = 5; if (wx === 'storm') A.loopOn && A.loopOn('rain', 'highpass', 1800, .4, .035); else A.loopOff && A.loopOff('rain'); }
 
 /* --- the lineup: waves roll in, you choose one and paddle for it --- */
 const SIZES = [{ k: .85, n: T('גל קטן', 'Small wave'), e: '🌊' }, { k: 1.1, n: T('גל בינוני', 'Medium wave'), e: '🌊🌊' }, { k: 1.4, n: T('גל גדול!', 'Big wave!'), e: '🌊🌊🌊' }];

@@ -1,4 +1,5 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, isTouch, store, engine, studioEnv, std, shadowAll, cnv, ctex, particles, audio, toast, ICO, hubButtons, soundButton, qualityButton, cutie } from '../lib/kit.js';
+import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { makeBoard } from '../lib/ranks.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -65,7 +66,7 @@ const zoneAt = z => Math.floor(Math.max(0, -z) / ZL) % ZONES.length;
 
 /* ================= WORLD ================= */
 scene.fog = new THREE.Fog('#cfe6ff', 70, 240); renderer.setClearColor('#cfe6ff');
-const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: C('#3f9cff') }, b: { value: C('#e4f4ff') } }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'uniform vec3 a; uniform vec3 b; varying vec3 vP; void main(){ float h = normalize(vP).y; gl_FragColor = vec4(mix(b, a, smoothstep(-.02, .55, h)), 1.); }' });
+const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: C('#3f9cff') }, b: { value: C('#e4f4ff') }, ...cloudUniforms('#ffffff', .85, .0012) }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: CLOUD_GLSL + 'uniform vec3 a; uniform vec3 b; varying vec3 vP; void main(){ vec3 d = normalize(vP); vec3 c = mix(b, a, smoothstep(-.02, .55, d.y)); gl_FragColor = vec4(cloudsAuto(c, d, a, b), 1.); }' });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), skyM); scene.add(sky);
 const hemi = new THREE.HemisphereLight('#ffffff', '#8a7a6a', .95); scene.add(hemi); const sun = new THREE.DirectionalLight('#fff4e0', 2.5); sun.castShadow = renderer.shadowMap.enabled; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 14, bottom: -12, near: 1, far: 60 }); sun.shadow.bias = -.0005; scene.add(sun, sun.target);
 // clouds that travel with the camera

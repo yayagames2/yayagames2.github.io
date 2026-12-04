@@ -1,4 +1,5 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, std, cnv, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch } from '../lib/kit.js';
+import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU, clipLen, UPPER } from '../lib/mixclips.js';
@@ -32,11 +33,12 @@ function hAt(x, z) { const c = cxAt(z); let h = -z * M.slope + M.bump * (Math.si
   const d = Math.abs(x - c) - M.W / 2; if (d > 0) h += d * d * .026 + d * .25; return h; }
 
 /* ================= SKY / LIGHT ================= */
-const skyU = { a: { value: C('#3a8ae8') }, b: { value: C('#d8f0ff') }, m: { value: C('#8abef4') }, hasM: { value: 0 }, sd: { value: V3(.5, .6, .45).normalize() }, sc: { value: C('#fff6e0') }, night: { value: 0 }, t: { value: 0 } };
+const CLU = cloudUniforms('#ffffff', .8, .001);
+const skyU = { ...CLU, a: { value: C('#3a8ae8') }, b: { value: C('#d8f0ff') }, m: { value: C('#8abef4') }, hasM: { value: 0 }, sd: { value: V3(.5, .6, .45).normalize() }, sc: { value: C('#fff6e0') }, night: { value: 0 }, t: { value: 0 } };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 vD; void main(){ vD=normalize(position); vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=p.xyww; }',
-  fragmentShader: `uniform vec3 a,b,m,sd,sc; uniform float night,t,hasM; varying vec3 vD; float hs(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
-  void main(){ float y=clamp(vD.y,0.,1.); vec3 c=mix(b,a,pow(y,.6)); if(hasM>.5){ c = y<.22 ? mix(b,m,smoothstep(0.,.22,y)) : mix(m,a,pow((y-.22)/.78,.75)); } float s=max(dot(vD,sd),0.); c+=sc*(pow(s,900.)*8.+pow(s,14.)*.3*(1.-night*.6));
+  fragmentShader: CLOUD_GLSL + `uniform vec3 a,b,m,sd,sc; uniform float night,t,hasM; varying vec3 vD; float hs(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
+  void main(){ float y=clamp(vD.y,0.,1.); vec3 c=mix(b,a,pow(y,.6)); if(hasM>.5){ c = y<.22 ? mix(b,m,smoothstep(0.,.22,y)) : mix(m,a,pow((y-.22)/.78,.75)); } float s=max(dot(vD,sd),0.); c=mix(clouds(c,vD),c,night*.75); c+=sc*(pow(s,900.)*8.+pow(s,14.)*.3*(1.-night*.6));
    if(night>.5){ vec3 q=floor(vD*260.); float st=step(.996,hs(q))*smoothstep(.02,.3,vD.y); c+=vec3(st)*(.6+.4*sin(t*3.+hs(q)*40.));
      float au=smoothstep(.12,.3,vD.y)*smoothstep(.62,.32,vD.y)*(.5+.5*sin(vD.x*9.+t*.4+sin(vD.z*7.+t*.3)*2.)); c+=vec3(.15,.9,.55)*au*.35+vec3(.5,.2,.8)*au*au*.2; }
    gl_FragColor=vec4(c,1.); }` }));

@@ -1,4 +1,5 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch } from '../lib/kit.js';
+import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
@@ -62,13 +63,14 @@ const RIM_MAT = { stone: std('#8a9488', { roughness: .8 }), ice: std('#e6f6ff', 
 const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
 
 /* ================= SKY / LIGHT / FOG ================= */
-const skyU = { a: { value: C('#2f8ef0') }, b: { value: C('#d8f2ff') }, sd: { value: V3(.4, .8, .3).normalize() }, sc: { value: C('#fff1d2') }, st: { value: 0 }, uT: { value: 0 } };
+const CLU = cloudUniforms('#ffffff', .85, .0012);
+const skyU = { ...CLU, a: { value: C('#2f8ef0') }, b: { value: C('#d8f2ff') }, sd: { value: V3(.4, .8, .3).normalize() }, sc: { value: C('#fff1d2') }, st: { value: 0 }, uT: { value: 0 } };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform vec3 a,b,sd,sc; uniform float st,uT; varying vec3 vD; float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
+  fragmentShader: CLOUD_GLSL + `uniform vec3 a,b,sd,sc; uniform float st,uT; varying vec3 vD; float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
   void main(){ float t=clamp(vD.y*1.5+.08,0.,1.); vec3 c=mix(b,a,pow(t,.65)); float s=max(dot(vD,sd),0.); c+=sc*(pow(s,700.)*8.+pow(s,14.)*.45);
    vec3 q=floor(vD*260.); float st0=step(.9965,h(q))*st*smoothstep(.0,.3,vD.y)*(.6+.4*sin(uT*3.+h(q+1.)*30.)); c+=vec3(st0);
-   float cl=sin(vD.x*9.+uT*.02)*sin(vD.z*7.-vD.y*4.)*.5+.5; c=mix(c,mix(c,vec3(1.),.35),smoothstep(.65,.95,cl)*smoothstep(.0,.25,vD.y)*smoothstep(.6,.2,vD.y)*(1.-st)); gl_FragColor=vec4(c,1.); }` }));
+   float cl=sin(vD.x*9.+uT*.02)*sin(vD.z*7.-vD.y*4.)*.5+.5; c=mix(c,clouds(c,vD),1.-st); gl_FragColor=vec4(c,1.); }` }));
 sky.renderOrder = -1; scene.add(sky);
 const hemi = new THREE.HemisphereLight('#cfeeff', '#3a5a2a', 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d2', 3); sun.castShadow = true; sun.shadow.mapSize.set(S.q === 'ultra' ? 2048 : 1024, S.q === 'ultra' ? 2048 : 1024);
