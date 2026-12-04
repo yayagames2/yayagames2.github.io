@@ -43,6 +43,7 @@ body{color:#1c2a4a}
 .hc{max-height:86vh;overflow-y:auto}
 #over .stat div{background:#f2f7ff}
 #cd{position:fixed;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none;font-size:110px;font-weight:900;color:#fff;-webkit-text-stroke:4px #1c3a6a;text-shadow:0 8px 0 #1c3a6a}
+@media (orientation:landscape) and (max-height:620px){#title:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:18px;row-gap:6px;align-content:center;padding:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));overflow-y:auto}#title>.logo{grid-column:1;grid-row:1;margin:0!important}#title>.sub{grid-column:1;grid-row:2;margin:0}#title>.stat{grid-column:1;grid-row:3;margin:0;justify-self:center}#title>.big{grid-column:1;grid-row:4;justify-self:center;margin:0}#title>.chips{grid-column:1;grid-row:5;justify-self:center}#title>.mlist{grid-column:2;grid-row:1/6;align-self:center;margin:0}#title>#homeT{position:absolute}}
 </style>
 </head>
 <body>

@@ -38,6 +38,7 @@ body{background:#0a1a10;overflow:hidden;color:#fff;-webkit-user-select:none;user
 #playBtn{margin-top:16px;height:62px;font-size:22px;padding:0 44px}
 #endS .card{text-align:center}
 body.two #hud{top:calc(50% - 22px);opacity:.9}body.two .sb span{padding:3px 8px;font-size:15px}body.two #menuBtn{top:calc(50% - 21px);inset-inline-start:auto;inset-inline-end:8px;width:40px;height:40px}
+@media (orientation:landscape) and (max-height:620px){#title:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-auto-flow:row dense;column-gap:20px;row-gap:6px;align-content:center;justify-items:stretch;padding:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));overflow-y:auto}#title>.logo{grid-column:1;grid-row:span 2;margin:0!important;align-self:center}#title>.sub{grid-column:1;margin:0;font-size:13px;max-width:none!important}#title>#playBtn,#title>.chips{grid-column:1;justify-self:center}#title>.box{grid-column:2;margin:0;padding:6px 10px}#title>.box h4{margin:0 0 3px;font-size:12px}#title>.box .seg button{min-height:0;height:30px;padding:0 6px;font-size:12px}#title>.box .seg.pit button{height:34px;font-size:10px;line-height:1.05}#title>.box .seg.pit button br{display:none}#title>#homeT{position:absolute}}
 </style>
 </head>
 <body>

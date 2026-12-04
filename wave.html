@@ -53,6 +53,7 @@ body{color:#fff;background:#06223a}
 #bGas{width:84px;height:118px;border-radius:26px!important;background:linear-gradient(180deg,#7aff5a,#22b81a);font-size:30px}
 #bBrk{width:66px;height:66px;background:radial-gradient(circle at 35% 30%,#ff8a7a,#d8241a);font-size:22px}
 #bTrk{width:62px;height:62px;background:radial-gradient(circle at 35% 30%,#ffe38a,#f0a014);font-size:26px;position:absolute;bottom:128px;right:10px;opacity:.4;transition:opacity .15s}
+#bJmp{width:62px;height:62px;background:radial-gradient(circle at 35% 30%,#8ae8ff,#1a8ad8);font-size:24px;position:absolute;bottom:128px;right:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}#bJmp small,#bGas small{font-size:10px;font-weight:900;margin-top:2px}#bGas{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 #bTrk.live{opacity:1;animation:tg .5s ease-in-out infinite alternate}@keyframes tg{to{box-shadow:0 0 0 6px rgba(255,220,80,.4),0 0 24px #ffd23a}}
 #bUse{position:fixed;z-index:6;right:max(18px,env(safe-area-inset-right));bottom:max(150px,calc(env(safe-area-inset-bottom) + 142px));width:74px;height:74px;border-radius:22px;font-size:34px;background:rgba(6,20,34,.6);border:3px solid rgba(255,255,255,.4);box-shadow:0 5px 0 rgba(0,0,0,.35);touch-action:none;color:#fff;opacity:.55}
 #bUse.live{opacity:1;background:linear-gradient(180deg,#b87aff,#6a2ad8);border-color:#fff;animation:tg .5s ease-in-out infinite alternate}
@@ -129,7 +130,7 @@ html[dir=rtl] .ttop{inset-inline-end:auto;left:12px}html[dir=rtl] .setPop{inset-
 <div class="cd" id="cd"></div>
 <div id="tpad" hidden></div>
 <div class="ctl" id="cL" hidden><button class="st" id="bL">◀</button><button class="st" id="bR">▶</button></div>
-<div class="ctl" id="cR" hidden><button id="bBrk">⏪</button><button id="bGas">⏩</button><button id="bTrk">🚀</button></div>
+<div class="ctl" id="cR" hidden><button id="bBrk">⏪</button><button id="bGas">⏩</button><button id="bTrk">🚀</button><button id="bJmp">🌊</button></div>
 <div id="toast"></div>
 <section class="scr" id="title" hidden>
   <button class="rb homeT" id="homeT" hidden></button>
