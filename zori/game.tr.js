@@ -63,7 +63,7 @@ const THEMES = {
 /* segment scripts: each level is built from these pieces */
 const LEVELS = [
   { th: 'sunrise', seed: 11, sway: .02, segs: ['start', 'ground:10', 'branches:3', 'ground:8', 'vines:2', 'ground:8', 'check', 'branches:4', 'vines:3', 'bounce:1', 'check', 'ground:6', 'branches:4', 'vines:3', 'bounce:1', 'ground:5', 'vines:2', 'ground:6', 'end'],
-    tips: [[6, isTouch ? 'Koşmak için joystick'i oynat' : 'Oklar / WASD – koş'], [20, isTouch ? 'Dallar arasında zıplamak için "Zıpla"ya bas' : 'Boşluk – zıpla'], [50, 'Tutunmak için sarmaşığa zıpla!'], [56, 'Bırakmak için tekrar zıpla – ileri sallanırken'], [100, 'Zıplatan mantar – kendini yükseğe fırlat!']] },
+    tips: [[6, isTouch ? 'Koşmak için joystick’i oynat' : 'Oklar / WASD – koş'], [20, isTouch ? 'Dallar arasında zıplamak için "Zıpla"ya bas' : 'Boşluk – zıpla'], [50, 'Tutunmak için sarmaşığa zıpla!'], [56, 'Bırakmak için tekrar zıpla – ileri sallanırken'], [100, 'Zıplatan mantar – kendini yükseğe fırlat!']] },
   { th: 'river', seed: 22, sway: .025, segs: ['start', 'ground:8', 'logs:3', 'ground:6', 'vines:3', 'snake:10', 'check', 'logs:4', 'zigzag:4', 'vines:3', 'check', 'logs:3', 'vines:3', 'zigzag:3', 'snake:10', 'ground:6', 'end'],
     tips: [[16, 'Sallar hareket ediyor – zıplama zamanını iyi ayarla'], [62, 'Yılan! Üstüne bas ya da taş at'], [100, 'Zikzak dallar – sola ve sağa zıpla']] },
   { th: 'falls', seed: 33, sway: .018, segs: ['start', 'ground:8', 'pillars:5', 'vines:4', 'check', 'ground:6', 'zip:34', 'crumble:4', 'vinesX:3', 'check', 'pillars:4', 'vines:3', 'zip:26', 'vinesX:3', 'ground:6', 'end'],
@@ -1024,7 +1024,7 @@ function levelDone() {
   const k = curLevel + 1, prev = SAVE.stars[k] || 0; SAVE.stars[k] = Math.max(prev, stars); SAVE.unlocked = Math.max(SAVE.unlocked, Math.min(LEVELS.length, k + 1)); save();
   $('doneT').textContent = curLevel === LEVELS.length - 1 ? '🏆 Yolculuğu bitirdin!' : 'Seviye ' + k + ' tamamlandı!';
   $('dF').textContent = P.fruit + '/' + W.fruitTotal; $('dL').textContent = P.letters + '/4'; $('dT').textContent = Math.floor(P.time / 60) + ':' + String(Math.floor(P.time % 60)).padStart(2, '0');
-  $('dHint').textContent = stars < 3 ? (P.letters < 4 ? '⭐ Ekstra yıldız için 4 harfin hepsini topla' : '') + (fr < .7 ? (P.letters < 4 ? ' · ' : '') + '⭐ Ekstra yıldız için meyvelerin %70'ini topla' : '') : 'Mükemmel! 3 yıldız';
+  $('dHint').textContent = stars < 3 ? (P.letters < 4 ? '⭐ Ekstra yıldız için 4 harfin hepsini topla' : '') + (fr < .7 ? (P.letters < 4 ? ' · ' : '') + '⭐ Ekstra yıldız için meyvelerin %70’ini topla' : '') : 'Mükemmel! 3 yıldız';
   $('nextBtn').hidden = curLevel >= LEVELS.length - 1;
   const st = [...$('doneS').children]; st.forEach(s => s.classList.remove('on')); st.forEach((s, i) => { if (i < stars) setTimeout(() => { s.classList.add('on'); tone(700 + i * 200, .2, 'triangle', .12); }, 400 + i * 350); });
   showScreens();

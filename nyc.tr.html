@@ -231,7 +231,7 @@ input[type=range]{flex:1;accent-color:var(--hg)}
     </div>
     <div id="pFile" class="pane" role="tabpanel" hidden>
       <div class="row"><label class="chip" for="inGlb">GLB dosyası yükle</label><input id="inGlb" type="file" accept=".glb,model/gltf-binary" hidden><button id="bProc" class="chip" type="button" hidden>Tasarladığın kahramana dön</button></div>
-      <p class="note" id="glbNote">Hazır bir GLB karakter yükleyebilirsin (örn. Mixamo veya Sketchfab'den). Yürüme ve koşma animasyonları varsa kullanılır.</p>
+      <p class="note" id="glbNote">Hazır bir GLB karakter yükleyebilirsin (örn. Mixamo veya Sketchfab’den). Yürüme ve koşma animasyonları varsa kullanılır.</p>
     </div>
     <div class="diffrow"><span class="lbl">Zorluk</span><div class="row" id="rDiff"></div></div>
     <div class="cta"><button id="bRand" class="dice" type="button" aria-label="Sürpriz" title="Sürpriz">🎲</button><button id="bGo" class="launch" type="button">Şehre ›</button></div>
@@ -291,7 +291,7 @@ input[type=range]{flex:1;accent-color:var(--hg)}
 <div id="shop" class="overlay" dir="ltr" hidden>
   <div class="card wide">
     <h2>Geliştirmeler</h2>
-    <div class="en">Sahip olduğun: <b id="shopEn">0</b> ⚡ enerji · çekirdekler, görevler, dronlar ve boss'lardan kazanılır</div>
+    <div class="en">Sahip olduğun: <b id="shopEn">0</b> ⚡ enerji · çekirdekler, görevler, dronlar ve boss’lardan kazanılır</div>
     <div id="shopList"></div>
     <button id="bShopBack" class="btn" type="button">Geri</button>
   </div>
@@ -1428,7 +1428,7 @@ function damageBoss(b,n){
     prog.bosses.push(bosses.indexOf(b)); prog.energy+=50; prog.coins+=20; prog.starTotal+=2; setCP(true); saveProg(); checkUnlocks(); shake(1.4); sfx.explode();
     burst(b.g.position.x,b.g.position.y+b.cy,b.g.position.z,boomMat,44,24); tone(200,40,.9,.3);
     toast(b.name+' yenildi',2600);
-    if(bossKills>=bosses.length) setTimeout(()=>toast('Tüm boss'lar yenildi. Şehir senin',4200),2800);
+    if(bossKills>=bosses.length) setTimeout(()=>toast('Tüm boss’lar yenildi. Şehir senin',4200),2800);
   }
 }
 function updateBosses(dt){
@@ -2276,7 +2276,7 @@ function missionTarget(){
 function checkUnlocks(){
   SPECIAL.forEach(sp=>{
     if(prog.starTotal>=sp.stars && !prog.unl.includes(sp.kind)){
-      prog.unl.push(sp.kind); setTimeout(()=>toast('Yeni kostüm açıldı: '+sp.name+'! (Kahramanı düzenle'de)',3200),1600);
+      prog.unl.push(sp.kind); setTimeout(()=>toast('Yeni kostüm açıldı: '+sp.name+'! (Kahramanı düzenle’de)',3200),1600);
     }
   });
   saveProg();
@@ -2388,7 +2388,7 @@ function drawMiniExtra(k,range){
 
 /* ---------- tutorial ---------- */
 const TUT=[
-  {k:'move',t:'Kahramanı hareket ettir',d:isTouch?'Soldaki joystick'i sürükle':'WASD ya da ok tuşları'},
+  {k:'move',t:'Kahramanı hareket ettir',d:isTouch?'Soldaki joystick’i sürükle':'WASD ya da ok tuşları'},
   {k:'jump',t:'Zıpla',d:isTouch?'"Zıpla"ya bas':'Boşluk tuşu'},
   {k:'swing',t:'Sallan',d:isTouch?'Yüksek bir binaya dön ve "Sallan"ı basılı tut':'Yüksek bir binaya dön ve farenin sol tuşunu basılı tut'},
   {k:'shoot',t:'Ateş et',d:isTouch?'"Ateş"e bas':'Sağ tık ya da Q'},
@@ -3074,9 +3074,9 @@ function startGame(){
   const HH=cfg.hero||'tether';
   $('bSwing').textContent=HH==='storm'?'Uç':HH==='titan'?'Süper zıplama':'Sallan';
   $('bAtk').textContent=HH==='storm'?'Şimşek':HH==='titan'?'Kaya':'Ateş';
-  const pw={tether:isTouch?'Bir binaya dönükken "Sallan"ı basılı tut':'Sallanmak için bir binaya dönükken sol tuşu ya da E'yi basılı tut',
-    storm:isTouch?'Uçmak için "Uç"u basılı tut ve joystick'i oynat · uçarken "Zıpla" yükseltir':'Uçmak için sol tuşu ya da E'yi basılı tut · uçarken Boşluk: yüksel',
-    titan:isTouch?'Şarj etmek için "Süper zıplama"yı basılı tut, sıçramak için bırak':'Şarj etmek için sol tuşu ya da E'yi basılı tut, sıçramak için bırak'}[HH];
+  const pw={tether:isTouch?'Bir binaya dönükken "Sallan"ı basılı tut':'Sallanmak için bir binaya dönükken sol tuşu ya da E’yi basılı tut',
+    storm:isTouch?'Uçmak için "Uç"u basılı tut ve joystick’i oynat · uçarken "Zıpla" yükseltir':'Uçmak için sol tuşu ya da E’yi basılı tut · uçarken Boşluk: yüksel',
+    titan:isTouch?'Şarj etmek için "Süper zıplama"yı basılı tut, sıçramak için bırak':'Şarj etmek için sol tuşu ya da E’yi basılı tut, sıçramak için bırak'}[HH];
   hint.textContent=(isTouch?'Joystick: hareket · sağda sürükle: kamera · ':'WASD: hareket · Boşluk: zıpla · Shift: koş · ')+pw+' · Tırmanmak için duvara doğru it · '+(isTouch?'Bir araba ya da motosikletin yanında "Bin"e bas':'G: Bir arabaya ya da motosiklete bin');
   hint.textContent+=isTouch?' · Düğmelerle ateş et, atıl ve patlat · görevler haritada yeşille işaretli':' · Ateş: sağ tık ya da Q · Atılma: C · Patlama: V · görevler haritada yeşille işaretli';
   clearTimeout(hintTimer); hintTimer=setTimeout(()=>{ hint.style.opacity=0; },18000);
