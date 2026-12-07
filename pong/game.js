@@ -93,7 +93,42 @@ const crowd = (() => { const n = S.q === 'low' ? 160 : 420; const body = new THR
   for (const [x0, z0, w, ry, rows] of [[0, -7, 12, 0, 5], [-6.2, 0, 13, Math.PI / 2, 4], [6.2, 0, 13, -Math.PI / 2, 4]]) { for (let r = 0; r < rows; r++) { const st = new THREE.Mesh(new THREE.BoxGeometry(w, .4, .9), tier); const off = r * .9; const dx = Math.sin(ry) * -off, dz = Math.cos(ry) * -off; st.position.set(x0 + dx, .2 + r * .4, z0 + dz); st.rotation.y = ry; scene.add(st);
       for (let k = 0; k < w / .55 && i < n; k++) { if (Math.random() < .12) continue; const u = -w / 2 + .3 + k * .55 + rnd(-.08, .08); const x = x0 + Math.cos(ry) * u + dx, z = z0 - Math.sin(ry) * u + dz, y = .4 + r * .4 + .38; base.push([x, y, z, ry, rnd(0, 6)]); d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.updateMatrix(); body.setMatrixAt(i, d.matrix); body.setColorAt(i, C(pick(shirts)).multiplyScalar(.55)); d.position.y += .4; d.updateMatrix(); head.setMatrixAt(i, d.matrix); head.setColorAt(i, C(pick(skins)).multiplyScalar(.75)); i++; } } }
   body.count = head.count = i; scene.add(body, head); return { body, head, base, cheer: 0 }; })();
-function crowdTick(t, dt) { const c = crowd; c.cheer = Math.max(0, c.cheer - dt * .5); if (S.q === 'low' && c.cheer <= 0) return; const d = new THREE.Object3D(); for (let i = 0; i < c.base.length; i++) { const [x, y, z, ry, ph] = c.base[i]; const j = c.cheer > 0 ? Math.max(0, Math.sin(t * 9 + ph * 3)) * .22 * Math.min(1, c.cheer) : Math.sin(t * 1.3 + ph) * .012; d.position.set(x, y + j, z); d.rotation.set(0, ry, 0); d.updateMatrix(); c.body.setMatrixAt(i, d.matrix); d.position.y += .4; d.updateMatrix(); c.head.setMatrixAt(i, d.matrix); } c.body.instanceMatrix.needsUpdate = c.head.instanceMatrix.needsUpdate = true; }
+/* ================= CHARACTER KIT: face portraits + a sprite crowd of our Mixamo friends ================= */
+const KIT_FILES = ['remy', 'luna', 'kai', 'rio', 'zori', 'aj', 'nia', 'ty'];
+const KIT_FR = [['cheer', .02], ['cheer', .06], ['cheer', .2], ['cheer', .38], ['cheer', .56], ['cheer', .74], ['wave', .3], ['wave', .7]]; // 0-1 calm, 2-5 cheer, 6-7 wave
+const KIT = { por: {}, ready: false, cols: 16, cw: 128, ch: 256 };
+const KIT_P = (async () => { try { await loadClips(); const srcs = await Promise.all(KIT_FILES.map(f => loadMix('lib/chars/' + f + '.glb')));
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#7a7a9a', 2.6)); const dl = new THREE.DirectionalLight('#ffffff', 2.4); dl.position.set(1.2, 3, 4); sc.add(dl); const dl2 = new THREE.DirectionalLight('#ffd8b0', .9); dl2.position.set(-2, 1, 2); sc.add(dl2);
+  const cam = new THREE.OrthographicCamera(-.5, .5, 1.95, -.05, .1, 20); cam.position.set(0, 0, 5); const pc = new THREE.OrthographicCamera(-.19, .19, 1.82, 1.44, .1, 20); pc.position.set(0, 0, 5);
+  const W = KIT.cols * KIT.cw, H = Math.ceil(KIT_FILES.length * KIT_FR.length / KIT.cols) * KIT.ch; const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); const prt = new THREE.WebGLRenderTarget(256, 256, { samples: 4 });
+  const prev = renderer.getRenderTarget(), pac = renderer.autoClear, pcc = new THREE.Color(); renderer.getClearColor(pcc); const pca = renderer.getClearAlpha(), ptm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.autoClear = false; const px = new Uint8Array(256 * 256 * 4);
+  KIT_FILES.forEach((f, ci) => { const src = srcs[ci]; if (!src) return; const Mx = new MixRig(src, 1.74); sc.add(Mx.holder); Mx.holder.updateMatrixWorld(true);
+    KIT_FR.forEach(([clip, u], fi) => { clipLayer(Mx, clip, u, 1); Mx.apply(); Mx.holder.updateMatrixWorld(true); const cell = ci * KIT_FR.length + fi, col = cell % KIT.cols, row = Math.floor(cell / KIT.cols); rt.viewport.set(col * KIT.cw, row * KIT.ch, KIT.cw, KIT.ch); rt.scissor.copy(rt.viewport); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(sc, cam); });
+    // face portrait (calm pose)
+    clipLayer(Mx, 'cheer', .02, 1); Mx.apply(); Mx.holder.updateMatrixWorld(true); { const hp = V3(); (Mx.B.Head || Mx.B.Neck).getWorldPosition(hp); const ht = Mx.B.HeadTop_End ? Mx.B.HeadTop_End.getWorldPosition(V3()).y : hp.y + .2; const cy = (hp.y + ht) / 2 - .01, hh = Math.max(.17, (ht - hp.y) * .95); pc.left = hp.x - hh; pc.right = hp.x + hh; pc.top = cy + hh; pc.bottom = cy - hh; pc.updateProjectionMatrix(); } renderer.setRenderTarget(prt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, pc); renderer.readRenderTargetPixels(prt, 0, 0, 256, 256, px);
+    const cv = cnv(256, 256), g = cv.getContext('2d'), id = g.createImageData(256, 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const s = ((255 - y) * 256 + x) * 4, d = (y * 256 + x) * 4; for (let k = 0; k < 4; k++) id.data[d + k] = px[s + k]; } g.putImageData(id, 0, 0); KIT.por[f] = cv.toDataURL('image/png');
+    sc.remove(Mx.holder); });
+  rt.scissorTest = false; renderer.setRenderTarget(prev); renderer.autoClear = pac; renderer.setClearColor(pcc, pca); renderer.toneMapping = ptm; prt.dispose();
+  KIT.tex = rt.texture; KIT.rows = H / KIT.ch; KIT.ready = true; buildSpriteCrowd(); } catch (e) { console.warn('kit', e); } })();
+function buildSpriteCrowd() { const b = crowd.base, n = b.length; const geo = new THREE.InstancedBufferGeometry(); const pl = new THREE.PlaneGeometry(1, 2); pl.translate(0, .95, 0); geo.index = pl.index; geo.setAttribute('position', pl.attributes.position); geo.setAttribute('uv', pl.attributes.uv);
+  const P = new Float32Array(n * 3), D = new Float32Array(n * 4); const nv = KIT_FILES.length; for (let i = 0; i < n; i++) { const [x, y, z, ry, ph] = b[i]; P.set([x, y - .38, z], i * 3); D.set([Math.floor(Math.random() * nv), ph, Math.random() < .35 ? 0 : Math.random(), Math.random()], i * 4); }
+  geo.setAttribute('iPos', new THREE.InstancedBufferAttribute(P, 3)); geo.setAttribute('iDat', new THREE.InstancedBufferAttribute(D, 4)); geo.instanceCount = n;
+  const mat = new THREE.ShaderMaterial({ transparent: false, uniforms: { map: { value: KIT.tex }, uT: { value: 0 }, uCheer: { value: 0 }, uGrid: { value: new THREE.Vector3(KIT.cols, KIT.rows, KIT_FR.length) }, uBr: { value: 1.05 } },
+    vertexShader: `attribute vec3 iPos; attribute vec4 iDat; uniform float uT, uCheer; uniform vec3 uGrid; varying vec2 vUv; varying float vHue, vShade;
+      void main() { float ph = iDat.y; float cheer = step(iDat.w * .92, uCheer); float fr; if (cheer > .5) fr = 2. + floor(mod(uT * 7. + ph * 4., 4.)); else if (iDat.w > .93) fr = 6. + floor(mod(uT * 2.2 + ph, 2.)); else fr = floor(mod(uT * .9 + ph, 2.));
+        float cell = iDat.x * uGrid.z + fr; float col = mod(cell, uGrid.x), row = floor(cell / uGrid.x); vec2 u = uv; if (fract(ph * 7.31) > .5) u.x = 1. - u.x; vUv = vec2((col + u.x) / uGrid.x, (row + u.y) / uGrid.y); vHue = iDat.z;
+        vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float hop = cheer * max(0., sin(uT * 9. + ph * 3.)) * .16; vec3 w = iPos + right * position.x * .95 + vec3(0., position.y * .95 + hop, 0.); vShade = clamp(1.15 - iPos.y * .05, .75, 1.);
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+    fragmentShader: `uniform sampler2D map; uniform float uBr; varying vec2 vUv; varying float vHue, vShade;
+      vec3 rgb2hsv(vec3 c) { vec4 K = vec4(0., -1. / 3., 2. / 3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); float e = 1e-10; return vec3(abs(q.z + (q.w - q.y) / (6. * d + e)), d / (q.x + e), q.x); }
+      vec3 hsv2rgb(vec3 c) { vec4 K = vec4(1., 2. / 3., 1. / 3., 3.); vec3 p = abs(fract(c.xxx + K.xyz) * 6. - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0., 1.), c.y); }
+      void main() { vec4 t = texture2D(map, vUv); if (t.a < .5) discard; vec3 c = t.rgb / max(t.a, .001); vec3 h = rgb2hsv(c); bool skin = (h.x < .17 || h.x > .96) && h.y < .78; if (!skin && vHue > 0. && h.y > .18) { h.x = fract(h.x + vHue); h.y = min(1., h.y * 1.15); c = hsv2rgb(h); }
+        gl_FragColor = vec4(c * uBr * vShade, 1.);
+#include <colorspace_fragment>
+}` });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; scene.add(m); crowd.spr = m; crowd.body.visible = crowd.head.visible = false; }
+function crowdTick(t, dt) { const c = crowd; c.cheer = Math.max(0, c.cheer - dt * .5); if (c.spr) { c.spr.material.uniforms.uT.value = t; c.spr.material.uniforms.uCheer.value = Math.min(1, c.cheer); return; } if (S.q === 'low' && c.cheer <= 0) return; const d = new THREE.Object3D(); for (let i = 0; i < c.base.length; i++) { const [x, y, z, ry, ph] = c.base[i]; const j = c.cheer > 0 ? Math.max(0, Math.sin(t * 9 + ph * 3)) * .22 * Math.min(1, c.cheer) : Math.sin(t * 1.3 + ph) * .012; d.position.set(x, y + j, z); d.rotation.set(0, ry, 0); d.updateMatrix(); c.body.setMatrixAt(i, d.matrix); d.position.y += .4; d.updateMatrix(); c.head.setMatrixAt(i, d.matrix); } c.body.instanceMatrix.needsUpdate = c.head.instanceMatrix.needsUpdate = true; }
 // big screen scoreboard on far wall
 const scr = (() => { const c = cnv(512, 256), t = ctex(c); const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); m.position.set(0, 4.3, -8.2); scene.add(m); const fr = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.3, .1), std('#0a0e1a')); fr.position.set(0, 4.3, -8.27); scene.add(fr); return { c, t }; })();
 function drawScreen() { const g = scr.c.getContext('2d'); g.fillStyle = '#05081a'; g.fillRect(0, 0, 512, 256); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 30px Arial'; g.fillStyle = '#ffb84a'; g.fillText('TABLE SMASH', 256, 34);
@@ -339,10 +374,50 @@ function chalEvent(k, side) { if (!B.live) return; if (k === 'table') { sfxBounc
 
 /* ================= FLOW ================= */
 let pendTour = null;
-function startGame(chal) { try{var _P=parent!==window&&parent.OA_PRO;if(!chal&&S.mode==='tour'&&_P&&!_P.mode('pong','career'))return;}catch(_e){} $('title').hidden = true; $('endSheet').hidden = true; $('hud').hidden = false; $('sub').hidden = true; $('rally').hidden = true; TGT.forEach(g => g.visible = false); machine.visible = false; CH = null; ap.visible = true; OP.g.visible = true; ball.visible = true; A.ac();
+/* ================= QUICK MATCH: opponent draw (split screen + spinning roulette) ================= */
+const LANDS = { '🇧🇷': ['ברזיל', 'Brazil'], '🇸🇪': ['שוודיה', 'Sweden'], '🇯🇵': ['יפן', 'Japan'], '🇪🇸': ['ספרד', 'Spain'], '🇨🇳': ['סין', 'China'], '🇩🇪': ['גרמניה', 'Germany'], '🇮🇱': ['ישראל', 'Israel'], '🇫🇷': ['צרפת', 'France'], '🇮🇳': ['הודו', 'India'], '🇺🇸': ['ארה״ב', 'USA'], '🇰🇪': ['קניה', 'Kenya'], '🇬🇧': ['בריטניה', 'UK'] };
+let QOPP = null, revealOn = false;
+function revealOpp(o, done) { revealOn = true; const css = document.createElement('style'); css.textContent = `
+#vsR{position:fixed;inset:0;z-index:60;overflow:hidden;font-family:inherit;color:#fff;direction:ltr}
+#vsR .hf{position:absolute;top:0;bottom:0;width:62%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:transform .55s cubic-bezier(.2,1.3,.4,1)}
+#vsR .L{left:0;background:linear-gradient(135deg,#0a3aa8,#1a7aff 60%,#5ac8ff);clip-path:polygon(0 0,100% 0,62% 100%,0 100%);transform:translateX(-105%);padding-right:22%}
+#vsR .R{right:0;background:linear-gradient(225deg,#a8102a,#ff3a4a 60%,#ff9a5a);clip-path:polygon(38% 0,100% 0,100% 100%,0 100%);transform:translateX(105%);padding-left:22%}
+#vsR.in .hf{transform:none}
+#vsR .bar{position:absolute;left:50%;top:-10%;bottom:-10%;width:14px;margin-left:-7px;background:linear-gradient(#fff,#ffe24a,#fff);transform:rotate(12deg) scaleY(0);box-shadow:0 0 28px #ffe24a,0 0 60px #fff;transition:transform .45s .35s ease-out}
+#vsR.in .bar{transform:rotate(12deg) scaleY(1)}
+#vsR .vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0) rotate(-12deg);font-size:min(22vw,120px);font-weight:900;font-style:italic;letter-spacing:-4px;background:linear-gradient(#fff 30%,#ffd23a 60%,#ff8a1a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 #1a1030) drop-shadow(0 0 18px rgba(255,210,60,.8));transition:transform .5s .55s cubic-bezier(.2,1.8,.4,1)}
+#vsR.in .vs{transform:translate(-50%,-50%) scale(1) rotate(-12deg)}
+#vsR .ring{width:min(34vw,170px);height:min(34vw,170px);border-radius:50%;border:5px solid #fff;box-shadow:0 0 0 5px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.45),inset 0 0 30px rgba(0,0,0,.35);background:radial-gradient(circle at 50% 35%,#ffffff55,#0000 60%),#1a1030;overflow:hidden;display:grid;place-items:center;position:relative}
+#vsR .ring img{width:118%;height:118%;object-fit:cover;object-position:50% 20%}
+#vsR .ring .me{font-size:min(17vw,84px)}
+#vsR .R .ring.spin img{filter:blur(2px) brightness(1.2)}
+#vsR .R .ring.hit{animation:vsHit .6s ease-out;border-color:#ffe24a;box-shadow:0 0 0 6px #ffe24a,0 0 50px #ffe24a}
+@keyframes vsHit{0%{transform:scale(1.35)}60%{transform:scale(.94)}100%{transform:scale(1)}}
+#vsR .nm,#vsR .sub,#vsR .cap{direction:rtl;unicode-bidi:plaintext}
+#vsR .nm{font-size:min(7.5vw,34px);font-weight:900;text-shadow:0 3px 0 rgba(0,0,0,.35);min-height:1.2em;text-align:center}
+#vsR .sub{font-size:min(4.4vw,19px);font-weight:700;opacity:.95;background:rgba(0,0,0,.25);padding:5px 14px;border-radius:99px;min-height:1.2em}
+#vsR .R .nm,#vsR .R .sub{opacity:0;transform:translateY(18px);transition:all .35s cubic-bezier(.2,1.6,.4,1)}
+#vsR .R.got .nm,#vsR .R.got .sub{opacity:1;transform:none}
+#vsR .cap{position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:min(5vw,22px);font-weight:800;text-shadow:0 2px 8px #000;letter-spacing:1px}
+#vsR .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#vsR.out{transition:opacity .4s;opacity:0}`;
+  document.head.appendChild(css); const el = document.createElement('div'); el.id = 'vsR';
+  el.innerHTML = `<div class="hf L"><div class="ring"><span class="me">🏓</span></div><div class="nm">${T('אתה', 'You')}</div><div class="sub">${LV[S.lvl].n}</div></div><div class="hf R"><div class="ring spin"><img alt=""></div><div class="nm"></div><div class="sub"></div></div><div class="bar"></div><div class="vs">VS</div><div class="cap">${T('🎲 מגרילים יריב…', '🎲 Drawing your opponent…')}</div><div class="flash"></div>`;
+  document.body.appendChild(el); const img = el.querySelector('.R img'), ring = el.querySelector('.R .ring'), R = el.querySelector('.R'), cap = el.querySelector('.cap'), fl = el.querySelector('.flash');
+  const faces = KIT_FILES.filter(f => KIT.por[f]); const face = f => KIT.por[f] || ''; let k = Math.floor(Math.random() * Math.max(1, faces.length));
+  const show = f => { if (KIT.por[f]) img.src = face(f); else img.removeAttribute('src'); };
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in'))); A.noise(.5, 'bandpass', 600, .8, .12, 0, 2400); setTimeout(() => A.tone(110, .5, 'sawtooth', .08, 0, 55), 550);
+  const TOTAL = 2600; let tt = 0; const t0 = performance.now() + 700; const steps = []; { let d = 55; while (tt < TOTAL) { steps.push(tt); tt += d; d *= 1.085; } }
+  let si = 0; const tick = () => { const now = performance.now() - t0; while (si < steps.length && now >= steps[si]) { si++; if (faces.length) { k = (k + 1 + Math.floor(Math.random() * (faces.length - 1))) % faces.length; show(faces[k]); } A.tone(900 + si * 18, .04, 'square', .05); ring.style.transform = `scale(${1 + .06 * (si % 2)})`; }
+    if (si < steps.length) { requestAnimationFrame(tick); return; }
+    show(o[2]); ring.style.transform = ''; ring.classList.remove('spin'); ring.classList.add('hit'); R.classList.add('got'); R.querySelector('.nm').textContent = o[0]; const ln = LANDS[o[1]]; R.querySelector('.sub').textContent = o[1] + ' ' + (ln ? T(ln[0], ln[1]) : ''); cap.textContent = T('🔥 זה היריב שלך!', '🔥 Your opponent!');
+    fl.style.transition = 'none'; fl.style.opacity = .85; requestAnimationFrame(() => { fl.style.transition = 'opacity .5s'; fl.style.opacity = 0; }); A.tone(523, .18, 'triangle', .12); A.tone(784, .35, 'triangle', .12, .12); A.noise(.6, 'lowpass', 300, .8, .18); crowdCheer(1.6); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { }
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); css.remove(); revealOn = false; done(); }, 420); }, 1700); };
+  requestAnimationFrame(tick); }
+function startGame(chal) { if (!chal && S.mode === 'cpu' && !QOPP) { if (revealOn) return; $('title').hidden = true; $('endSheet').hidden = true; const last = startGame.lastOpp; let o; do { o = pick(OPP); } while (OPP.length > 1 && o === last); startGame.lastOpp = o; loadOpp(o[2]); revealOpp(o, () => { QOPP = o; startGame(); }); return; } try{var _P=parent!==window&&parent.OA_PRO;if(!chal&&S.mode==='tour'&&_P&&!_P.mode('pong','career'))return;}catch(_e){} $('title').hidden = true; $('endSheet').hidden = true; $('hud').hidden = false; $('sub').hidden = true; $('rally').hidden = true; TGT.forEach(g => g.visible = false); machine.visible = false; CH = null; ap.visible = true; OP.g.visible = true; ball.visible = true; A.ac();
   if (S.mode === 'chal') { startChal(chal != null ? chal : S.chalSel || 0); hint(T('החזירו את הכדור אל המטרות! החליקו למעלה דרך הכדור', 'Return the ball onto the targets! Swipe up through the ball')); setTimeout(() => hint(''), 3500); return; }
   if (S.mode === 'tour') { const tr = TOURS[S.tour], rd = S.round || 0; const o = OPP[(S.tour * 3 + rd + 2) % OPP.length]; newMatch({ lv: LV[tr.lv[rd]], names: [T('אתה', 'You'), o[0]], flag: o[1], to: tr.pts[rd], label: `${tr.e} ${ROUNDS[rd]}` }); loadOpp(o[2]); }
-  else { const o = OPP[(S.wins + S.lvl) % OPP.length]; newMatch({ lv: LV[S.lvl], names: [T('אתה', 'You'), o[0]], flag: o[1], to: S.short ? 7 : 11, label: LV[S.lvl].n }); loadOpp(o[2]); }
+  else { const o = QOPP || OPP[(S.wins + S.lvl) % OPP.length]; QOPP = null; newMatch({ lv: LV[S.lvl], names: [T('אתה', 'You'), o[0]], flag: o[1], to: S.short ? 7 : 11, label: LV[S.lvl].n }); loadOpp(o[2]); }
   $('sub').hidden = false; $('sub').textContent = `${M.label} · ${T('משחק עד', 'Game to')} ${M.to}`; setTimeout(() => { if (state !== 'title') $('sub').hidden = true; }, 3000);
   OP.g.position.x = 0; OP.plan = null; setHUD(); state = 'point'; msgT = .8; M.serves = 0; big(M.flag + ' ' + M.names[1], M.lv.n, true); A.voice('wow', 1.1);
   if ((S.tut || 0) < 2) { S.tut = 2; S.save(); setTimeout(showHelp, 600); } }

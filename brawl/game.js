@@ -231,7 +231,7 @@ function driveMix(f, dt, t) { const M = f.M; if (!M) return; const P = f.P, st =
   // base loop
   let base = null, bw = 0, bOpt = {}; if (st === 'win') { base = 'victory'; bw = 1; } else if (st === 'idle' && !air) { const taunt = f.team === 1 && hero && (hero.st === 'down' || hero.dead) && !walking; base = taunt ? 'taunt' : 'idle'; bw = walking ? .55 : 1; if (walking) bOpt.only = UPB; else if (f.guardT > 0) { base = 'block'; } }
   f.idleW = lerp(f.idleW, bw, Math.min(1, dt * 10)); if (base) f.base = base; f.lp += dt;
-  if (f.base && f.idleW > .01) { const c = CLIPS[f.base]; if (c) { const u = f.base === 'block' ? .25 : ((f.lp / c.len) % 1); const o = { hips: !walking, only: bOpt.only }; if (held && o.only !== UPB) o.only = NOARM; else if (held) o.only = SPN; clipLayer(M, f.base, u, f.idleW, o); } }
+  if (f.base && f.idleW > .01) { const c = CLIPS[f.base]; if (c) { const u = f.base === 'block' ? .25 : ((f.lp / c.len) % 1); const o = { hips: !walking, only: bOpt.only }; if (held && o.only !== UPB) o.only = f.hold.weapon ? NOARM : NOARM2; else if (held) o.only = SPN; clipLayer(M, f.base, u, f.idleW, o); } }
   // action slot
   let a = ACL[st]; if (st === 'hurt') { if (!f.hurtA || f.hurtT !== f.hurtN) { f.hurtA = HURT[Math.floor(Math.random() * HURT.length)]; f.hurtN = f.hurtT; } a = f.hurtA; }
   if (held && a && st !== 'hurt' && st !== 'getup' && st !== 'roll') a = null;
@@ -241,7 +241,14 @@ function driveMix(f, dt, t) { const M = f.M; if (!M) return; const P = f.P, st =
   f.ap.w = Math.max(0, f.ap.w - dt * 12); if (f.ap.id && f.ap.w > .01) clipLayer(M, f.ap.id, f.ap.u, f.ap.w, { hips: true });
   if (ac.id && ac.w > .01) clipLayer(M, ac.id, ac.u, ac.w, { hips: true, only: held && st === 'hurt' ? NOARM : undefined });
   if (st === 'down') { if (f.dn == null) f.dn = 0; f.dn = Math.min(1, f.dn + dt * 6); clipLayer(M, 'kd', air ? .5 : 1, f.dn, { rel: true }); } else f.dn = null;
-  M.apply(); }
+  M.apply(); holdFollow(f); }
+const _hA = V3(), _hB = V3(), _hq = new THREE.Quaternion(), _hs = V3(), HQ0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+// held things follow the visible 3D character's hands (not the hidden stick rig)
+function holdFollow(f) { const M = f.M, h = f.hold; if (!M || !h || !h.m) return; const LH = M.B.LeftHand, RH = M.B.RightHand; if (!LH || !RH) return; if (h.m.parent !== world) { h.m.parent && h.m.parent.remove(h.m); world.add(h.m); h.m.traverse(o => { if (o.isMesh) o.visible = true; }); }
+  f.P.g.getWorldScale(_hs); const sc = _hs.x; h.m.scale.setScalar(sc * (h.sq ? 1 + h.sq * .25 : 1));
+  if (h.weapon) { if (!M.riL) M.riL = M.restW.LeftHand.clone().invert(); LH.getWorldQuaternion(_hq); _hq.multiply(M.riL).multiply(HQ0); h.m.quaternion.copy(_hq); LH.getWorldPosition(_hA); _hB.set(.085 * sc, 0, 0).applyQuaternion(LH.getWorldQuaternion(_hq).multiply(M.riL)); h.m.position.copy(_hA).add(_hB).sub(_hB.set(0, (h.k === 'bat' ? .2 : .14) * sc, 0).applyQuaternion(h.m.quaternion)); world.worldToLocal(h.m.position); if (h.sq) h.sq = Math.max(0, h.sq - .06); }
+  else { LH.getWorldPosition(_hA); RH.getWorldPosition(_hB); _hA.add(_hB).multiplyScalar(.5); _hA.y += .24 * sc; h.m.position.copy(world.worldToLocal(_hA)); f.P.g.getWorldQuaternion(h.m.quaternion); } }
+const NOARM2 = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
 const UPB = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...ARMS], SPN = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'];
 const NOARM = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
 function heroLook(h) { const hi = HEROES.indexOf(h), o = OUTFITS[hi][(S.fit || [0, 0])[hi] || 0] || {}; const L = Object.assign({}, h.look); for (const k of ['shirt', 'pants', 'cap', 'shoe', 'glasses']) if (o[k]) L[k] = o[k]; return L; }
@@ -349,7 +356,7 @@ function hitTargets(f) { const M = f.mv || {}; const reach = (M.r || 1) * (f.rea
   let any = false; for (const o of fighters) { if (o.team === f.team || o.team === 2 || o.dead || o.inv > 0 || o.st === 'down' || f.hitIds.has(o)) continue; const dx = (o.x - f.x) * f.face;
     if (M.both ? Math.abs(o.x - f.x) > reach : (dx < -.15 || dx > reach * (o.sc || 1) ** .3)) continue; if (Math.abs(o.z - f.z) > .5 + (f.boss ? .2 : 0) + (M.both ? .25 : 0)) continue; if (Math.abs(o.y - f.y) > (M.trip ? .5 : 1.2)) continue;
     f.hitIds.add(o); any = true; const knock = !!M.kn || (f.team === 1 && (f.knockAtk || f.st === 'ejump')) || (M.wpn && Math.random() < .45);
-    if (f.team === 0 && f.perfT > 0) { dm *= 1.5; f.perfT = 0; } if (f.team === 0 && f.powT > 0) dm *= 1.5; damage(o, dm, knock, M.both ? Math.sign(o.x - f.x) || f.face : f.face, f, M); if (M.wpn && f.hold) { f.hold.dur--; if (f.hold.dur <= 0) { FX.burst(V3(f.x + f.face * .8, 1, f.z), 14, [[1, .8, .5]], 2, .06, .5, 4); if (f.team === 0) toast(T('הצעצוע נקרע!', 'Toy popped!')); dropHold(f, false); } } }
+    if (f.team === 0 && f.perfT > 0) { dm *= 1.5; f.perfT = 0; } if (f.team === 0 && f.powT > 0) dm *= 1.5; damage(o, dm, knock, M.both ? Math.sign(o.x - f.x) || f.face : f.face, f, M); if (M.wpn && f.hold) { f.hold.sq = 1; f.hold.dur--; if (f.hold.dur <= 0) { FX.burst(V3(f.x + f.face * .8, 1, f.z), 14, [[1, .8, .5]], 2, .06, .5, 4); if (f.team === 0) toast(T('הצעצוע נקרע!', 'Toy popped!')); dropHold(f, false); } } }
   if (f.team === 0) propsInReach(f, reach, dm); return any; }
 function aoe(f, r, dm) { for (const q of props.slice()) if (Math.hypot(q.x - f.x, (q.z - f.z) * 1.6) < r) breakProp(q, Math.sign(q.x - f.x) || 1); for (const o of fighters) { if (o.team === f.team || o.team === 2 || o.dead || o.inv > 0 || o.st === 'down') continue; if (Math.hypot(o.x - f.x, (o.z - f.z) * 1.6) < r) damage(o, dm, true, Math.sign(o.x - f.x) || 1, f, { kn: 1 }); }
   shake = .45; E.grade.uniforms.uFlash.value = .25; FX.burst(V3(f.x, .15, f.z), 50, [[2.6, 2.2, 1.2], [1.6, 1.6, 1.8]], 5, .1, .6, 6); A.noise(.4, 'lowpass', 500, 1, .5); A.tone(70, .4, 'sine', .25, 0, 40); }
@@ -402,7 +409,7 @@ function pose(f, dt, t) { const P = f.P, s = Math.min(1, dt * 20), A0 = P.arms[0
   if (st === 'axe') { if (f.y > .05) { l1 = -2.8; l0 = .4; lean = -.2; a0 = a1 = -2.2; } else { l1 = -.4; lean = .3; by = -.2; } }
   if (st === 'tornado') { a0 = a1 = -1.55; z0 = -1.5; z1 = 1.5; spin = f.t * 26; by = .15 + Math.sin(f.t * 30) * .05; l0 = .3; l1 = -.3; }
   if (st === 'swing') { a1 = k < .35 ? lerp(-1, -2.9, k / .35) : lerp(-2.9, -.7, Math.min(1, (k - .35) / .25)); lean = k > .35 ? .18 : -.08; a0 = -.8; }
-  if (f.hold && !f.hold.weapon) { a0 = a1 = -2.95; z0 = -.05; z1 = .05; }
+  if (f.hold && !f.hold.weapon) { a0 = a1 = -2.75; z0 = -.12; z1 = .12; }
   if (st === 'throw') { a0 = a1 = lerp(-2.95, -1.2, k); lean = .2 * k; }
   if (st === 'charge') { a0 = a1 = -1.5; lean = .35; const w = Math.sin(t * 20); l0 = w; l1 = -w; }
   if (st === 'hurt') { lean = -.4; a0 = -.4; a1 = -.4; }
@@ -417,7 +424,7 @@ function pose(f, dt, t) { const P = f.P, s = Math.min(1, dt * 20), A0 = P.arms[0
   if (f.M) { if (st === 'getup') { lean = 0; by = 0; } if (st === 'spin') spin = 0; if (st === 'roll') { lean = 0; by = 0; } if (st === 'win') by = 0; }
   if (st === 'win') { a0 = a1 = -2.8; by = Math.abs(Math.sin(t * 8)) * .3; }
   const ps = Math.min(1, dt * 34); const reachE = pa >= 0 ? Math.max(0, st === 'upper' || st === 'dpunch' ? ext : snapE) : 0; A0.scale.y = lerp(A0.scale.y, pa === 0 ? 1 + .1 * reachE : 1, ps); A1.scale.y = lerp(A1.scale.y, pa === 1 ? 1 + .1 * reachE : 1, ps); const legE = pl >= 0 ? ext : 0; L1.scale.y = lerp(L1.scale.y, 1 + .06 * legE, ps);
-  if (P.elbows) { const ar = [a0, a1]; for (let i = 0; i < 2; i++) { let b = ar[i] < -2.3 ? .2 : ar[i] > -.6 ? .35 : 1.65; if (pa === i) b = 1.65 * (1 - reachE); if (st === 'tornado' || st === 'swing' || st === 'throw' || st === 'grab' || (f.hold && !f.hold.weapon)) b = .15; if (st === 'down' || st === 'hurt') b = .5; lr(P.elbows[i].rotation, 'x', -b, ps); }
+  if (P.elbows) { const ar = [a0, a1]; for (let i = 0; i < 2; i++) { let b = ar[i] < -2.3 ? .2 : ar[i] > -.6 ? .35 : 1.65; if (pa === i) b = 1.65 * (1 - reachE); if (st === 'tornado' || st === 'swing' || st === 'throw' || st === 'grab') b = .15; if (f.hold && !f.hold.weapon && st !== 'throw') b = .8; if (st === 'down' || st === 'hurt') b = .5; lr(P.elbows[i].rotation, 'x', -b, ps); }
     const lg = [l0, l1]; for (let i = 0; i < 2; i++) { let b = .2 + Math.max(0, lg[i]) * .9 + (by < -.1 ? 1.1 : 0) + (f.y > .05 && st === 'idle' ? .9 : 0); if (pl === i) b = 1.3 * (1 - legE); if (st === 'knee' && i === 1) b = 2; if (st === 'down' || st === 'getup') b = .95; if (st === 'flip') b = 2; if (st === 'roll') b = .9; lr(P.knees[i].rotation, 'x', b, ps); } }
   P.g.position.z = lerp(P.g.position.z, (pa >= 0 ? .16 * reachE : 0) + (pl >= 0 ? .1 * legE : 0) - (st === 'hurt' ? .2 : 0), ps); if (!spin && pa >= 0) P.g.rotation.y = lerp(P.g.rotation.y, (pa ? -.4 : .4) * reachE, ps); else if (!spin) P.g.rotation.y = lerp(P.g.rotation.y, 0, s);
   if (P.head) { f.snap = Math.max(0, (f.snap || 0) - dt * 5); P.head.rotation.x = -.5 * Math.sin((f.snap || 0) * Math.PI); }
@@ -650,4 +657,4 @@ function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.05, (now - 
   camKick = Math.max(0, camKick - dt * 3); const dd = d * (port ? 1 : 1.1) * (1 - camKick * .05); if (!window.__noCam) camera.position.set(camX + (Math.random() - .5) * shake, (port ? 4 : 5) + (Math.random() - .5) * shake, dd); if (!window.__noCam) camera.lookAt(camX, port ? 0 : -.3, -.4); sun.position.set(camX + 4, 12, 9); sun.target.position.set(camX, 0, 0);
   stepImpacts(dt); FX.update(dt, 0); E.grade.uniforms.uFlash.value *= Math.pow(.05, dt); E.render(); }
 setTimeout(() => { E.resize(); showTitle(); $('loading').hidden = true; requestAnimationFrame(loop); window.__brawlOK = true; }, 20);
-window.__br = { giveWeapon, tossBottle, MOVES, props, damage, camera, get S() { return S; }, makeDog, get meter() { return meter; }, set meter(v) { meter = v; updMeter(); }, spawnFoe, startAtk, addItem, startStage, get hero() { return hero; }, get fighters() { return fighters; }, inp, get state() { return state; }, get camX() { return camX; }, items, get run() { return run; }, carWarn, get car() { return car; }, stageClear, gotLetter, set god(v) { if (hero) hero.inv = v; } };
+window.__br = { giveWeapon, giveThrow, tossBottle, MOVES, props, damage, camera, get S() { return S; }, makeDog, get meter() { return meter; }, set meter(v) { meter = v; updMeter(); }, spawnFoe, startAtk, addItem, startStage, get hero() { return hero; }, get fighters() { return fighters; }, inp, get state() { return state; }, get camX() { return camX; }, items, get run() { return run; }, carWarn, get car() { return car; }, stageClear, gotLetter, set god(v) { if (hero) hero.inv = v; } };
