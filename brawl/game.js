@@ -409,7 +409,7 @@ function pose(f, dt, t) { const P = f.P, s = Math.min(1, dt * 20), A0 = P.arms[0
   if (st === 'axe') { if (f.y > .05) { l1 = -2.8; l0 = .4; lean = -.2; a0 = a1 = -2.2; } else { l1 = -.4; lean = .3; by = -.2; } }
   if (st === 'tornado') { a0 = a1 = -1.55; z0 = -1.5; z1 = 1.5; spin = f.t * 26; by = .15 + Math.sin(f.t * 30) * .05; l0 = .3; l1 = -.3; }
   if (st === 'swing') { a1 = k < .35 ? lerp(-1, -2.9, k / .35) : lerp(-2.9, -.7, Math.min(1, (k - .35) / .25)); lean = k > .35 ? .18 : -.08; a0 = -.8; }
-  if (f.hold && !f.hold.weapon) { a0 = a1 = -2.75; z0 = -.12; z1 = .12; } if (st === 'lift') { a0 = a1 = -2.85; z0 = -.2; z1 = .2; by = -.04; }
+  if (f.hold && !f.hold.weapon) { a0 = a1 = -2.75; z0 = -.12; z1 = .12; } if (st === 'lift') { a0 = a1 = -2.85; z0 = -.2; z1 = .2; by = -.04; if (walking) { const w = Math.sin(t * 10); l0 = w * .6; l1 = -w * .6; by = -.04 + Math.abs(w) * .035; } }
   if (st === 'throw') { a0 = a1 = lerp(-2.95, -1.2, k); lean = .2 * k; }
   if (st === 'charge') { a0 = a1 = -1.5; lean = .35; const w = Math.sin(t * 20); l0 = w; l1 = -w; }
   if (st === 'hurt') { lean = -.4; a0 = -.4; a1 = -.4; }
@@ -484,10 +484,10 @@ function tryLift(f, dt) { const held = inp.atkDown || keys.KeyJ || keys.KeyX || 
   const o = fighters.filter(o => o.team === 1 && !o.dead && !o.boss && o.st !== 'down' && o.st !== 'grabbed' && o.st !== 'getup' && o.y < .1 && Math.abs(o.x - f.x) < 1.35 && Math.abs(o.z - f.z) < .6 && Math.sign(o.x - f.x) === f.face).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0]; if (!o) return false;
   f.st = 'lift'; f.t = 0; f.grabbed = o; f.vx = f.vz = 0; o.st = 'grabbed'; o.grabber = f; o.lifted = true; o.liftK = 0; o.t = 0; o.vx = o.vz = 0; dropHold(o, false); inp.atk = false; f.liftArm = false;
   A.tone(220, .25, 'sawtooth', .06, 0, 440); A.noise(.3, 'lowpass', 400, 1, .2); shake = .12; popText(V3(o.x, 2.4, o.z), T('הרמה!', 'LIFT!'), '#7dff5a'); buzz(20); if (!S.seenL) { S.seenL = 1; S.save(); toast(T('הרמתם אותו! 👊 = לזרוק', 'Lifted! 👊 = throw him'), 2500); } return true; }
-function stepLift(f, dt) { const o = f.grabbed; f.vx = f.vz = 0; if (!o || o.dead || o.st !== 'grabbed') { f.st = 'idle'; f.t = 0; f.grabbed = null; if (o) o.lifted = false; return; }
+function stepLift(f, dt) { const o = f.grabbed; if (!o || o.dead || o.st !== 'grabbed') { f.st = 'idle'; f.t = 0; f.grabbed = null; if (o) o.lifted = false; return; }
   const held = inp.atkDown || keys.KeyJ || keys.KeyX || keys.Enter; if (!held) f.liftArm = true; // a new press (after letting go) throws
-  const ix = inp.x + ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0); if (Math.abs(ix) > .5) f.face = Math.sign(ix);
-  if ((inp.atk && f.liftArm && f.t > .3) || inp.kick || f.t > 3.2) { inp.atk = inp.kick = false; const dm = 2.6 * (f.dmg || 1); o.lifted = false; o.st = 'idle'; o.grabber = null; f.grabbed = null; o.x = f.x + f.face * .4; o.y = 1.7; o.face = -f.face; damage(o, dm, true, f.face, f, { launch: 3.2, m: 2, kn: 1 }); o.vx = f.face * 11; o.y = Math.max(o.y, 1.6); o.thrown = true; o.flying = true;
+  let ix = inp.x + ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0), iz = inp.z + ((keys.ArrowDown || keys.KeyS) ? 1 : 0) - ((keys.ArrowUp || keys.KeyW) ? 1 : 0); const im = Math.hypot(ix, iz); if (im > 1) { ix /= im; iz /= im; } if (Math.abs(ix) > .3) f.face = Math.sign(ix); const LSP = H.spd * (1 + .05 * U().spd); f.vx = ix * LSP * .62; f.vz = iz * LSP * .5; if (im > .2) f.t = Math.min(f.t, 2.4); // walking with him overhead; he struggles free only when you stand still too long
+  if ((inp.atk && f.liftArm && f.t > .3) || inp.kick || f.t > 3.2) { inp.atk = inp.kick = false; const dm = 2.6 * (f.dmg || 1); o.lifted = false; o.st = 'idle'; o.grabber = null; f.grabbed = null; o.x = f.x + f.face * .4; o.y = 1.7; o.face = -f.face; damage(o, dm, true, f.face, f, { launch: 3.2, m: 2, kn: 1 }); o.vx = f.face * 11; o.y = Math.max(o.y, 1.6); o.thrown = true; o.flying = true; f.vx = f.vz = 0;
     f.st = 'throw'; f.t = 0; f.dur = .3; f.mv = MOVES.throw; popText(V3(o.x, 2.3, o.z), T('זריקה!', 'SUPER THROW!'), '#ffd23a', true); A.noise(.4, 'bandpass', 500, 1, .25, 0, 1600); A.tone(160, .25, 'square', .07, 0, 60); shake = .3; hitStop = .05; gainM(.12); score += 40; return; }
   inp.atk = false; }
 function stepGrab(f, dt) { const o = f.grabbed; f.vx = f.vz = 0; if (!o || o.dead || o.st !== 'grabbed') { f.st = 'idle'; f.t = 0; f.grabbed = null; return; }
