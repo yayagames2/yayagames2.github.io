@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
 loadClips();
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+let RAFTM = null; try { const gl = await new GLTFLoader().loadAsync('capy/m/raft.glb'); RAFTM = gl.scene.getObjectByName('Capy_Raft'); const bk = new THREE.TextureLoader().load('capy/m/Bark_NormalTree.jpg'); bk.colorSpace = THREE.SRGBColorSpace; bk.wrapS = bk.wrapT = THREE.RepeatWrapping; bk.repeat.set(1, 1); const M = { BARK: std('#e8cba8', { map: bk, roughness: .85 }), ENDWOOD: std('#e0b47a', { roughness: .8 }), ROPE: std('#e2cf98', { roughness: .9 }), FLAG: std('#ff4a3a', { roughness: .6, side: THREE.DoubleSide }) }; RAFTM && RAFTM.traverse(m => { if (m.isMesh) { const n = (m.material.name || '').toUpperCase().replace(/\..*/, ''); m.material = M[n] || M.BARK; m.castShadow = true; m.receiveShadow = true; } }); } catch (e) { RAFTM = null; }
 const S = store('capy-save', { best: 0, oranges: 0, raft: 0, rafts: [0], char: 0, cards: {}, tut: 0, runs: 0 });
 const LOWQ = S.q === 'low', FOGK = LOWQ ? .6 : 1; // saver: shorter view distance = far fewer things to draw
 const E = engine(S, { fov: 64, far: 520, bloom: [.32, .5, 1.02], exposure: 1.06, vignette: .24, sat: 1.12 });
@@ -289,7 +291,8 @@ function raftModel2(i) { const g = new THREE.Group();
     const mid = new THREE.Mesh(new THREE.SphereGeometry(.55, 20, 14), wh); mid.scale.set(1, .45, 1.2); mid.position.y = .16; g.add(mid); }
   g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g; }
 function raftModel(i) { if (i >= 4) return raftModel2(i); const g = new THREE.Group();
-  if (i === 0) { const wood = std('#9a6a3a', { roughness: .75 }), wood2 = std('#86582e', { roughness: .8 }), rope = std('#d8c08a', { roughness: .9 }); for (let k = 0; k < 5; k++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 2.1, 12), k % 2 ? wood : wood2); lg.rotation.x = Math.PI / 2; lg.position.set((k - 2) * .3, .1, 0); g.add(lg);
+  if (i === 0 && RAFTM) { g.add(RAFTM.clone()); }
+  else if (i === 0) { const wood = std('#9a6a3a', { roughness: .75 }), wood2 = std('#86582e', { roughness: .8 }), rope = std('#d8c08a', { roughness: .9 }); for (let k = 0; k < 5; k++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 2.1, 12), k % 2 ? wood : wood2); lg.rotation.x = Math.PI / 2; lg.position.set((k - 2) * .3, .1, 0); g.add(lg);
     for (const z of [-.95, .95]) { const cap = new THREE.Mesh(new THREE.CircleGeometry(.15, 12), std('#d8b080')); cap.position.set((k - 2) * .3, .1, z * 1.106); if (z < 0) cap.rotation.y = Math.PI; g.add(cap); } }
     for (const z of [-.6, .6]) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.55, .06, .1), rope); r.position.set(0, .24, z); g.add(r); } }
   else if (i === 1) { const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.2, .1, 40, 1, false, .25, TAU - .5), std('#3faa4a', { roughness: .55 })); pad.position.y = .07; g.add(pad); const vein = std('#2a8a3a'); for (let k = 0; k < 7; k++) { const v = new THREE.Mesh(new THREE.BoxGeometry(.03, .02, 1.1), vein); v.position.y = .13; v.rotation.y = k / 7 * TAU + .3; v.translateZ(.55); g.add(v); }
