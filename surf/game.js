@@ -87,6 +87,8 @@ function oceanH(x, z, t) { let h = 0; for (const w of SW) h += w[3] * Math.sin((
 // 0 trough, 1 face bottom, 2 face mid, 3 face top, 4 ceiling, 5 lip underside, 6 lip tip, 7 lip outer, 8 outer top, 9 crest back, 10 back slope, 11 open ocean
 const PSW = [[8.5, 0], [5.2, .15], [2.8, .5], [1.4, .8], [.8, .93], [.4, .99], [.05, 1.0], [-.3, 1.0], [-.8, .97], [-2.2, .84], [-6, .38], [-13, 0]];
 const PBR = [[6.4, 0], [3.4, .1], [1.6, .38], [.85, .72], [1.2, 1.02], [2.6, 1.0], [3.6, .55], [3.35, .95], [2.0, 1.22], [-.4, 1.1], [-4.5, .5], [-13, 0]];
+// tube profile: the lip throws far out and lands on the water in front, closing a real barrel around the rider
+const PBT = [[6.4, 0], [3.4, .1], [1.5, .4], [.8, .76], [1.35, 1.14], [3.1, 1.06], [4.7, .1], [4.3, .72], [2.7, 1.34], [-.2, 1.16], [-4.5, .5], [-13, 0]];
 const PWW = [[9.0, 0], [7, .1], [5.2, .26], [4.0, .38], [3.1, .46], [2.5, .5], [1.9, .52], [1.2, .52], [.3, .48], [-1.6, .36], [-5.5, .14], [-13, 0]];
 const SEGN = [3, 3, 4, 5, 5, 5, 5, 5, 5, 3, 3]; const NV = SEGN.reduce((a, b) => a + b, 0) + 1; const NU = 160; const WX0 = -80, WX1 = 80;
 // Catmull-Rom weights for each sample (profiles are linear in their control points, so these are precomputed once)
@@ -106,12 +108,13 @@ function mkWave() { const geo = new THREE.BufferGeometry(), pos = new Float32Arr
 const WAVES = [mkWave(), mkWave(), mkWave()]; let W = WAVES[0], RW = null; const LZ = 0; // LZ: where waves start to break (the "lineup")
 const _cp = new Array(12).fill(0).map(() => [0, 0]);
 function ctrlAt(xl, b, H) { const A0 = b <= 1 ? PSW : PBR, B0 = b <= 1 ? PBR : PWW, k = b <= 1 ? ease(clamp(b, 0, 1)) : clamp(b - 1, 0, 1); const cz = xl > 0 ? -xl * .05 : xl * .03;
-  for (let i = 0; i < 12; i++) { _cp[i][0] = lerp(A0[i][0], B0[i][0], k) * (.75 + H * .11) + cz; _cp[i][1] = lerp(A0[i][1], B0[i][1], k) * H; } return _cp; }
+  const tk = (W.tubeK || 0) * sstep(.8, .985, b) * (1 - sstep(1.3, 1.75, b));
+  for (let i = 0; i < 12; i++) { let z = lerp(A0[i][0], B0[i][0], k), y = lerp(A0[i][1], B0[i][1], k); if (tk > 0 && i >= 2 && i <= 9) { z = lerp(z, PBT[i][0], tk); y = lerp(y, PBT[i][1], tk); } _cp[i][0] = z * (.75 + H * .11) + cz; _cp[i][1] = y * H; } return _cp; }
 function breakAt(xl) { if (W.mode === 'swell') return 0; let b; if (xl < 0) b = 1 + clamp(-xl / 16, 0, 1); else b = 1 - Math.pow(clamp((xl - 1.5) / 11, 0, 1), .9); if (W.closing > 0) b = Math.max(b, 1 + clamp(W.closing * 1.3 - (xl - 10) / 60, 0, 1)); return b; }
 function heightAt(xl) { const ends = sstep(WX0, WX0 + 18, xl) * (1 - sstep(WX1 - 18, WX1, xl)); const env = ends * (W.mode === 'swell' ? .5 + .5 * Math.exp(-(xl / 30) * (xl / 30)) : (xl < 0 ? lerp(1, .55, clamp(-xl / 40, 0, 1)) : lerp(1, .82, clamp(xl / 60, 0, 1)))); return W.H * W.Hk * W.fade * env * (1 + .05 * Math.sin(xl * .23 + W.t * .7)); }
 function sampleProfile(xl, si, out) { const b = breakAt(xl), H = heightAt(xl), cp = ctrlAt(xl, b, H); const i0 = Math.floor(clamp(si, 0, NV - 1.001)), f = si - i0; let z = 0, y = 0;
   for (const j of [i0, i0 + 1]) { let zz = 0, yy = 0; for (const [ci, w] of WGT[j]) { zz += cp[ci][0] * w; yy += cp[ci][1] * w; } const wt = j === i0 ? 1 - f : f; z += zz * wt; y += yy * wt; } out.set(W.px + xl, y + oceanH(W.px + xl, W.z + z, W.t2 || 0), W.z + z); return { b, H }; }
-function updateWave(w, dt) { W = w; W.t += dt; W.t2 = WU.uT.value; let o = 0, fo = 0; const wPos = w.pos, wFoam = w.foam, wThin = w.thin, waveGeo = w.geo; w.mesh.visible = true;
+function updateWave(w, dt) { W = w; W.t += dt; { let tg = 0; try { tg = w === RW && w.mode !== 'swell' ? (sf.barrel || w.size === GIANT ? 1 : .45) : .3; } catch (e) { } w.tubeK = lerp(w.tubeK || 0, tg, Math.min(1, dt * 1.6)); } W.t2 = WU.uT.value; let o = 0, fo = 0; const wPos = w.pos, wFoam = w.foam, wThin = w.thin, waveGeo = w.geo; w.mesh.visible = true;
   for (let u = 0; u < NU; u++) { const xl = WX0 + (WX1 - WX0) * u / (NU - 1); const b = breakAt(xl), H = heightAt(xl), cp = ctrlAt(xl, b, H); const tw = .5 + .5 * Math.sin(xl * .9 + W.t * 3.1);
     for (let v = 0; v < NV; v++) { let z = 0, y = 0; for (const [ci, w] of WGT[v]) { z += cp[ci][0] * w; y += cp[ci][1] * w; } const sg = SEGOF[v];
       wPos[o++] = xl; wPos[o++] = y + oceanH(W.px + xl, W.z + z, W.t2); wPos[o++] = z;
@@ -537,7 +540,7 @@ let cutVis = false; function camTick(dt, t) { const bp = boardG.position; wxTick
   else { if (sf.fl) { camP.set(bp.x + 6.5, bp.y + 4.4, bp.z + 5); camL.set(bp.x - 1, bp.y + .3, bp.z - .5); } else if (state === 'ride' && sf.popT < 1) { camP.set(bp.x + 3.4, bp.y + 1.3, bp.z + 4.2); camL.set(bp.x - .8, bp.y + .5, bp.z - .4); } else if (sf.air) { camP.set(bp.x + 6, bp.y + .4, bp.z + 6); camL.set(bp.x - 1.2, bp.y + .9, bp.z - .6); } else { camP.set(bp.x + 5.6, bp.y + 1.45, bp.z + 5.4); camL.set(bp.x - 1.7, bp.y + .85, bp.z - .7); }
     if (isGiant() && state === 'ride' && !sf.air && R.tk < .5) { camP.sub(bp).multiplyScalar(1.28).add(bp); camP.y += .6; } }
   // barrel: one smooth swing from the usual side view, around the open side and into the tube behind the rider, looking out
-  const tIn = state === 'ride' && R.pose === 'tube' && !sf.air ? 1 : 0; R.tk = R.tk || 0; const tk0 = R.tk; R.tk += (tIn - R.tk) * Math.min(1, dt * (tIn ? 1.8 : 2.4)); if (R.tk < .001) R.tk = 0; const tk = ease(R.tk);
+  const tIn = state === 'ride' && R.pose === 'tube' && !sf.air ? 1 : 0; R.tk = R.tk || 0; const tk0 = R.tk; R.tk += (tIn - R.tk) * Math.min(1, dt * (tIn ? 3.4 : 3.6)); if (R.tk < .001) R.tk = 0; const tk = ease(R.tk);
   if (tk > 0 && (state === 'ride')) { const ox = camP.x - bp.x, oz = camP.z - bp.z, aN = Math.atan2(oz, ox), rN = Math.hypot(ox, oz); W = RW || W; surfaceAt(sf.xl - 4.6, clamp(sf.s, .2, .7), _p0); faceNormal(sf.xl - 4.6, clamp(sf.s, .2, .7), _n); _p0.addScaledVector(_n, .5).y += .15; const ix = _p0.x - bp.x, iy = _p0.y - bp.y, iz = _p0.z - bp.z; let aI = Math.atan2(iz, ix); if (aI < aN) aI += TAU; const rI = Math.hypot(ix, iz); const a = lerp(aN, aI, tk), r = lerp(rN, rI, tk) + Math.sin(tk * Math.PI) * 1.2;
     camP.set(bp.x + Math.cos(a) * r, lerp(camP.y, bp.y + iy, tk) + Math.sin(tk * Math.PI) * .5, bp.z + Math.sin(a) * r); camL.set(lerp(camL.x, bp.x + 2.6, tk), lerp(camL.y, bp.y + .95, tk), lerp(camL.z, bp.z - .5, tk));
     if (tIn && tk0 < .62 && R.tk >= .62) { tubeDrops(); } }
