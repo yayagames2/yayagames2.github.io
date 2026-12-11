@@ -41,6 +41,17 @@ body{background:#1a2230;color:#fff;overflow:hidden}
 #endS .card,#pauseS .card{background:linear-gradient(180deg,#ffffff,#eef4ff)}
 .st{display:flex;justify-content:center;gap:14px;font-weight:900;font-size:19px;margin:8px 0 14px;direction:ltr;flex-wrap:wrap}
 @media (orientation:landscape) and (max-height:560px){.spc{min-height:0;flex:0}#title{background:linear-gradient(180deg,rgba(8,14,26,.4),rgba(8,14,26,.85) 70%)}}
+.wmap{display:flex;align-items:stretch;gap:4px;width:min(440px,94vw);margin:10px auto 0;position:relative;direction:ltr}
+.wmap .w{flex:1;min-width:0;border-radius:14px;padding:7px 2px 6px;background:rgba(12,18,30,.55);border:1.5px solid rgba(255,255,255,.18);text-align:center;color:#fff;backdrop-filter:blur(6px);position:relative;transition:transform .2s}
+.wmap .w b{display:block;font-size:24px;line-height:1.1}
+.wmap .w span{display:block;font-size:10px;font-weight:800;line-height:1.15;margin-top:3px;min-height:23px}
+.wmap .w small{display:block;font-size:10px;font-weight:900;opacity:.75;margin-top:2px}
+.wmap .w.on{background:linear-gradient(180deg,rgba(255,178,26,.35),rgba(255,120,30,.22));border-color:#ffb21a}
+.wmap .w.lock b{filter:grayscale(1) brightness(.6)}.wmap .w.lock span{opacity:.6}
+.wmap .w.cur{transform:translateY(-4px);box-shadow:0 0 0 2px #ffd84a,0 6px 16px rgba(255,190,40,.45)}
+.wmap .w.cur::after{content:"📍";position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:15px}
+.wmap .w i{position:absolute;top:4px;right:4px;font-size:9px;font-style:normal}
+.wmtl{width:min(440px,94vw);margin:8px auto 0;font-size:11.5px;font-weight:800;opacity:.85;text-align:center}
 </style>
 </head>
 <body>
@@ -56,6 +67,7 @@ body{background:#1a2230;color:#fff;overflow:hidden}
   <button class="rb homeT" id="homeT" hidden></button>
   <h1 class="logo" style="margin-top:3vh"><span class="a">ONLY · HIGHER</span><span class="b">SKYRISE</span></h1>
   <p class="sub" id="tSub"></p>
+  <div class="wmap" id="wmap"></div>
   <div class="spc"></div>
   <div class="modes" id="modes"><button data-m="easy"></button><button data-m="hard"></button></div>
   <div class="rec" id="rec"></div>

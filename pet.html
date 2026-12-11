@@ -57,6 +57,29 @@ body{background:#ffe8f0;color:#3a1a3a}
 .wt{display:flex;gap:6px}.wt button{height:34px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.75);font-weight:900;font-size:14px;color:#6a2a4a}.wt button.on{background:#ff6aa8;color:#fff}
 .wl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw}
 @media (orientation:landscape) and (max-height:560px){#needs{top:auto;bottom:max(84px,calc(env(safe-area-inset-bottom) + 80px));left:auto;right:max(10px,env(safe-area-inset-right));flex-direction:column;bottom:auto;top:70px}.pets{grid-template-columns:repeat(5,1fr);width:min(640px,100%)}#hint{bottom:auto;top:70px}}
+.nd{pointer-events:auto;cursor:pointer;transition:--v .6s ease-out}
+@property --v{syntax:'<number>';inherits:true;initial-value:0}
+.nd.ok::after{content:'✓';position:absolute;right:-4px;top:-4px;width:18px;height:18px;border-radius:50%;background:#3ad86a;color:#fff;font-size:12px;font-weight:900;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.nd.full{animation:ndPop .6s ease-out}@keyframes ndPop{30%{transform:scale(1.45)}60%{transform:scale(.92)}100%{transform:scale(1)}}
+#needs.party .nd{animation:ndParty .45s ease-in-out 4 alternate}#needs.party .nd:nth-child(2n){animation-delay:.12s}@keyframes ndParty{to{transform:translateY(-10px) scale(1.15)}}
+.spk{position:fixed;z-index:8;pointer-events:none;color:#ffd23a;font-style:normal;font-size:18px;text-shadow:0 0 6px #fff;transform:translate(-50%,-50%);animation:spk .7s ease-out forwards}@keyframes spk{to{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-46px) scale(.5)}}
+#guide{position:fixed;z-index:9;left:0;top:0;font-size:46px;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+#guide.go{animation:gd 2.2s ease-in-out forwards}
+@keyframes gd{0%{opacity:0;transform:translate(var(--x1),var(--y1)) translate(-30%,0) scale(.6)}12%{opacity:1;transform:translate(var(--x1),var(--y1)) translate(-30%,0) scale(1)}22%{transform:translate(var(--x1),var(--y1)) translate(-30%,-8px) scale(.9)}70%{transform:translate(var(--x2),var(--y2)) translate(-30%,0) scale(1)}78%{transform:translate(var(--x2),var(--y2)) translate(-30%,-12px) scale(.85)}86%{transform:translate(var(--x2),var(--y2)) translate(-30%,0) scale(1)}100%{opacity:1;transform:translate(var(--x2),var(--y2)) translate(-30%,-10px) scale(.95)}}
+#lvFx{position:fixed;inset:0;z-index:13;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 128px);gap:6px;background:radial-gradient(circle at 50% 28%,rgba(255,240,180,.55),rgba(255,140,200,.35) 45%,rgba(90,20,70,.35));animation:fIn .3s ease-out;overflow:hidden}
+#lvFx.out{animation:fOut .35s ease-in forwards}@keyframes fIn{from{opacity:0}}@keyframes fOut{to{opacity:0;transform:scale(1.08)}}
+#lvFx .rays{position:absolute;left:50%;top:28%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(rgba(255,255,255,.38) 0 10deg,rgba(255,255,255,0) 10deg 20deg);animation:rot 9s linear infinite;-webkit-mask:radial-gradient(circle,#000 8%,transparent 40%);mask:radial-gradient(circle,#000 8%,transparent 40%)}@keyframes rot{to{transform:rotate(360deg)}}
+#lvFx .lvS{position:relative;width:124px;height:124px;display:grid;place-items:center;background:linear-gradient(180deg,#ffe86a,#ffb01a);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);animation:stIn .7s cubic-bezier(.3,1.6,.5,1) both;filter:drop-shadow(0 8px 0 #c87a00)}
+#lvFx .lvS span{font-size:44px;font-weight:900;color:#fff;-webkit-text-stroke:2px #c86a00;margin-top:12px}
+@keyframes stIn{0%{transform:scale(0) rotate(-200deg)}100%{transform:scale(1) rotate(0)}}
+#lvFx .lvT{position:relative;font-size:34px;font-weight:900;color:#fff;-webkit-text-stroke:1.5px #c8327a;text-shadow:0 4px 0 #c8327a,0 8px 20px rgba(120,20,70,.4);animation:stIn .6s .15s cubic-bezier(.3,1.6,.5,1) both}
+#lvFx .gift{position:relative;font-size:70px;line-height:1;animation:gWig .5s ease-in-out infinite alternate,stIn .6s .3s both;filter:drop-shadow(0 8px 10px rgba(0,0,0,.25))}
+#lvFx .gift.pop{animation:gPop .3s ease-in forwards}@keyframes gWig{from{transform:rotate(-10deg) scale(1)}to{transform:rotate(10deg) scale(1.1)}}@keyframes gPop{to{transform:scale(1.8);opacity:0}}
+#lvFx .rev{position:relative;text-align:center;animation:stIn .5s cubic-bezier(.3,1.6,.5,1) both}
+#lvFx .rev b{display:block;font-size:76px;line-height:1.1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+#lvFx .rev p{margin:4px 0 0;background:#fff;border-radius:999px;padding:6px 16px;font-weight:900;font-size:18px;color:#8a2a5a}
+#lvFx .lvC{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 96px);font-weight:900;font-size:22px;color:#a86a00;background:#fff6c8;border-radius:999px;padding:4px 14px;box-shadow:0 0 0 3px #ffd23a;animation:stIn .5s .5s both}
+.lvStar{position:absolute;left:50%;top:28%;font-style:normal;font-size:28px;pointer-events:none;animation:burst 1.3s ease-out both}@keyframes burst{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(0) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-42vmin) scale(1.2)}}
 </style>
 </head>
 <body>
@@ -72,6 +95,8 @@ body{background:#ffe8f0;color:#3a1a3a}
 <div id="ghost" hidden></div>
 <div id="pops"></div>
 <div id="lvl" hidden></div>
+<div id="lvFx" hidden></div>
+<div id="guide" hidden>👆</div>
 <div id="toast"></div>
 <section class="scr" id="title" hidden>
   <button class="rb homeT" id="homeT" hidden></button>

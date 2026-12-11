@@ -26,6 +26,13 @@ body{color:#fff}
 .hearts{font-size:18px;letter-spacing:2px}
 .lbl{position:fixed;z-index:4;transform:translate(-50%,0);padding:3px 10px;border-radius:8px;background:#1c2240;color:#fff;font-weight:900;font-size:13px;pointer-events:none;white-space:nowrap;border:2px solid #ffcf3a}
 .lbl.sel{background:#ffcf3a;color:#1c2240}
+.bub{position:fixed;z-index:6;transform:translate(-50%,-100%);background:#fff;color:#1c2240;font-weight:900;font-size:15px;padding:8px 12px;border-radius:16px;box-shadow:0 6px 16px rgba(0,0,0,.3);white-space:nowrap;pointer-events:none;animation:bubIn .25s cubic-bezier(.2,1.6,.4,1)}
+.bub::after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+@keyframes bubIn{from{transform:translate(-50%,-80%) scale(.3);opacity:0}}
+#stamp{position:fixed;left:50%;top:34%;z-index:8;transform:translate(-50%,-50%) rotate(-12deg);font-weight:900;font-size:min(13vw,64px);letter-spacing:2px;padding:6px 22px;border:7px solid;border-radius:18px;background:rgba(255,255,255,.88);pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.08)}
+#stamp.on{animation:stampIn .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes stampIn{0%{transform:translate(-50%,-50%) rotate(-12deg) scale(3);opacity:0}100%{transform:translate(-50%,-50%) rotate(-12deg) scale(1);opacity:1}}
+.hintB{position:relative;font-size:20px;margin-inline-end:6px}.hintB small{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#ff3b5a;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center}.hintB.dim{opacity:.45}
 .exp{background:#f3f0ff;border-radius:14px;padding:10px;color:#3a3060;font-weight:700;font-size:14px;margin:8px 0 12px;text-align:start;line-height:1.45}
 </style>
 </head>
@@ -36,11 +43,13 @@ body{color:#fff}
   <button class="rb" id="mapBtn"></button>
   <div class="pill"><b id="lvName"></b><small class="hearts" id="hearts"></small></div>
   <div class="sp"></div>
+  <button class="rb hintB" id="hintBtn" hidden></button>
   <button class="rb" id="sndBtn"></button>
 </div>
 <div class="case" id="case" hidden><div class="t" id="caseT"></div><div class="ev" id="caseE" hidden></div></div>
 <div class="panel" id="panel" hidden><div class="q" id="qTxt"></div><div class="st" id="stList"></div><button class="acc" id="accBtn" disabled></button></div>
 <div id="toast"></div>
+<div id="stamp" hidden></div>
 <section class="scr" id="title" hidden>
   <button class="rb homeT" id="homeT" hidden></button>
   <h1 class="logo" style="margin-top:3vh"><span class="a">WHO</span><span class="b">LIED?</span></h1>
