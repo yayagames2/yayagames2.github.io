@@ -1,8 +1,11 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { carModel } from '../lib/carkit.js';
+import { glbCar, preloadGlbCars } from '../lib/glbcar.js';
+preloadGlbCars();
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, studioEnv, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch, CONFETTI, SND_ON, SND_OFF } from '../lib/kit.js';
 const S = store('drift-save', { coins: 0, stars: {}, best: {}, car: 0, owned: [0], paint: {}, smoke: 0, smokes: [0], ev: 0, assist: 1, tut: 0 });
+S.owned = [0, 1, 2, 3, 4, 5]; if (!(S.car >= 0 && S.car < 6)) S.car = 0;
 const E = engine(S, { fov: 60, far: 1400, bloom: [.28, .5, 1.05], exposure: 1.0, vignette: .28, sat: 1.12 });
 const { scene, camera, renderer } = E; studioEnv(E, '#f4f0ff', '#4a4060', .45);
 const A = audio(S); const SP = particles(E, 600, true); const CF = particles(E, 500);
@@ -17,14 +20,16 @@ const TRACKS = [
   { n: T('מעבר ההרים', 'Mountain Pass'), ic: '🏔️', pts: [[0, 0], [100, -10], [152, 38], [126, 90], [166, 140], [116, 192], [32, 172], [4, 122], [-58, 150], [-112, 104], [-94, 32], [-44, 8]], sky: ['#2a7ae0', '#cfe8ff'], sun: '#fff6e4', sunI: 3.0, sunDir: [.5, .75, .35], fog: '#bcd8f0', fogN: 140, fogF: 720, ground: 'grass', night: 0, hemi: ['#dff0ff', '#4a6a3a', 1.0] },
   { n: T('עיר הניאון', 'Neon City'), ic: '🌃', pts: [[0, 0], [118, 0], [142, 24], [142, 98], [120, 120], [64, 120], [42, 142], [42, 188], [20, 210], [-62, 210], [-84, 188], [-84, 22], [-62, 0]], sky: ['#06041a', '#3a1a5a'], sun: '#9ab0ff', sunI: .55, sunDir: [.3, .8, .4], fog: '#1a0e30', fogN: 90, fogF: 520, ground: 'city', night: 1, hemi: ['#6a5aaa', '#1a1028', .3] }];
 const EVENTS = [
-  { t: 0, laps: 2, need: 0 }, { t: 1, laps: 2, need: 2 }, { t: 2, laps: 2, need: 4 }, { t: 0, laps: 2, rev: 1, need: 6 },
+  { t: 0, laps: 2, need: 0 }, { t: 1, laps: 2, need: 0 }, { t: 2, laps: 2, need: 4 }, { t: 0, laps: 2, rev: 1, need: 6 },
   { t: 1, laps: 2, rev: 1, need: 9 }, { t: 2, laps: 2, rev: 1, need: 12 }, { t: 0, laps: 3, need: 15, hard: 1 }, { t: 2, laps: 3, rev: 1, need: 18, hard: 1 }];
 const STARQ = [4000, 12000, 26000];
 const CARS = [
-  { n: 'ROOKIE', m: 'hatchback-sports', d: T('האצ׳בק ספורט קליל – קל לשליטה', 'Light sport hatch – easy to handle'), max: 41, acc: 19, grip: 8.5, dg: 1.7, kick: 1.25, price: 0 },
-  { n: 'KAZE 86', m: 'sedan-sports', d: T('קופה יפנית קלאסית – נולדה לדריפט', 'Classic Japanese coupe – born to drift'), max: 47, acc: 21, grip: 8.2, dg: 1.45, kick: 1.45, price: 600 },
-  { n: 'TAXI', m: 'taxi', d: T('מונית צהובה משוגעת – הרבה כוח', 'A crazy yellow cab – lots of power'), max: 51, acc: 24, grip: 7.6, dg: 1.3, kick: 1.6, price: 1500 },
-  { n: 'POLICE', m: 'police', d: T('ניידת עם אורות מהבהבים – הכי מהירה', 'Cop car with flashing lights – the fastest'), max: 57, acc: 28, grip: 8.8, dg: 1.5, kick: 1.5, price: 3200, siren: 1 }];
+  { n: 'EMBER GT', m: 'g:ember', d: T('קופה שרירית עם פסים וכנף ענקית', 'Striped muscle coupe with a giant wing'), max: 47, acc: 21, grip: 8.2, dg: 1.45, kick: 1.5, price: 0 },
+  { n: 'PIXIE', m: 'g:pixie', d: T('האצ׳בק קטן וזריז – הכי קל לשליטה', 'Small nimble hot hatch – easiest to handle'), max: 42, acc: 20, grip: 8.7, dg: 1.7, kick: 1.25, price: 0 },
+  { n: 'KAZE 86', m: 'g:kaze', d: T('קופה יפנית קלאסית – נולדה לדריפט', 'Classic Japanese coupe – born to drift'), max: 45, acc: 20, grip: 8.0, dg: 1.4, kick: 1.6, price: 0 },
+  { n: 'RALLY X', m: 'g:rally', d: T('מכונית ראלי עם פנסי גג – חזקה ויציבה', 'Rally car with roof lights – strong and stable'), max: 49, acc: 24, grip: 8.6, dg: 1.5, kick: 1.4, price: 0 },
+  { n: 'VIPER', m: 'g:viper', d: T('סופרקאר אדומה עם מנוע מאחור – מהירה', 'Red mid-engine supercar – fast'), max: 54, acc: 26, grip: 8.6, dg: 1.5, kick: 1.5, price: 0 },
+  { n: 'VOLT', m: 'g:volt', d: T('היפרקאר חשמלית עם אורות ניאון – הכי מהירה', 'Electric hypercar with neon lights – the fastest'), max: 58, acc: 28, grip: 8.9, dg: 1.5, kick: 1.5, price: 0 }];
 const PAINTS = ['orig', '#f0f2f6', '#e8202a', '#1a1c22', '#ffb21a', '#1a6aff', '#2ad86a', '#ff5ab8', '#8a3aff', '#2ae0e0', '#ff7a1a'];
 const SMOKES = [[.92, .92, .95], [1, .35, .55], [.35, .6, 1], [.45, 1, .5], [1, .85, .3], [.75, .45, 1]];
 const SMOKEP = [0, 150, 150, 200, 200, 300];
@@ -230,8 +235,16 @@ function addKit(md, col, ci) { const M = md.M, body = md.body; const dark = new 
   const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.fillStyle = light ? '#111' : '#fff'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill(); g.fillStyle = light ? '#fff' : '#111'; g.font = '900 80px Rubik,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['7', '86', '24', '01'][ci] || '9', 64, 70);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const nm = new THREE.MeshStandardMaterial({ map: tx, transparent: true, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2 });
   for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(.5, .5), nm); d.position.set((M.ws + M.rb) / 2 - .1, (M.bot + M.belt) / 2 + .06, s * (M.W / 2 + .035)); d.rotation.y = s > 0 ? 0 : Math.PI; body.add(d); } }
-function carMesh(ci, paint, forceCol) { const cd = CARS[ci]; const [mk, oc, xo] = CMOD[cd.m]; const col = forceCol || (paint && paint !== 'orig' ? paint : oc);
-  const md = carModel(mk, Object.assign({ paint: col }, xo || {})); addKit(md, col, ci); const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt); tilt.add(md.root); const body = md.root;
+function glbMesh(k) { const gc = glbCar(k); const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt); tilt.add(gc.root); const L = 4.6, W = 2.0, H = 1.35;
+  const glowM = new THREE.MeshBasicMaterial({ color: '#ff2030', map: GLOWT, transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (const s of [-1, 1]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(.8, .5), glowM); g.position.set(s * .58, .78, -L / 2 - .06); g.rotation.y = Math.PI; tilt.add(g); }
+  const tl = { set emissiveIntensity(v) { glowM.opacity = v > 2 ? .95 : .3; } };
+  const hlM = new THREE.MeshBasicMaterial({ color: '#fff4d8', map: BEAMT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }); const beam = new THREE.Mesh(new THREE.PlaneGeometry(6, 16).rotateX(-Math.PI / 2), hlM); beam.position.set(0, .05, L / 2 + 7.6); root.add(beam);
+  const ug = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.8, L * 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7ad8ff', map: GLOWT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); ug.position.y = .04; root.add(ug);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.35, L * 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', map: GLOWT, transparent: true, opacity: .55, depthWrite: false })); blob.position.y = .03; root.add(blob);
+  return { root, tilt, body: gc.root, wheels: gc.wheels, tl, ug, hl: hlM, siren: null, L, W, wb: 1.45, wr: .36, H }; }
+function carMesh(ci, paint, forceCol) { const cd = CARS[ci]; if (cd.m.startsWith('g:')) return glbMesh(cd.m.slice(2)); const dk = cd.m.startsWith('d:') ? cd.m.slice(2) : null; const [mk, oc, xo] = dk ? [] : CMOD[cd.m]; const pc = forceCol || (paint && paint !== 'orig' ? paint : null); const col = pc || oc;
+  const md = dk ? dreamCar(dk, { paint: pc }) : carModel(mk, Object.assign({ paint: col }, xo || {})); if (!dk) addKit(md, col, ci); const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt); tilt.add(md.root); const body = md.root;
   const wheels = md.wheels; for (const w of wheels) root.add(w.piv);
   const L = md.L, W = md.W, H = md.H, wb = md.M.fa, wr = md.wr;
   // brake / tail glow
@@ -257,7 +270,7 @@ function nameTag(txt, col) { const c = cnv(256, 80), x = c.getContext('2d'); x.f
 function clearRivals() { RIV.forEach(r => scene.remove(r.cm.root)); RIV = []; if ($('posPill')) $('posPill').hidden = true; }
 const turnK = (a, b) => wrapPi(Math.atan2(b.x, b.z) - Math.atan2(a.x, a.z));
 function makeRivals() { clearRivals(); const e = EVENTS[ev]; const base = (25.5 + ev * 1.6 + (e.hard ? 2.5 : 0)) * 1.17;
-  [[8, 2.8], [5, -2.8], [1, 3.8]].forEach(([di, lat], k) => { const cm = carMesh(RIVC[k][0], 'orig', RIVC[k][1]); scene.add(cm.root); const tag = nameTag(RIVN[k], RIVC[k][1]); tag.position.y = cm.H + 1.3; cm.root.add(tag);
+  [[8, 2.8], [5, -2.8], [1, 3.8]].forEach(([di, lat], k) => { const rp = [2, 4, 1, 3, 5, 0].filter(i => i !== S.car), rci = rp[k]; const cm = carMesh(rci, 'orig'); scene.add(cm.root); const tag = nameTag(RIVN[k], RIVC[k][1]); tag.position.y = cm.H + 1.3; cm.root.add(tag);
     RIV.push({ cm, tag, s: 2 + di, lat, lat0: lat, v: 0, vmax: base * [1.04, 1, .96][k], yaw: 0, wa: 0, done: 0, bt: 0, k }); }); placeRivals(0); $('posPill').hidden = false; }
 function placeRivals(dt) { const n = TRK.n, P = TRK.P, Tn = TRK.T, Nn = TRK.N;
   for (const r of RIV) { const a = ((Math.floor(r.s) % n) + n) % n, b = (a + 1) % n, f = r.s - Math.floor(r.s);
@@ -280,9 +293,9 @@ function stepRivals(dt) { if (!RIV.length) return; const n = TRK.n, Tn = TRK.T, 
   placeRivals(dt); }
 const myPlace = () => 1 + RIV.filter(r => r.done || (r.s - 2) > car.prog).length;
 function start() { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('drift',ev))return;}catch(_e){} A.ac(); camera.clearViewOffset(); S.ev = ev; S.save(); $('loading').hidden = false; setTimeout(() => { buildTrack(EVENTS[ev]); newCar(); makeRivals(); for (const gg of GIFTS) { gg.got = 0; gg.g.visible = true; }
-  raceT = 0; lap = 0; score = 0; gifts = 0; $('loading').hidden = true; $('title').hidden = true; $('hud').hidden = false; $('spd').hidden = false; $('mini').hidden = false; $('cL').hidden = true; $('cR').hidden = false; $('tp').hidden = false; $('nit').hidden = false; $('bGas').hidden = !!S.assist; $('endSheet').hidden = true; updHud();
+  raceT = 0; lap = 0; score = 0; gifts = 0; $('loading').hidden = true; $('title').hidden = true; $('hud').hidden = false; $('spd').hidden = false; $('mini').hidden = false; $('cL').hidden = false; $('cR').hidden = false; $('tp').hidden = true; $('nit').hidden = false; $('bGas').hidden = !!S.assist; $('endSheet').hidden = true; updHud();
   state = 'count'; cdT = 3.2; A.loopTone('eng', 'sawtooth', 60, .028); A.loopTone('eng2', 'square', 120, .007); A.loopOn('scr', 'bandpass', 1900, 3, .0001); A.startMusic({ chords: [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 43, 47]], bpm: 122, kick: true, vol: .55, lead: true });
-  if ((S.tut || 0) < 2) { S.tut = 2; S.save(); setTimeout(() => toast(T('👆 גוררים את האצבע ימינה ושמאלה כדי לנווט · בפנייה חדה המכונית מחליקה לבד · דריפטים ממלאים את הניטרו 🔥', '👆 Drag your finger left and right to steer · in sharp turns the car slides by itself · drifts fill up the NITRO 🔥'), 6000), 3300); } }, 40); }
+  if ((S.tut || 0) < 3) { S.tut = 3; S.save(); setTimeout(() => toast(T('◀ ▶ לוחצים על החצים כדי לנווט · בפנייה חדה המכונית מחליקה לבד · דריפטים ממלאים את הניטרו 🔥', '◀ ▶ Tap the arrows to steer · in sharp turns the car slides by itself · drifts fill up the NITRO 🔥'), 6000), 3300); } }, 40); }
 function cdTick(dt) { const b = Math.ceil(cdT); cdT -= dt; const a = Math.ceil(cdT); if (a !== b && a >= 0) { $('cd').innerHTML = `<b>${a > 0 ? a : 'GO!'}</b>`; A.tone(a > 0 ? 440 : 880, a > 0 ? .15 : .4, 'square', .06); } if (cdT <= 0) { state = 'play'; setTimeout(() => $('cd').innerHTML = '', 700); } }
 
 /* ================= PHYSICS ================= */
@@ -291,9 +304,9 @@ function step(dt) { const c = car, cd = CARS[S.car]; const assist = !!S.assist; 
   c.steer = lerp(c.steer, steerIn, Math.min(1, dt * (steerIn ? 15 : 12)));
   const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = -fz, rz = fx; let vF = c.vx * fx + c.vz * fz, vR = c.vx * rx + c.vz * rz; const sp = Math.hypot(c.vx, c.vz);
   const gas = state === 'play' && (assist ? !inp.brk : inp.gas); const off = c.off;
-  const nb = c.boost > 0; if (gas) vF += (cd.acc + (nb ? 20 : 0)) * (1 - clamp(vF / (cd.max * (off ? .55 : 1) * (nb ? 1.28 : 1)), 0, 1.2)) * dt * (c.drift ? .92 : 1);
+  const nb = c.boost > 0; if (gas) vF += (cd.acc + (nb ? 20 : 0)) * (1 - clamp(vF / (cd.max * (off ? .8 : 1) * (nb ? 1.28 : 1)), 0, 1.2)) * dt * (c.drift ? .92 : 1);
   if (inp.brk && state === 'play') vF -= (vF > 0 ? 26 : 7) * dt; if (vF < -8) vF = -8;
-  vF -= vF * (.12 + (off ? 1.3 : 0)) * dt; if (!gas && !inp.brk) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 2.5 * dt);
+  vF -= vF * (.12 + (off ? .3 : 0)) * dt; if (!gas && !inp.brk) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 2.5 * dt);
   if (inp.hb) { vF -= vF * .5 * dt; }
   // drift entry
   c.hbT -= dt; if (inp.hb && !c.prevHb && sp > 8) { c.hbT = .35; const dir = steerIn || Math.sign(c.yr) || 1; c.yr += -dir * cd.kick; c.drift = 1; A.noise(.25, 'bandpass', 1500, 2, .05); }
@@ -314,7 +327,7 @@ function step(dt) { const c = car, cd = CARS[S.car]; const assist = !!S.assist; 
   c.pos.x += c.vx * dt; c.pos.z += c.vz * dt;
   // track
   const pi = c.idx; c.idx = nearest(c); let di = c.idx - pi; const n = TRK.n; if (di > n / 2) di -= n; if (di < -n / 2) di += n; c.prog += di;
-  const P = TRK.P[c.idx], N = TRK.N[c.idx]; const d = (c.pos.x - P.x) * N.x + (c.pos.z - P.z) * N.z; c.off = Math.abs(d) > HW + 1.3; c.zone = TRK.inZone[c.idx]; c.close = Math.abs(d) > HW - 1.6 && Math.abs(d) < WALL - .2;
+  const P = TRK.P[c.idx], N = TRK.N[c.idx]; const d = (c.pos.x - P.x) * N.x + (c.pos.z - P.z) * N.z; c.off = Math.abs(d) > HW + 1.3; if (c.off && state === 'play') { const pull = Math.min(1, (Math.abs(d) - HW - 1.3) / 3) * 7 * dt * Math.sign(d); c.vx -= N.x * pull; c.vz -= N.z * pull; } c.zone = TRK.inZone[c.idx]; c.close = Math.abs(d) > HW - 1.6 && Math.abs(d) < WALL - .2;
   const lim = WALL - CM.W * .5; if (Math.abs(d) > lim) { const s = Math.sign(d); c.pos.x -= N.x * (Math.abs(d) - lim) * s; c.pos.z -= N.z * (Math.abs(d) - lim) * s; const vn = c.vx * N.x + c.vz * N.z; if (vn * s > 0) { c.vx -= N.x * vn * 1.35; c.vz -= N.z * vn * 1.35; c.vx *= .8; c.vz *= .8; if (Math.abs(vn) > 3.5) wallHit(Math.abs(vn), c.pos.clone().addScaledVector(N, s * CM.W * .5)); } }
   return { sp, slip, vF }; }
 function spinOut() { const c = car; c.vx *= .45; c.vz *= .45; c.yr *= .3; c.drift = 0; loseChain(T('סחרור!', 'SPIN OUT!')); A.noise(.6, 'bandpass', 900, 1, .08, 0, 300); }
@@ -325,11 +338,11 @@ function bank() { const c = car; const v = c.chain; if (v < 50) { c.chain = 0; c
 
 /* ================= FRAME ================= */
 const camP = V3(0, 6, -10), camT = V3(); let camInit = false, showA = 0;
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.04, (now - last) / 1000); last = now; A.tick(); update(dt, now); E.render(); }
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.04, (now - last) / 1000); last = now; A.tick(); update(dt, now); const shade = TRK && TRK.td.night ? .62 : 1; if (CM && CM.spr) { CM.spr.update(camera, CM.root.rotation.y); CM.spr.setShade(shade); } for (const r of RIV) if (r.cm.spr) { r.cm.spr.update(camera, r.cm.root.rotation.y); r.cm.spr.setShade(shade); } E.render(); }
 function update(dt, now) {
   if (state === 'count') cdTick(dt);
   if (TRK && car && (state === 'play' || state === 'count' || state === 'end')) { const h = dt / 2; let r; for (let k = 0; k < 2; k++) r = step(h); if (state === 'play') raceT += dt; post(dt, r); stepRivals(dt); }
-  if (state === 'title' && CM) { showA += dt * .25; const p = car.pos; const port = innerHeight > innerWidth, R = port ? 10.5 : 8.5; camera.up.set(0, 1, 0); camera.position.set(p.x + Math.sin(showA) * R, port ? 2.6 : 2.4, p.z + Math.cos(showA) * R); camera.lookAt(p.x, port ? -2.1 : .7, p.z); if (!port) { camera.setViewOffset(innerWidth, innerHeight, innerWidth * .22, 0, innerWidth, innerHeight); } else camera.clearViewOffset(); camera.fov = 50; camera.updateProjectionMatrix(); for (const w of CM.wheels) { w.piv.rotation.y = w.front ? Math.sin(showA * 2) * .3 : 0; } CM.tilt.rotation.set(0, 0, 0); }
+  if (state === 'title' && CM) { showA += dt * .25; const p = car.pos; const port = innerHeight > innerWidth, R = port ? 10.5 : 8.5; camera.up.set(0, 1, 0); const sa = CM.spr ? car.h + Math.PI + Math.sin(showA * 1.6) * .75 : showA; camera.position.set(p.x + Math.sin(sa) * R, port ? 2.6 : 2.4, p.z + Math.cos(sa) * R); camera.lookAt(p.x, port ? -2.1 : .7, p.z); if (!port) { camera.setViewOffset(innerWidth, innerHeight, innerWidth * .22, 0, innerWidth, innerHeight); } else camera.clearViewOffset(); camera.fov = 50; camera.updateProjectionMatrix(); for (const w of CM.wheels) { w.piv.rotation.y = w.front ? Math.sin(showA * 2) * .3 : 0; } CM.tilt.rotation.set(0, 0, 0); }
   for (const g of GIFTS) if (!g.got) { g.g.rotation.y += dt * 1.6; g.g.position.y = 1.1 + Math.sin(now / 400 + g.ph) * .25; g.g.userData.glow.position.y = -g.g.position.y + .06; }
   if (car) { sun.position.set(car.pos.x + skyM.uniforms.sd.value.x * 60, skyM.uniforms.sd.value.y * 60 + 25, car.pos.z + skyM.uniforms.sd.value.z * 60); sun.target.position.copy(car.pos); }
   SMK.update(dt); SP.update(dt, 0); CF.update(dt, 0); drawMini(); }
@@ -360,8 +373,8 @@ function post(dt, r) { const c = car, cd = CARS[S.car]; const { sp, slip, vF } =
     const lp = Math.floor(c.prog / TRK.n); if (lp > lap) { lap = lp; if (lap >= TRK.ev.laps) finish(); else { pop(T('הקפה ', 'LAP ') + (lap + 1), T('המתנות חזרו!', 'Gifts are back!')); for (const g of GIFTS) { g.got = 0; g.g.visible = true; } A.tone(700, .2, 'triangle', .07); } }
     if (Math.floor(raceT * 4) !== Math.floor((raceT - dt) * 4)) updHud(); }
   // camera
-  const vd = sp > 3 ? V3(c.vx / sp, 0, c.vz / sp) : V3(fx, 0, fz); const dir = V3(fx, 0, fz).lerp(vd, .55).normalize(); const port = innerHeight > innerWidth; const dist = (5.9 + sp * .04) * (port ? 1.3 : 1), hgt = (2.3 + sp * .018) * (port ? 1.35 : 1);
-  const side = V3(-dir.z, 0, dir.x); c.camS = lerp(c.camS || 0, clamp(slip, -1, 1) * 1.6, Math.min(1, dt * 2.5)); const want = c.pos.clone().addScaledVector(dir, -dist).addScaledVector(side, c.camS).setY(hgt * .9); if (!camInit || state === 'count' && cdT > 3) { camP.copy(want); camInit = true; } camP.lerp(want, Math.min(1, dt * 5)); camT.lerp(c.pos.clone().addScaledVector(dir, 4).setY(.9), Math.min(1, dt * 8));
+  const fwdV = c.vx * fx + c.vz * fz; const vd = sp > 3 && fwdV > 1 ? V3(c.vx / sp, 0, c.vz / sp) : V3(fx, 0, fz); const dir = V3(fx, 0, fz).lerp(vd, .7).normalize(); const port = innerHeight > innerWidth; const cz = .88, dist = (5.9 + sp * .04) * (port ? 1.3 : 1) * cz, hgt = (2.3 + sp * .018) * (port ? 1.35 : 1) * cz;
+  const side = V3(-dir.z, 0, dir.x); c.camS = lerp(c.camS || 0, clamp(slip, -1, 1) * .5, Math.min(1, dt * 2.5)); const want = c.pos.clone().addScaledVector(dir, -dist).addScaledVector(side, c.camS).setY(hgt * .9); if (!camInit || state === 'count' && cdT > 3) { camP.copy(want); camInit = true; } camP.lerp(want, Math.min(1, dt * 6)); camT.lerp(c.pos.clone().addScaledVector(dir, 4).setY(.9), Math.min(1, dt * 8));
   camera.position.copy(camP); if (c.hit > .3) camera.position.add(V3(rnd(-.12, .12), rnd(-.1, .1), 0)); camera.up.set(Math.sin(-c.camS * .03) * dir.z, 1, -Math.sin(-c.camS * .03) * dir.x).normalize(); camera.lookAt(camT); const fov = (port ? 70 : 60) + sp * .32 + (c.boost > 0 ? 9 : 0); if (Math.abs(camera.fov - fov) > .2) { camera.fov = lerp(camera.fov, fov, dt * 3); camera.updateProjectionMatrix(); }
   $('spdTxt').textContent = Math.round(sp * 3.6); }
 
@@ -414,7 +427,7 @@ function renderTitle() { $('coinN').textContent = fmtN(S.coins); $('tabE').textC
   const e = EVENTS[ev]; $('evInfo').textContent = unlocked(ev) ? `${e.laps} ${T('הקפות', 'laps')} · ${T('שיא', 'Best')}: ${fmtN(S.best[ev] || 0)} · ⭐ ${fmtN(STARQ[0] * e.laps)} / ${fmtN(STARQ[1] * e.laps)} / ${fmtN(STARQ[2] * e.laps)}` : T(`🔒 צריך ${e.need} כוכבים כדי לפתוח (יש לך ${totalStars()})`, `🔒 Need ${e.need} stars to unlock (you have ${totalStars()})`);
   const cd = CARS[gi], own = S.owned.includes(gi); $('carN').textContent = cd.n + (own ? '' : ' 🔒'); $('carD').textContent = cd.d;
   $('carB').innerHTML = [[T('מהירות', 'Speed'), cd.max / 50], [T('תאוצה', 'Accel'), cd.acc / 24], [T('אחיזה', 'Grip'), cd.grip / 9], [T('דריפט', 'Drift'), (cd.kick - .8) / .9]].map(([n, v]) => `<span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i>`).join('');
-  const pc = S.paint[gi] || 'orig'; $('paints').innerHTML = `<span>🎨</span>` + PAINTS.map(c => `<button data-c="${c}" style="background:${c === 'orig' ? 'conic-gradient(#ff5a5a,#ffd23a,#5ae08a,#5ab8ff,#c07aff,#ff5a5a)' : c}" class="${c === pc ? 'on' : ''}"></button>`).join('');
+  $('paints').hidden = /^[dg]:/.test(CARS[gi].m); const pc = S.paint[gi] || 'orig'; $('paints').innerHTML = `<span>🎨</span>` + PAINTS.map(c => `<button data-c="${c}" style="background:${c === 'orig' ? 'conic-gradient(#ff5a5a,#ffd23a,#5ae08a,#5ab8ff,#c07aff,#ff5a5a)' : c}" class="${c === pc ? 'on' : ''}"></button>`).join('');
   $('smokes').innerHTML = `<span>💨</span>` + SMOKES.map((c, i) => `<button data-s="${i}" style="background:rgb(${c.map(v => Math.min(255, v * 255 | 0))})" class="${i === S.smoke ? 'on' : ''} ${S.smokes.includes(i) ? '' : 'lk'}"></button>`).join('');
   $('buyBtn').hidden = own; $('buyBtn').textContent = T(`קנה ב־🪙 ${cd.price}`, `Buy for 🪙 ${cd.price}`); $('buyBtn').disabled = S.coins < cd.price;
   $('goBtn').textContent = tab === 'G' && !own ? T('🔒 הרכב נעול', '🔒 Car locked') : unlocked(ev) ? T('🏁 יוצאים לדריפט!', '🏁 Let’s drift!') : T('🔒 נעול', '🔒 Locked'); $('goBtn').disabled = !unlocked(ev) || (tab === 'G' && !own);

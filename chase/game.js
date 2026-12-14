@@ -2,6 +2,8 @@ import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, isTouch, store, engine, 
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carMerged } from '../lib/carkit.js';
+import { glbCar, preloadGlbCars } from '../lib/glbcar.js';
+preloadGlbCars();
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const S = store('chase-save', { stars: {}, side: 'rob', lvl: { rob: 0, cop: 0 }, car: { rob: 0, cop: 0 }, tut: 0 });
@@ -13,9 +15,12 @@ const LOW = S.q === 'low';
 
 /* ================= DATA ================= */
 const CARS = {
-  rob: [{ n: 'Viper', k: 'sport', c: '#ffd21a', d: T('מהירה וזריזה – אחיזה טובה', 'Fast and nimble – good grip'), max: 35, acc: 15, grip: 7.2, turn: 2.35, mass: 1, hp: 100 },
-    { n: 'Bruiser', k: 'muscle', c: '#ff3a2a', d: T('כבדה וחזקה – מעיפה ניידות', 'Heavy and tough – knocks cops aside'), max: 33, acc: 13.5, grip: 6.4, turn: 2.15, mass: 1.5, hp: 160 },
-    { n: 'Shadow', k: 'sport', c: '#9a4aff', d: T('הכי מהירה – מחליקה בפניות', 'Fastest – drifts in turns'), max: 37.5, acc: 16, grip: 5.4, turn: 2.45, mass: .9, hp: 85 }],
+  rob: [{ n: 'Ember GT', k: 'g:ember', d: T('קופה חזקה עם כנף – מאוזנת', 'Strong winged coupe – balanced'), max: 35, acc: 15, grip: 7, turn: 2.35, mass: 1.2, hp: 120 },
+    { n: 'Pixie', k: 'g:pixie', d: T('קטנה וזריזה – פונה הכי חד', 'Small and nimble – sharpest turns'), max: 34, acc: 15.5, grip: 8, turn: 2.55, mass: .9, hp: 90 },
+    { n: 'Kaze 86', k: 'g:kaze', d: T('קלאסית ומחליקה – כיף בפניות', 'Classic and slidey – fun in turns'), max: 35.5, acc: 15, grip: 6.2, turn: 2.45, mass: 1, hp: 100 },
+    { n: 'Rally X', k: 'g:rally', d: T('ראלי כבדה – מעיפה ניידות', 'Heavy rally car – knocks cops aside'), max: 33, acc: 14, grip: 7.6, turn: 2.2, mass: 1.6, hp: 170 },
+    { n: 'Viper', k: 'g:viper', d: T('סופרקאר – מהירה מאוד', 'Supercar – very fast'), max: 37.5, acc: 16.5, grip: 6.4, turn: 2.45, mass: .95, hp: 95 },
+    { n: 'Volt', k: 'g:volt', d: T('היפרקאר חשמלית – הכי מהירה', 'Electric hypercar – the fastest'), max: 38.5, acc: 17, grip: 6.6, turn: 2.4, mass: 1, hp: 100 }],
   cop: [{ n: 'Cruiser', k: 'police', c: '#ffffff', d: T('ניידת מאוזנת ויציבה', 'Balanced, steady patrol car'), max: 35, acc: 14.5, grip: 7, turn: 2.3, mass: 1.3, hp: 140 },
     { n: 'Interceptor', k: 'policeS', c: '#ffffff', d: T('ספורטיבית ומהירה במיוחד', 'Sporty and extra fast'), max: 38, acc: 16.5, grip: 6.4, turn: 2.4, mass: 1.1, hp: 110 },
     { n: 'Bulldog', k: 'policeV', c: '#ffffff', d: T('ג׳יפ ענק – מתנגשת הכי חזק', 'Huge SUV – hits the hardest'), max: 33, acc: 13, grip: 8, turn: 2.1, mass: 1.9, hp: 220 }],
@@ -175,7 +180,7 @@ const barR = new THREE.MeshBasicMaterial({ color: '#ff2020' }), barB = new THREE
 const poolG = new THREE.PlaneGeometry(13, 13); poolG.rotateX(-Math.PI / 2); poolG.translate(0, .07, 0);
 const poolM = new THREE.MeshBasicMaterial({ map: null, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5 });
 const cars = [];
-function makeCar(kind, color, role, st) { const g = new THREE.Group(); const body = new THREE.Mesh(GEO[kind].body, bodyMat(color)); body.castShadow = !LOW; g.add(body); g.add(new THREE.Mesh(GEO[kind].lights, LIGHTM)); const beam = new THREE.Mesh(BEAMG, BEAMM); g.add(beam);
+function makeCar(kind, color, role, st) { const g = new THREE.Group(); if (kind.startsWith('g:')) { const gc = glbCar(kind.slice(2)); g.add(gc.root); g.userData.glb = gc; } else { const body = new THREE.Mesh(GEO[kind].body, bodyMat(color)); body.castShadow = !LOW; g.add(body); g.add(new THREE.Mesh(GEO[kind].lights, LIGHTM)); } const beam = new THREE.Mesh(BEAMG, BEAMM); g.add(beam);
   const pol = kind.startsWith('police'); if (pol) { const y = GEO[kind].H + .16; const r = new THREE.Mesh(new THREE.BoxGeometry(.55, .2, .32), barR), b = new THREE.Mesh(new THREE.BoxGeometry(.55, .2, .32), barB); r.position.set(-.33, y, -.2); b.position.set(.33, y, -.2); g.add(r, b); g.add(new THREE.Mesh(new THREE.BoxGeometry(1.3, .1, .4), new THREE.MeshStandardMaterial({ color: '#222' }))).position.set(0, y - .1, -.2);
     if (!poolM.map) poolM.map = E.glowTex; const pl = new THREE.Mesh(poolG, poolM.clone()); g.add(pl); g.userData.pool = pl; }
   scene.add(g); const c = { g, kind, role, st: { ...st }, x: 0, z: 0, a: 0, vx: 0, vz: 0, vf: 0, vs: 0, hp: st.hp, maxHp: st.hp, flat: 0, nitro: 1, loose: 0, roll: 0, pol, dead: 0, ctl: { gas: 0, brk: 0, steer: 0, hb: 0, nit: 0 }, siren: pol };
@@ -306,7 +311,7 @@ function startRound(side, lvl) { clearRound(); G.side = side; G.lvl = lvl; const
   else { G.need = L.rob; G.heat = 0; for (let i = 0; i < Math.min(2, L.rob); i++) spawnRobber(i); G.spk = 3; heliShow(true); heli.x = me.x; heli.z = me.z - 30; }
   for (let i = 0; i < 4; i++) { const [x, z] = randRoadSpot(40, [me.x, me.z]); G.picks.push(makePick(i % 2 ? 'fix' : 'nit', x, z)); }
   $('bSpk').hidden = side !== 'cop'; updSpk(); }
-function spawnRobber(i) { const me = G.me, L = G.cfg; const [x, z, along] = randRoadSpot(90, [me.x, me.z]); const kinds = ['muscle', 'sport', 'sedan', 'suv'], cols = ['#ff3a2a', '#ffd21a', '#1a1a1a', '#9a4aff']; const c = makeCar(kinds[(G.caught + i) % 4], cols[(G.caught + i) % 4], 'rob', { max: L.rmax, acc: 14, grip: 7, turn: 2.3, mass: 1.1, hp: L.hp });
+function spawnRobber(i) { const me = G.me, L = G.cfg; const [x, z, along] = randRoadSpot(90, [me.x, me.z]); const kinds = ['g:kaze', 'g:ember', 'g:pixie', 'g:viper', 'g:rally', 'g:volt'], cols = ['#ff3a2a', '#ffd21a', '#1a1a1a', '#9a4aff']; const c = makeCar(kinds[(G.caught + i) % 6], cols[(G.caught + i) % 4], 'rob', { max: L.rmax, acc: 14, grip: 7, turn: 2.3, mass: 1.1, hp: L.hp });
   place(c, x, z, along ? 0 : Math.PI / 2); assignPath(c); c.bust = 0; c.stuck = 0; G.robs.push(c); return c; }
 
 /* ================= AI ================= */
@@ -357,17 +362,17 @@ function hud(dt) { hudT -= dt; if (hudT > 0) return; hudT = .1; const me = G.me;
 
 /* ================= GAME LOOP ================= */
 let camPos = V3(0, 30, 60), camLook = V3(), camYaw = 0;
-function controls(dt) { const me = G.me, k = me.ctl; if (window.__bot) { let b = null, bd = 1e9; for (const p of (G.side === 'rob' ? G.bags : G.robs)) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < bd) { bd = d; b = p; } } if (b) aiCop(me, dt, { x: b.x, z: b.z, vx: b.vx || 0, vz: b.vz || 0 }); k.nit = 0; return; } const L = inp.l || keys.ArrowLeft || keys.KeyA, R = inp.r || keys.ArrowRight || keys.KeyD; const tgt = (R ? 1 : 0) - (L ? 1 : 0); me.steerS = me.steerS || 0; me.steerS += clamp(tgt - me.steerS, -dt * (tgt ? 7 : 11), dt * (tgt ? 7 : 11)); k.steer = me.steerS; k.gas = inp.gas || keys.ArrowUp || keys.KeyW ? 1 : 0; k.brk = inp.brk || keys.ArrowDown || keys.KeyS ? 1 : 0; k.hb = keys.ShiftLeft || keys.ShiftRight || (k.brk && k.gas) ? 1 : 0; if (k.hb) k.brk = 0; k.nit = inp.nit || keys.Space ? 1 : 0; }
+function controls(dt) { const me = G.me, k = me.ctl; if (window.__bot) { let b = null, bd = 1e9; for (const p of (G.side === 'rob' ? G.bags : G.robs)) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < bd) { bd = d; b = p; } } if (b) aiCop(me, dt, { x: b.x, z: b.z, vx: b.vx || 0, vz: b.vz || 0 }); k.nit = 0; return; } const L = inp.l || keys.ArrowLeft || keys.KeyA, R = inp.r || keys.ArrowRight || keys.KeyD; const tgt = (R ? 1 : 0) - (L ? 1 : 0); me.steerS = me.steerS || 0; me.steerS += clamp(tgt - me.steerS, -dt * (tgt ? 9 : 12), dt * (tgt ? 9 : 12)); k.steer = me.steerS; k.gas = inp.gas || keys.ArrowUp || keys.KeyW ? 1 : 0; k.brk = inp.brk || keys.ArrowDown || keys.KeyS ? 1 : 0; k.hb = keys.ShiftLeft || keys.ShiftRight || (k.brk && k.gas) ? 1 : 0; if (k.hb) k.brk = 0; k.nit = inp.nit || keys.Space ? 1 : 0; }
 function sim(dt) { const me = G.me; gt += dt; const play = G.state === 'play';
   if (play) { controls(dt); G.timeL -= dt; me.nitro = Math.min(1, me.nitro + dt * .035); }
-  else if (G.state === 'count' || G.state === 'end') { me.ctl.gas = me.ctl.steer = 0; me.ctl.brk = G.state === 'count' ? 1 : 0; me.ctl.nit = 0; }
+  else if (G.state === 'count' || G.state === 'end') { me.ctl.gas = me.ctl.steer = 0; me.ctl.brk = 0; me.ctl.nit = 0; if (G.state === 'count') { me.vx = me.vz = 0; me.vf = me.vs = 0; } }
   // AI
   const chaseTarget = G.side === 'rob' ? me : null;
   for (const c of G.civs) aiCiv(c, dt);
   for (const c of G.cops) aiCop(c, dt, chaseTarget || G.robs[0] || me);
   for (const r of G.robs) aiRob(r, dt, me);
   for (const c of cars) drive(c, dt); hitCars(); for (const c of cars) hitWalls(c, dt);
-  for (const c of cars) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.a; const lean = clamp(c.vs * .012, -.08, .08); c.g.rotation.z = -lean; c.g.rotation.x = clamp(-(c.vf - (c.pvf || 0)) * .02, -.05, .05); c.pvf = c.vf;
+  for (const c of cars) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.a; const lean = c.g.userData.spr ? 0 : clamp(c.vs * .012, -.08, .08); c.g.rotation.z = -lean; c.g.rotation.x = c.g.userData.spr ? 0 : clamp(-(c.vf - (c.pvf || 0)) * .02, -.05, .05); c.pvf = c.vf;
     if (Math.abs(c.vs) > 4.5 && Math.abs(c.vf) > 6 && Math.random() < .5) for (const s of [-1, 1]) FX.emit(V3(c.x - Math.sin(c.a) * 1.6 + Math.cos(c.a) * s * .9, .3, c.z - Math.cos(c.a) * 1.6 - Math.sin(c.a) * s * .9), V3(rnd(-.5, .5), rnd(.5, 1.2), rnd(-.5, .5)), [.6, .6, .66], rnd(1, 1.6), rnd(.6, 1.1), -.3, .28, .97);
     if (c.flat > 0 && Math.abs(c.vf) > 4 && Math.random() < .6) FXA.emit(V3(c.x + rnd(-1, 1), .25, c.z + rnd(-1, 1)), V3(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), [3, 1.8, .6], .14, .35, 10);
     if (c.hp < c.maxHp * .3 && c.hp < 900 && Math.random() < .3) FX.emit(V3(c.x + Math.sin(c.a) * 1.6, 1.2, c.z + Math.cos(c.a) * 1.6), V3(rnd(-.4, .4), rnd(1.5, 2.5), rnd(-.4, .4)), [.18, .18, .2], rnd(1.4, 2.2), 1.4, -.5, .45, .98); }
@@ -428,8 +433,8 @@ function copLogic(dt) { const me = G.me;
   me.hp = Math.max(me.maxHp * .15, me.hp); }
 function updCam(dt) { const me = G.me; if (!me) return; const sp = Math.abs(me.vf); if (G.state === 'title' && window.__cam) { const q = window.__cam; camera.position.set(...q.p); camera.lookAt(...q.l); camera.fov = q.f || 50; camera.updateProjectionMatrix(); return; }
   if (G.state === 'title') { const t = gt * .12; const tg = G.robs[0] || me; camLook.lerp(V3(tg.x, 1.5, tg.z), 1 - Math.exp(-3 * dt)); camPos.lerp(V3(tg.x - Math.sin(tg.a + Math.sin(t) * .9) * 16, 7.5 + Math.sin(t * .7) * 2, tg.z - Math.cos(tg.a + Math.sin(t) * .9) * 16), 1 - Math.exp(-2.5 * dt)); camera.position.copy(camPos); camera.lookAt(camLook); camera.fov = 58; camera.updateProjectionMatrix(); return; }
-  if (G.state === 'end' && G.endOrbit) { const t = gt * .35; camPos.lerp(V3(me.x + Math.sin(t) * 14, 6, me.z + Math.cos(t) * 14), 1 - Math.exp(-2 * dt)); camLook.lerp(V3(me.x, 1, me.z), 1 - Math.exp(-4 * dt)); camClip(me); }
-  else { const vh = sp > 3 ? Math.atan2(me.vx, me.vz) : me.a; const blend = me.vf < -1 ? me.a : vh; camYaw += wrapPi(lerp(me.a, me.a + wrapPi(blend - me.a), .35) - camYaw) * (1 - Math.exp(-4.5 * dt)); const dist = 9.5 + sp * .07, hgt = 3.6 + sp * .025;
+  if (G.state === 'end' && G.endOrbit) { const t = gt * .35, oa = me.g.userData.spr ? me.a + Math.PI + Math.sin(t) * .7 : t; camPos.lerp(V3(me.x + Math.sin(oa) * 14, 6, me.z + Math.cos(oa) * 14), 1 - Math.exp(-2 * dt)); camLook.lerp(V3(me.x, 1, me.z), 1 - Math.exp(-4 * dt)); camClip(me); }
+  else { const vh = sp > 3 ? Math.atan2(me.vx, me.vz) : me.a; const blend = me.vf < -1 ? me.a : vh; camYaw += wrapPi(lerp(me.a, me.a + wrapPi(blend - me.a), .35) - camYaw) * (1 - Math.exp(-(me.g.userData.spr ? 6.5 : 4.5) * dt)); const spr = true, dist = (spr ? 7.4 : 9.5) + sp * (spr ? .028 : .07), hgt = (spr ? 2.85 : 3.6) + sp * (spr ? .012 : .025);
     const want = V3(me.x - Math.sin(camYaw) * dist, hgt, me.z - Math.cos(camYaw) * dist); camPos.lerp(want, 1 - Math.exp(-7 * dt)); camLook.lerp(V3(me.x + Math.sin(me.a) * 6, 1.1, me.z + Math.cos(me.a) * 6), 1 - Math.exp(-9 * dt)); }
   camClip(me);
   camera.position.copy(camPos); if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .5; camera.position.y += rnd(-1, 1) * shake * .35; shake = Math.max(0, shake - dt * 2.2); } camera.lookAt(camLook);
@@ -482,7 +487,7 @@ $('goBtn').onclick = () => { A.ac(); begin(); };
 function attract() { clearRound(); G.side = 'cop'; G.cfg = LV.cop[1]; G.heat = 2; const side = S.side, cs = CARS[side][S.car[side] || 0]; const [sx, sz] = nodeP(4, 4);
   const hero = makeCar(cs.k, cs.c, 'me', cs); G.me = hero; place(hero, sx - LANE, sz + 10, 0); hero.hp = 999; for (let i = 0; i < (LOW ? 10 : 18); i++) spawnCiv([sx, sz]);
   if (side === 'rob') { const r = G.me; r.role = 'rob'; G.robs = [r]; r.st.max = 26; assignPath(r); for (let i = 0; i < 2; i++) { const c = spawnCop([r.x, r.z], [16, 40]); c.st.max = 25; } }
-  else { const r = makeCar('muscle', '#ff3a2a', 'rob', { max: 26, acc: 13, grip: 7, turn: 2.3, mass: 1.1, hp: 999 }); place(r, sx - LANE, sz + 26, 0); assignPath(r); G.robs = [r]; G.cops = [hero]; hero.mode = 'chase'; hero.stuck = 0; }
+  else { const r = makeCar('g:ember', '#ff3a2a', 'rob', { max: 26, acc: 13, grip: 7, turn: 2.3, mass: 1.1, hp: 999 }); place(r, sx - LANE, sz + 26, 0); assignPath(r); G.robs = [r]; G.cops = [hero]; hero.mode = 'chase'; hero.stuck = 0; }
   heliShow(true); heli.x = sx; heli.z = sz; }
 function showTitle() { G.state = 'title'; A.allOff(); A.stopMusic(); $('title').hidden = false; ['hud', 'mini', 'spd', 'cL', 'cR', 'bNit', 'bSpk', 'endSheet', 'pauseSheet', 'bustW'].forEach(id => $(id).hidden = true); $('cd').innerHTML = ''; $('msg').innerHTML = ''; G.endOrbit = 0; renderTitle(); attract(); }
 function titleSim(dt) { // attract mode: hero is AI too
@@ -494,7 +499,7 @@ let last = performance.now();
 function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.05, (now - last) / 1000) * (window.__fast || 1); last = now; A.tick(); if (G.state === 'pause') { E.render(); return; }
   if (G.slowT > 0) { G.slowT -= dt; dt *= .3; } const n = Math.ceil(dt / (1 / 60)); const h = dt / n;
   for (let i = 0; i < n; i++) { if (G.state === 'title') { titleSim(h); simTitle(h); } else sim(h); }
-  if (G.state !== 'title') { hud(dt); drawMini(); } E.render(); }
+  if (G.state !== 'title') { hud(dt); drawMini(); } for (const c of cars) if (c.g.userData.spr) c.g.userData.spr.update(camera, c.g.rotation.y); E.render(); }
 function simTitle(dt) { gt += dt; const me = G.me; for (const c of G.civs) aiCiv(c, dt); for (const c of cars) drive(c, dt); hitCars(); for (const c of cars) hitWalls(c, dt); for (const c of cars) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.a; } for (const c of G.civs) if (Math.hypot(c.x - me.x, c.z - me.z) > 150) respawnCiv(c, [me.x, me.z]);
   const tg = G.robs[0] || me; heli.x = lerp(heli.x, tg.x, dt * .8); heli.z = lerp(heli.z, tg.z, dt * .8); const hy = 28; heli.g.position.set(heli.x - 6, hy, heli.z - 8); heli.rot.rotation.y = gt * 28; heli.rot2.rotation.y = gt * 28 + Math.PI / 2; heli.spot.position.set(tg.x, .02, tg.z); const top = heli.g.position.clone(); top.y -= 1.2; heli.cone.position.copy(top); heli.cone.scale.set(1, top.y, 1); heli.cone.lookAt(tg.x, 0, tg.z); heli.cone.rotateX(-Math.PI / 2); heli.L.position.copy(top); heli.L.target.position.set(tg.x, 0, tg.z);
   const ph = Math.floor(gt * 7) % 4; barR.color.setRGB(ph < 2 ? 3 : .25, 0, 0); barB.color.setRGB(0, .12, ph >= 2 ? 3 : .3); for (const c of cars) if (c.g.userData.pool) c.g.userData.pool.material.color.set(ph < 2 ? '#ff2020' : '#2050ff');
