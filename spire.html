@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<script src="lib/i18n.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Spire Hop</title>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+:root{--bg:#7ec8f2;--accent:#ff8a1f;--deep:#1d3a7a;--btn:linear-gradient(180deg,#ffb23a,#ff7a1a);--btnsh:#b8480a;--scr:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:#7ec8f2;color:#1c2240;-webkit-user-select:none;user-select:none;touch-action:none}
+#hud .pill b{font-size:16px}
+.timer{direction:ltr;font-variant-numeric:tabular-nums}
+.timer.low{color:#e0303a;animation:tk .5s ease-in-out infinite alternate}@keyframes tk{to{transform:scale(1.1)}}
+.hearts{font-size:17px;letter-spacing:1px;direction:ltr}
+.gemc{direction:ltr}
+#prog{position:fixed;z-index:4;right:max(8px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:10px;height:42vh;border-radius:6px;background:rgba(255,255,255,.35);box-shadow:0 2px 8px rgba(0,0,0,.15);pointer-events:none}
+#prog i{position:absolute;left:0;right:0;bottom:0;border-radius:6px;background:linear-gradient(0deg,#ffb23a,#ffe14a)}
+#prog b{position:absolute;left:50%;transform:translate(-50%,50%);font-size:18px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+#prog s{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font-size:16px;text-decoration:none}
+#ctl{position:fixed;z-index:6;left:0;right:0;bottom:0;padding:0 max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:flex;align-items:flex-end;gap:12px;pointer-events:none;direction:ltr}
+#ctl button{pointer-events:auto;width:84px;height:84px;border-radius:28px;background:rgba(255,255,255,.82);box-shadow:0 6px 0 rgba(20,40,90,.25),0 10px 24px rgba(0,0,0,.18);font-size:34px;font-weight:900;color:#1d3a7a;display:grid;place-items:center;touch-action:none}
+#ctl button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(20,40,90,.25);background:#fff}
+#ctl .sp{flex:1}
+#bJ{width:104px!important;height:104px!important;border-radius:50%!important;background:linear-gradient(180deg,#ffd24a,#ff8a1a)!important;color:#fff!important;box-shadow:0 7px 0 #b8480a,0 12px 26px rgba(255,120,0,.35)!important;font-size:20px!important;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+#bJ.on{transform:translateY(5px);box-shadow:0 2px 0 #b8480a!important}
+#title{background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(20,40,100,.15) 40%,rgba(10,20,60,.55) 100%);justify-content:flex-end;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.logo{margin-bottom:auto;margin-top:max(30px,env(safe-area-inset-top))}
+.logo .a{color:#fff;letter-spacing:8px;text-shadow:0 3px 0 #1d3a7a,0 0 20px rgba(255,255,255,.6)}
+.logo .b{color:#ffd24a;-webkit-text-stroke:3px #1d3a7a;text-shadow:0 6px 0 #1d3a7a,0 14px 30px rgba(0,0,0,.3)}
+.tpanel{width:min(400px,100%);display:flex;flex-direction:column;align-items:center}
+#tStars{font-weight:900;color:#fff;font-size:17px;text-shadow:0 2px 4px rgba(0,0,0,.4);direction:ltr}
+.tabs{background:rgba(10,20,60,.35)}
+.lgrid{grid-template-columns:repeat(5,1fr);gap:8px}
+.lb{border-radius:16px;font-size:20px}
+.lb small{font-size:11px;letter-spacing:0}
+#title .chips{margin-top:12px}
+.sheet .card .eic{font-size:48px;line-height:1.1;margin:2px 0}
+#prog u{position:absolute;left:0;right:0;bottom:0;border-radius:6px;opacity:.85;text-decoration:none}
+#bF{width:78px!important;height:78px!important;border-radius:50%!important;background:linear-gradient(180deg,#ff8a3a,#e0301a)!important;box-shadow:0 6px 0 #8a1a0a,0 0 24px rgba(255,90,0,.6)!important;font-size:34px!important;animation:fp .8s ease-in-out infinite alternate}@keyframes fp{to{transform:scale(1.07)}}
+#pwBar{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 54px);padding:5px 14px;border-radius:999px;background:rgba(20,30,70,.75);color:#fff;font-weight:900;font-size:15px;direction:ltr;white-space:nowrap}
+#bossBar{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 56px);width:min(300px,70vw);text-align:center;color:#fff;font-weight:900;text-shadow:0 2px 4px rgba(0,0,0,.6)}
+#bossBar .bb{height:14px;border-radius:8px;background:rgba(0,0,0,.45);border:2px solid #fff;overflow:hidden;margin-top:3px}#bossBar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff3a3a,#ffb02a);transition:width .3s}
+#banner{position:fixed;z-index:7;left:0;right:0;top:30%;text-align:center;font-weight:900;font-size:clamp(26px,8vw,44px);-webkit-text-stroke:2px #1d3a7a;paint-order:stroke fill;text-shadow:0 5px 0 #1d3a7a,0 10px 24px rgba(0,0,0,.3);pointer-events:none}
+#banner.go{animation:bn 1.5s ease-out both}@keyframes bn{0%{transform:scale(.3);opacity:0}15%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+#floodWarn{position:fixed;z-index:5;left:0;right:0;bottom:0;height:22vh;pointer-events:none;background:linear-gradient(0deg,rgba(255,40,40,.45),transparent);display:flex;justify-content:center;align-items:flex-end;padding-bottom:140px;font-size:40px;animation:fw .5s ease-in-out infinite alternate}@keyframes fw{from{opacity:.4}to{opacity:1}}
+.endless{margin-top:10px;width:100%;height:58px;border-radius:20px;background:linear-gradient(90deg,#7a3aff,#ff4a8a,#ffb02a);color:#fff;font-weight:900;font-size:20px;box-shadow:0 6px 0 #4a1a8a,0 10px 26px rgba(120,40,200,.4);display:flex;align-items:center;justify-content:center;gap:10px;text-shadow:0 2px 0 rgba(0,0,0,.25);animation:enp 1.6s ease-in-out infinite}
+.endless small{font-size:14px;background:rgba(0,0,0,.25);padding:3px 10px;border-radius:999px}@keyframes enp{50%{transform:scale(1.03)}}
+#tWorld{color:#fff;font-weight:800;font-size:13px;min-height:16px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.lb.boss{background:linear-gradient(180deg,#ffe48a,#ffb02a)}
+#tip{position:fixed;z-index:7;left:50%;top:22%;transform:translateX(-50%);width:min(340px,90%);background:rgba(255,255,255,.95);border-radius:20px;padding:12px 16px;font-weight:800;font-size:15px;line-height:1.5;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;transition:opacity .4s}
+#cd{position:fixed;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none;font-weight:900;font-size:min(30vw,150px);color:#fff;-webkit-text-stroke:5px #1d3a7a;paint-order:stroke fill;text-shadow:0 10px 0 #1d3a7a}
+#cd span{animation:cdp .8s ease-out both}@keyframes cdp{from{transform:scale(2.2);opacity:0}30%{opacity:1}to{transform:scale(.9)}}
+@media (orientation:landscape) and (max-height:520px){#ctl button{width:70px;height:70px}#bJ{width:88px!important;height:88px!important}.lgrid{width:min(460px,100%)}.logo{margin-top:8px}.logo .b{font-size:52px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="top" id="hud" hidden>
+  <button class="rb" id="pauseBtn" aria-label="pause"></button>
+  <div class="pill"><b id="lvName"></b><small class="hearts" id="hearts"></small></div>
+  <div class="sp"></div>
+  <div class="pill"><b class="gemc" id="gemN">💎 0</b></div>
+  <div class="pill"><b class="timer" id="timeN">60</b></div>
+</div>
+<div id="prog" hidden><i id="progBar"></i><u id="progFlood"></u><s>🚩</s><b id="progMe">🧗</b></div>
+<div id="ctl" hidden><button id="bL" aria-label="left">◀</button><button id="bR" aria-label="right">▶</button><div class="sp"></div><button id="bF" hidden></button><button id="bJ"></button></div>
+<div id="pwBar" hidden></div>
+<div id="bossBar" hidden><b id="bossName"></b><div class="bb"><i id="bossFill"></i></div></div>
+<div id="banner" hidden></div>
+<div id="floodWarn" hidden></div>
+<div id="tip" hidden></div>
+<div id="cd" hidden></div>
+<div id="toast"></div>
+<section class="scr" id="title" hidden>
+  <button class="rb homeT" id="homeT" hidden></button>
+  <h1 class="logo"><span class="a">SPIRE</span><span class="b">HOP</span></h1>
+  <div class="tpanel">
+    <div id="tStars"></div><div id="tWorld"></div>
+    <button class="endless" id="endlessBtn"></button>
+    <div class="tabs" id="tabs"></div>
+    <div class="lgrid" id="lgrid"></div>
+    <div class="chips"><button class="chip" id="lbChip"></button><button class="chip" id="sndChip"></button><button class="chip" id="qBtn"></button></div>
+  </div>
+</section>
+<div class="sheet" id="endSheet" hidden><div class="card"><div class="eic" id="eIc"></div><h3 id="eT"></h3><div class="stars" id="eStars"><i>⭐</i><i>⭐</i><i>⭐</i></div><p id="eP"></p><div class="row"><button class="btn" id="eMenu"></button><button class="btn" id="eAgain"></button><button class="btn pri" id="eNext"></button></div></div></div>
+<div class="sheet" id="pauseSheet" hidden><div class="card"><h3 id="pT"></h3><p id="pP"></p><div class="row"><button class="btn" id="pMenu"></button><button class="btn" id="pRe"></button><button class="btn pri" id="pGo"></button></div></div></div>
+<div id="loading"><div><div class="sp"></div>…</div></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module" src="spire/game.js"></script>
+</body>
+</html>
