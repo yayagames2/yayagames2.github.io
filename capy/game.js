@@ -1,6 +1,8 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch } from '../lib/kit.js';
 import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeMusic2 } from '../lib/music2.js';
+import { CAPY as CAPY_TH } from '../lib/music-themes.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
 loadClips();
@@ -11,7 +13,7 @@ const S = store('capy-save', { best: 0, oranges: 0, raft: 0, rafts: [0], char: 0
 const LOWQ = S.q === 'low', FOGK = LOWQ ? .6 : 1; // saver: shorter view distance = far fewer things to draw
 const E = engine(S, { fov: 64, far: 520, bloom: [.32, .5, 1.02], exposure: 1.06, vignette: .24, sat: 1.12 });
 const { scene, camera, renderer } = E;
-const A = audio(S); const TXL = new THREE.TextureLoader(); const FX = particles(E, 2200, false, { tex: TXL.load('surf/m/spray.png') }); const NRM = TXL.load('surf/m/waternormals.jpg'); NRM.wrapS = NRM.wrapT = THREE.RepeatWrapping; const GLOW = particles(E, 700, true);
+const A = audio(S); const MUS = makeMusic2(A, S, CAPY_TH); addEventListener('pointerdown', () => { if (G.state === 'title' && !A.music.on) MUS.play('title', 1); }); const TXL = new THREE.TextureLoader(); const FX = particles(E, 2200, false, { tex: TXL.load('surf/m/spray.png') }); const NRM = TXL.load('surf/m/waternormals.jpg'); NRM.wrapS = NRM.wrapT = THREE.RepeatWrapping; const GLOW = particles(E, 700, true);
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 const TAU = Math.PI * 2, sstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
@@ -605,12 +607,12 @@ function step(dt) { G.t += dt; WU.uT.value += dt; skyU.uT.value += dt;
 }
 /* ================= ORANGE CHAIN → FEVER (rainbow water, ×2), and the best-run ghost ================= */
 function orangeChain() { G.chain = G.chainT > 0 ? G.chain + 1 : 1; G.chainT = 1.5; }
-function startFever() { G.fev = 3; G.chain = 0; pop('🌈 ' + T('שיגעון! ניקוד ×2', 'FEVER! Score ×2'), 'gold'); setExpr('laugh', 2); A.voice('yay', 1.6); A.tone(523, .12, 'triangle', .08); A.tone(659, .12, 'triangle', .08, .1); A.tone(784, .12, 'triangle', .08, .2); A.tone(1047, .3, 'triangle', .08, .3); buzz([15, 30, 15, 30, 40]); A.music.bpm = 152; $('hud').classList.add('fever'); }
+function startFever() { G.fev = 3; G.chain = 0; pop('🌈 ' + T('שיגעון! ניקוד ×2', 'FEVER! Score ×2'), 'gold'); setExpr('laugh', 2); A.voice('yay', 1.6); A.tone(523, .12, 'triangle', .08); A.tone(659, .12, 'triangle', .08, .1); A.tone(784, .12, 'triangle', .08, .2); A.tone(1047, .3, 'triangle', .08, .3); buzz([15, 30, 15, 30, 40]); MUS.level(3); $('hud').classList.add('fever'); }
 function feverTick(dt) { G.chainT -= dt;
   if (G.rocket > 0) { G.rocket -= dt; G.inv = Math.max(G.inv, .3); for (let i = 0; i < 3; i++) GLOW.emit(rp.clone().addScaledVector(FR.t, -1.3).add(V3(rnd(-.3, .3), rnd(.1, .5), rnd(-.3, .3))), V3().copy(FR.t).multiplyScalar(-rnd(5, 10)).add(V3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1))), [[2.6, 1.4, .3], [2.6, .8, .2], [2.6, 2.2, .8]][(Math.random() * 3) | 0], rnd(.12, .24), rnd(.25, .45), -2); }
   if (G.giant > 0) { G.giant -= dt; G.inv = Math.max(G.inv, .3); }
   const gs = G.giant > .4 ? 1.75 : 1; rider.scale.setScalar(lerp(rider.scale.x, gs, Math.min(1, dt * 5))); if (G.fev > 0) { G.fev -= dt; if (Math.random() < .7) GLOW.emit(rp.clone().add(V3(rnd(-1.4, 1.4), rnd(.2, 1.6), rnd(-1, 1))), V3(rnd(-1, 1), rnd(1, 3), rnd(-1, 1)), [[2.4, .6, .8], [2.4, 2, .4], [.5, 2.2, .8], [.5, 1.2, 2.6], [1.8, .6, 2.4]][(Math.random() * 5) | 0], rnd(.06, .12), rnd(.5, .9), 2);
-    if (G.fev <= 0) { G.fev = 0; A.music.bpm = 118; $('hud').classList.remove('fever'); } } }
+    if (G.fev <= 0) { G.fev = 0; MUS.level(2); $('hud').classList.remove('fever'); } } }
 let ghost = null; const GHOST_DT = .25;
 function ghostModel() { const g = new THREE.Group(); const c = capyModel(false, true), r = raftModel(0); c.g.position.y = .24; g.add(r, c.g); const gm = new THREE.MeshBasicMaterial({ color: '#c8f0ff', transparent: true, opacity: .32, depthWrite: false });
   g.traverse(m => { if (m.isMesh) { m.material = gm; m.castShadow = false; } }); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = 'rgba(20,60,110,.75)'; x.beginPath(); x.roundRect(4, 4, 248, 56, 28); x.fill(); x.font = '900 30px system-ui'; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('⭐ ' + T('השיא שלך', 'Your best'), 128, 34); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })(), depthWrite: false, transparent: true })); sp.scale.set(1.8, .45, 1); sp.position.y = 1.9; g.add(sp); g.visible = false; scene.add(g); return g; }
@@ -724,9 +726,9 @@ function scratchCard(done) { const it = drawCard(); const sh = $('cardSheet'); i
 function confetti() { const box = document.createElement('canvas'); box.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40'; document.body.appendChild(box); const g = box.getContext('2d'); box.width = innerWidth; box.height = innerHeight;
   const ps = [...Array(90)].map((_, i) => ({ x: innerWidth / 2, y: innerHeight * .45, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6, c: ['#ffd24a', '#fff', '#3ad8c8', '#ff6a7a', '#8aa8ff'][i % 5] })); const t0 = performance.now();
   const loop = now => { g.clearRect(0, 0, box.width, box.height); ps.forEach(p => { p.vy += .45; p.x += p.vx; p.y += p.vy; p.r += .2; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-5, -2.5, 10, 5); g.restore(); }); if (now - t0 < 2200) requestAnimationFrame(loop); else box.remove(); }; requestAnimationFrame(loop); }
-function showTitle() { G.state = 'title'; reset(); $('title').hidden = false; $('hud').hidden = true; $('tpad').hidden = true; $('babies').hidden = true; $('hint').hidden = true; $('tBest').textContent = S.best.toLocaleString('en-US'); $('tOr').textContent = S.oranges; renderRafts(); A.loopOn('water', 'bandpass', 700, .5, .05); A.stopMusic(); }
+function showTitle() { G.state = 'title'; reset(); MUS.play('title', 1); $('title').hidden = false; $('hud').hidden = true; $('tpad').hidden = true; $('babies').hidden = true; $('hint').hidden = true; $('tBest').textContent = S.best.toLocaleString('en-US'); $('tOr').textContent = S.oranges; renderRafts(); A.loopOn('water', 'bandpass', 700, .5, .05); A.stopMusic(); }
 function start() { A.ac(); reset(); G.state = 'run'; G.spd = 20; G.intro = true; $('title').hidden = true; $('hud').hidden = false; $('tpad').hidden = false; $('babies').hidden = false; $('endSheet').hidden = true; camInit = false; ensureChunks(); worldBanner(WORLDS[0]);
-  A.loopOff('water'); setTimeout(() => A.loopOn('water', 'bandpass', 900, .45, .09, .3), 60); A.startMusic({ chords: [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]], bpm: 118, lead: true, kick: true, vol: .9 });
+  A.loopOff('water'); setTimeout(() => A.loopOn('water', 'bandpass', 900, .45, .09, .3), 60); MUS.play('river', 2);
   if ((S.tut3 || 0) < 3) { S.tut3 = (S.tut3 || 0) + 1; const h = $('hint'); $('hintT').textContent = T('האצבע על המסך = לאן שהרפסודה נוסעת · החלקה למעלה = קפיצה', 'Hold your finger where you want to go · swipe up to jump'); h.hidden = false; setTimeout(() => h.hidden = true, 5000); S.save(); } }
 /* ================= LEADERBOARD ================= */
 const RIVALS = [['RiverKing', '👑', 98500], ['נועה', '🦦', 71200], ['SplashMaster', '🌊', 54800], ['יונתן', '🐸', 41300], ['Luna', '🌙', 32600], ['CapyPro', '🐹', 24900], ['מאיה', '🌸', 18700], ['Rafter', '🛶', 13400], ['עומר', '⚡', 9600], ['Mango', '🥭', 6800], ['טל', '🍊', 4200], ['Bubbles', '🫧', 2500], ['איתי', '🌴', 1300], ['Kiki', '🦆', 600]];
@@ -743,7 +745,7 @@ function nameBox(sc) { const r = rankOf(sc), box = $('eName'); if (sc < 300) { b
   $('eRank').textContent = (r <= 3 ? '🏆 ' : '⭐ ') + T('מקום {r} בטבלה! כתבו את השם שלכם:', 'Rank #{r} on the board! Enter your name:').replace('{r}', r); const inp2 = $('eNm'); inp2.value = S.name || ''; inp2.placeholder = T('השם שלך', 'Your name'); $('eSave').textContent = T('שמירה', 'Save'); $('eSave').disabled = false; }
 function saveName() { const n = ($('eNm').value || '').trim().slice(0, 14) || T('שחקן', 'Player'); S.name = n; const id = Date.now(); S.lb = [...(S.lb || []), { n, s: lastRun, t: id }].sort((a, b) => b.s - a.s).slice(0, 10); S.save(); $('eName').hidden = true; A.tone(880, .1, 'triangle', .07); A.tone(1320, .16, 'triangle', .06, .1); showBoard(id); }
 $('eSave').onclick = saveName; $('eNm').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('eNm').blur(); saveName(); } }); $('eNm').addEventListener('keyup', e => e.stopPropagation());
-function endRun() { G.state = 'end'; A.stopMusic(); $('tpad').hidden = true; const lb = letterBonus(), fullW = G.letters >= WORD.length; G.score += lb; const sc = Math.floor(G.score), nb = sc > S.best; if (nb) S.best = sc; if (G.dist > (S.ghostD || 0) && G.gRec.length > 16) { S.ghost = G.gRec.slice(0, 4000); S.ghostD = Math.floor(G.dist); } if (ghost) ghost.visible = false; G.fev = 0; A.music.bpm = 118; $('hud').classList.remove('fever'); S.oranges += G.or; S.runs++; S.save();
+function endRun() { G.state = 'end'; A.stopMusic(); $('tpad').hidden = true; const lb = letterBonus(), fullW = G.letters >= WORD.length; G.score += lb; const sc = Math.floor(G.score), nb = sc > S.best; if (nb) S.best = sc; if (G.dist > (S.ghostD || 0) && G.gRec.length > 16) { S.ghost = G.gRec.slice(0, 4000); S.ghostD = Math.floor(G.dist); } if (ghost) ghost.visible = false; G.fev = 0; MUS.level(2); $('hud').classList.remove('fever'); S.oranges += G.or; S.runs++; S.save();
   $('eE').textContent = nb ? '🏆' : '🐹'; $('eT').textContent = nb ? T('שיא חדש!', 'New best!') : T('הרפסודה התהפכה!', 'Wipeout!');
   $('eRes').innerHTML = [[T('ניקוד', 'Score'), sc.toLocaleString('en-US')], [T('מרחק', 'Distance'), Math.floor(G.dist) + ' m'], [T('תפוזים', 'Oranges'), '🍊 ' + G.or], ['🔤 ' + T('אותיות', 'Letters'), `<span class="lw">${[...WORD].map((c, i) => `<i class="${i < G.letters ? 'on' : ''}">${c}</i>`).join('')}</span> +${lb.toLocaleString('en-US')}`], [T('עולם', 'World'), WORLDS[worldAt(G.s)].e + ' ' + WORLDS[worldAt(G.s)].n]].map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('');
   nameBox(sc); $('eP').textContent = T('שיא', 'Best') + ': ' + S.best.toLocaleString('en-US') + ' · ' + T('סה״כ תפוזים', 'Total oranges') + ': ' + S.oranges; nextGoal(sc, nb); if (nb) A.voice('wow', 1.3); setTimeout(() => scratchCard(() => { if (fullW) { toast('🎉 CAPYBARA! ' + T('קלף זהב נוסף!', 'Bonus gold card!'), 1800); scratchCard(() => { $('endSheet').hidden = false; }); } else $('endSheet').hidden = false; }), 250); }
@@ -754,7 +756,7 @@ function nextGoal(sc, nb) { let el = $('eGoal'); if (!el) { el = document.create
   el.textContent = parts.join(' · '); el.hidden = !parts.length; $('eAgain').classList.add('blink'); }
 function pause() { if (G.state !== 'run') return; G.state = 'pause'; $('pauseSheet').hidden = false; A.stopMusic(); }
 $('pauseBtn').innerHTML = ICO.pause('#ffffff'); $('pauseBtn').onclick = pause;
-$('pGo').onclick = () => { $('pauseSheet').hidden = true; G.state = 'run'; A.startMusic(); }; $('pMenu').onclick = () => { $('pauseSheet').hidden = true; showTitle(); };
+$('pGo').onclick = () => { $('pauseSheet').hidden = true; G.state = 'run'; MUS.play('river', G.fev > 0 ? 3 : 2); }; $('pMenu').onclick = () => { $('pauseSheet').hidden = true; showTitle(); };
 const autoSave = () => { if (!$('eName').hidden && S.name) { S.lb = [...(S.lb || []), { n: S.name, s: lastRun, t: Date.now() }].sort((a, b) => b.s - a.s).slice(0, 10); S.save(); $('eName').hidden = true; } };
 $('goBtn').onclick = start; $('eAgain').onclick = () => { autoSave(); start(); }; $('eMenu').onclick = () => { autoSave(); $('endSheet').hidden = true; showTitle(); };
 $('goBtn').textContent = T('▶ יוצאים לדרך', '▶ Let’s ride'); $('eAgain').textContent = T('שוב!', 'Again!'); $('eMenu').textContent = T('תפריט', 'Menu'); $('pT').textContent = T('הפסקה', 'Paused'); $('pGo').textContent = T('ממשיכים', 'Resume'); $('pMenu').textContent = T('תפריט', 'Menu');

@@ -1,12 +1,14 @@
 import { RoundedBoxGeometry } from '../lib/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from '../lib/addons/loaders/GLTFLoader.js';
+import { makeMusic2 } from '../lib/music2.js';
+import { KIBO as KIBO_TH } from '../lib/music-themes.js';
 /* KIBO JUNGLE – an original 3D jungle platformer (Ya Ya Games) */
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, studioEnv, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch, CONFETTI, SND_ON, SND_OFF } from '../lib/kit.js';
 let KBM = null, PROPS = null; try { const [k, pr] = await Promise.all([new GLTFLoader().loadAsync('kibo/m/kibo.glb'), new GLTFLoader().loadAsync('mud/m/props.glb')]); const gm = (sc, n) => { let m = null; sc.getObjectByName(n)?.traverse(x => { if (x.isMesh && !m) m = x; }); return m && m.geometry; }; const suv = g => { if (!g) return g; const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = Math.atan2(p.getX(i), p.getZ(i)) / (Math.PI * 2) + .5; uv[i * 2 + 1] = p.getY(i) * 1.6; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }; KBM = { head: suv(gm(k.scene, 'KB_HEAD')), body: suv(gm(k.scene, 'KB_BODY')) }; if (!KBM.head || !KBM.body) KBM = null; PROPS = { leafy: gm(pr.scene, 'LEAFY'), bush: gm(pr.scene, 'BUSH'), pine: gm(pr.scene, 'PINE'), rocks: [gm(pr.scene, 'ROCK0'), gm(pr.scene, 'ROCK1'), gm(pr.scene, 'ROCK2')] }; } catch (e) { console.warn('kbm', e); }
 const S = store('kibo-save', { best: {}, unl: 1, sel: 0, tut: 0 });
 const E = engine(S, { fov: 52, far: 170, bloom: [.28, .55, .9], exposure: 1.02, vignette: .26, sat: 1.12, bg: '#9ad6ff', prHigh: 2 });
 const { scene, camera, renderer } = E; studioEnv(E, '#eef8ff', '#4a6a3a', .5);
-const A = audio(S); const FX = particles(E, 2000); const GL = particles(E, 900, true); const PUFF = particles(E, 500, false, { tex: new THREE.TextureLoader().load('surf/m/spray.png') });
+const A = audio(S); const MUS = makeMusic2(A, S, KIBO_TH); addEventListener('pointerdown', () => { if (state === 'title' && !A.music.on) MUS.play('title', 1); }); const FX = particles(E, 2000); const GL = particles(E, 900, true); const PUFF = particles(E, 500, false, { tex: new THREE.TextureLoader().load('surf/m/spray.png') });
 const TAU = Math.PI * 2; const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 const DUM = new THREE.Object3D();
 
@@ -244,7 +246,7 @@ function bossHit() { BS.hp--; BS.flash = .5; BS.st = 'hit'; BS.t = 0; PL.v.y = 1
   if (BS.hp <= 0) { BS.st = 'dead'; BS.kv = V3(0, 9, -6); A.stopMusic(); big(T('👑 ניצחת את המלך!', '👑 You beat the King!'), T('קפצו לפורטל', 'Jump into the portal'), 2400); flash(.7); for (let i = 0; i < 4; i++) setTimeout(() => confettiAt(V3(BS ? BS.x : 0, BS ? BS.y : 0, BS ? BS.z : 0)), i * 250); }
   else big(T('💥 פגיעה!', '💥 Hit!'), (BS.hp) + ' ' + T('עוד', 'more'), 1000); }
 function stepBoss(dt, t) { if (!BS) return; const P = PL.p; BS.t += dt;
-  if (!BS.on) { if (state === 'play' && P.z < BS.arenaZ) { BS.on = 1; BS.st = 'attack'; BS.t = -1.2; LV.cp = { x: 0, z: P.z, y: PL.supH }; big('👑 ' + T('מלך הסרטנים!', 'The Crab King!'), T('חכו שיסתחרר – וקפצו לו על הראש!', 'Wait till he’s dizzy – then jump on his head!'), 2600); A.startMusic({ chords: [[52, 55, 59], [48, 52, 55], [50, 53, 57], [47, 50, 54]], bpm: 132, lead: true, vol: .4 }); bossBar(); }
+  if (!BS.on) { if (state === 'play' && P.z < BS.arenaZ) { BS.on = 1; BS.st = 'attack'; BS.t = -1.2; LV.cp = { x: 0, z: P.z, y: PL.supH }; big('👑 ' + T('מלך הסרטנים!', 'The Crab King!'), T('חכו שיסתחרר – וקפצו לו על הראש!', 'Wait till he’s dizzy – then jump on his head!'), 2600); MUS.play('boss', 3); bossBar(); }
     BS.o.claws.forEach((c, i) => c.rotation.x = Math.sin(t * 2 + i) * .2); BS.g.position.set(BS.x, BS.y, BS.z); return; }
   const o = BS.o, g = BS.g;
   if (BS.st === 'dead') { BS.t += 0; BS.kv.y -= 16 * dt; g.position.addScaledVector(BS.kv, dt); g.rotation.x += dt * 5; g.rotation.z += dt * 3; if (g.position.y < BS.y - 12) { BS.st = 'gone'; g.visible = false; portal = buildPortal(); portal.position.set(0, BS.y, BS.z); lvG.add(portal); LV.goal = { x: 0, y: BS.y, z: BS.z }; GL.burst(V3(0, BS.y + 1.3, BS.z), 50, [[.6, 2, 1.4]], 3, .1, 1.2, 0); A.tone(660, .2, 'triangle', .08); A.tone(990, .3, 'triangle', .08, .15); bossBar(); } return; }
@@ -405,7 +407,7 @@ function updCam(dt, snap) { const P = PL.p, port = innerWidth < innerHeight; cam
 function respawn() { for (const n of nuts) lvG && lvG.remove(n.m); nuts.length = 0; for (const r of rings) lvG && lvG.remove(r.m); rings.length = 0; if (BS && BS.on && BS.st !== 'dead' && BS.st !== 'gone') { BS.st = 'attack'; BS.t = -1.5; BS.nt = 1; } const c = LV.cp; PL.p.set(c.x, c.y + .01, c.z); PL.v.set(0, 0, 0); PL.inv = 1.4; PL.deadT = 0; PL.onG = 1; PL.supH = c.y; PL.face = Math.PI; PL.spinT = 0; KB.root.scale.setScalar(1); KB.root.position.y = 0; KB.root.rotation.set(0, 0, 0); if (LV.chase) { bz = PL.p.z + 8; bH = c.y; } updCam(0, true); }
 function startLevel(i) { try{var _P=parent!==window&&parent.OA_PRO;if(_P&&!_P.level('kibo',i))return;}catch(_e){} S.sel = i; S.save(); buildLevel(i); lives = 3; fruitN = 0; crateN = 0; playT = 0; PL.buddy = 0; LV.cp = { x: 0, z: -1.5, y: LV.rows[1].h }; respawn(); state = 'play';
   $('title').hidden = true; $('hud').hidden = false; $('ctl').hidden = !isTouch; ['endS', 'pauseS', 'overS'].forEach(id => $(id).hidden = true); updHud();
-  big(LEVELS[i].ic + ' ' + LEVELS[i].n, T('שלב ', 'Level ') + (i + 1), 1800); A.startMusic({ chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]], bpm: LV.chase ? 140 : 116, lead: true, vol: .38 }); }
+  big(LEVELS[i].ic + ' ' + LEVELS[i].n, T('שלב ', 'Level ') + (i + 1), 1800); { const th = LEVELS[i].th; MUS.play(th === 'boss' ? 'temple' : th, th === 'chase' ? 3 : 2); } }
 function win() { state = 'win'; endT = 0; sfx.win(); A.voice('yay', 1.3); confettiAt(PL.p); buzz([20, 30, 20]); }
 function confettiAt(p) { FX.burst(p.clone().add(V3(0, 1.5, 0)), 80, CONFETTI, 5, .08, 1.8, 6); }
 function showEnd() { A.stopMusic(); const i = LV.i, tot = LV.total, all = crateN >= tot; const st = 1 + (crateN >= tot * .5 ? 1 : 0) + (all ? 1 : 0); const b = S.best[i] || { st: 0, gem: 0, f: 0 }; S.best[i] = { st: Math.max(b.st, st), gem: b.gem || all, f: Math.max(b.f || 0, fruitN) }; S.unl = Math.max(S.unl, Math.min(LEVELS.length, i + 2)); S.save();
@@ -413,7 +415,7 @@ function showEnd() { A.stopMusic(); const i = LV.i, tot = LV.total, all = crateN
   $('eG').innerHTML = all ? `<div class="gem">💎</div><b>${T('שברת את כל הארגזים!', 'You broke every crate!')}</b>` : `<small style="color:#6a7a4a;font-weight:800">${T('שברו את כל הארגזים כדי לקבל 💎', 'Break every crate to win the 💎')}</small>`;
   $('eP').innerHTML = `<span>🥭 ${fruitN}</span><span>📦 ${crateN}/${tot}</span><span>⏱ ${Math.floor(playT / 60)}:${String(Math.floor(playT % 60)).padStart(2, '0')}</span>`; $('eNext').hidden = i >= LEVELS.length - 1; $('endS').hidden = false; $('ctl').hidden = true; }
 function gameOver() { A.stopMusic(); $('oT').textContent = T('נגמרו החיים', 'Out of lives'); $('oP').textContent = T('לא נורא – קיבו מוכן לנסות שוב!', 'No worries – Kibo is ready to try again!'); $('overS').hidden = false; $('ctl').hidden = true; }
-function toTitle() { state = 'title'; A.stopMusic(); ['hud', 'ctl', 'endS', 'pauseS', 'overS'].forEach(id => $(id).hidden = true); $('title').hidden = false; buildLevel(S.sel || 0); PL.p.set(0, LV.rows[3].h, -3.2); PL.supH = PL.p.y; PL.v.set(0, 0, 0); PL.face = 0; PL.onG = 1; PL.buddy = 0; PL.inv = 0; boulder.visible = false; renderTitle(); updCam(0, true); }
+function toTitle() { state = 'title'; MUS.play('title', 1); ['hud', 'ctl', 'endS', 'pauseS', 'overS'].forEach(id => $(id).hidden = true); $('title').hidden = false; buildLevel(S.sel || 0); PL.p.set(0, LV.rows[3].h, -3.2); PL.supH = PL.p.y; PL.v.set(0, 0, 0); PL.face = 0; PL.onG = 1; PL.buddy = 0; PL.inv = 0; boulder.visible = false; renderTitle(); updCam(0, true); }
 function pause() { if (state !== 'play') return; state = 'pause'; $('pT').textContent = T('הפסקה', 'Paused'); $('pP').textContent = LEVELS[LV.i].ic + ' ' + LEVELS[LV.i].n; $('pauseS').hidden = false; }
 const LGR = ['linear-gradient(160deg,#9ae65a,#2e8a2a)', 'linear-gradient(160deg,#6ad8ff,#1a6ac8)', 'linear-gradient(160deg,#ffd27a,#b0661a)', 'linear-gradient(160deg,#c8b8a8,#5a4a3e)', 'linear-gradient(160deg,#8af0e0,#1a7a9a)', 'linear-gradient(160deg,#ff8a6a,#b8221a)'];
 (() => { const f = $('ffl'); if (!f) return; let h = ''; for (let i = 0; i < 16; i++) h += `<i style="left:${(Math.random() * 96).toFixed(1)}%;top:${(20 + Math.random() * 60).toFixed(1)}%;--d:${(4 + Math.random() * 4).toFixed(1)}s;--w:${(-Math.random() * 8).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px;--y:${(Math.random() * 60 - 40).toFixed(0)}px"></i>`; f.innerHTML = h; })();
@@ -422,9 +424,9 @@ function renderTitle() { $('tSub').textContent = T('רוצו, קפצו, הסתו
   $('goT').textContent = '▶ ' + T('לשחק', 'Play'); $('goS').textContent = LEVELS[S.sel].ic + ' ' + LEVELS[S.sel].n; requestAnimationFrame(() => { const on = $('lvs').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }); $('sndChip').textContent = S.mute ? T('🔇 צליל', '🔇 Sound') : T('🔊 צליל', '🔊 Sound'); }
 $('lvs').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; A.ac(); const i = +b.dataset.i; if (i >= S.unl) { toast(T('סיימו את השלב הקודם כדי לפתוח 🔒', 'Finish the previous level to unlock 🔒')); return; } A.tone(700, .06, 'triangle', .05); if (i !== S.sel) { S.sel = i; S.save(); toTitle(); } };
 $('goBtn').onclick = () => { A.ac(); startLevel(S.sel); };
-$('sndChip').onclick = () => { A.setMute(!S.mute); S.save(); renderTitle(); };
+$('sndChip').onclick = () => { A.setMute(!S.mute); S.save(); renderTitle(); if (S.mute) A.stopMusic(); else if (state === 'title') MUS.play('title', 1); };
 $('qBtnG').onclick = () => { A.ac(); pause(); };
-$('pGo').onclick = () => { $('pauseS').hidden = true; state = 'play'; }; $('pRe').onclick = () => startLevel(LV.i); $('pMenu').onclick = toTitle;
+$('pGo').onclick = () => { $('pauseS').hidden = true; state = 'play'; if (!A.music.on) MUS.play(MUS.kind || 'day', 2); }; $('pRe').onclick = () => startLevel(LV.i); $('pMenu').onclick = toTitle;
 $('eMenu').onclick = toTitle; $('eRe').onclick = () => startLevel(LV.i); $('eNext').onclick = () => startLevel(Math.min(LEVELS.length - 1, LV.i + 1));
 $('oMenu').onclick = toTitle; $('oRe').onclick = () => startLevel(LV.i);
 for (const [id, he, en] of [['pGo', '▶ המשך', '▶ Resume'], ['pRe', '↻ מההתחלה', '↻ Restart'], ['pMenu', '🏠 תפריט', '🏠 Menu'], ['eMenu', '🏠', '🏠'], ['eRe', '↻', '↻'], ['eNext', 'לשלב הבא ›', 'Next level ›'], ['oMenu', '🏠 תפריט', '🏠 Menu'], ['oRe', '↻ לנסות שוב', '↻ Try again']]) $(id).textContent = T(he, en);

@@ -1,6 +1,8 @@
 import { makeBoard } from '../lib/ranks.js';
 import { RoundedBoxGeometry } from '../lib/addons/geometries/RoundedBoxGeometry.js';
-import { makeMusic, makeSfx } from './music.js';
+import { makeSfx } from './music.js';
+import { makeMusic2 } from '../lib/music2.js';
+import { SPIRE as SPIRE_TH } from '../lib/music-themes.js';
 import { buildLook, thumb, ITEMS, CATS, RAR, BY, DEFAULT, price } from './wardrobe.js';
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, store, engine, studioEnv, std, shadowAll, cnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, qualityButton, cutie } from '../lib/kit.js';
 
@@ -381,7 +383,7 @@ function buildLevel(li) {
 function endlessTick() {
   const f = Math.floor(P.y / FH);
   if (f > LV.genTo - 16) { const f0 = LV.genTo, f1 = f0 + WCH; genRange(LV, f0, f1); LV.genTo = f1; buildTowerSeg(f0, f1, worldAt(f0)); buildNew(); LV.totalGems = LV.gems.length; }
-  const wi = worldAt(f); if (wi !== curWi && f % WCH >= 1) { curWi = wi; useW(wi); applySky(wi); if (floodMesh) { floodMesh.material = M.flood; floodMesh.top.material = M.flood; floodMesh.glow.material.color = C(W.flood.e); } banner(W.ic + ' ' + W.n, '#ffd24a'); SFX.world(); MUS.play(W.k, 2); }
+  const wi = worldAt(f); if (wi !== curWi && f % WCH >= 1) { curWi = wi; useW(wi); if (state === 'play' && LV && LV.endless) MUS.play(themeOf(), 2); applySky(wi); if (floodMesh) { floodMesh.material = M.flood; floodMesh.top.material = M.flood; floodMesh.glow.material.color = C(W.flood.e); } banner(W.ic + ' ' + W.n, '#ffd24a'); SFX.world(); MUS.play(W.k, 2); }
   if (LV.flood) { const bf = P.best / FH; LV.flood.sp = .32 + Math.min(.8, bf / 130 * .8); }
   // prune far below the flood
   const cut = (LV.flood ? LV.flood.y : P.y - 30) - 14;
@@ -500,7 +502,7 @@ const metersOf = y => Math.max(0, Math.floor(y / FH * 3));
 function banner(txt, col = '#fff') { const b = $('banner'); b.textContent = txt; b.style.color = col; b.hidden = false; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); clearTimeout(b._t); b._t = setTimeout(() => b.hidden = true, 1500); }
 
 /* ---------- sounds ---------- */
-const SFX = makeSfx(A, S), MUS = makeMusic(A, S);
+const SFX = makeSfx(A, S), MUS = makeMusic2(A, S, SPIRE_TH);
 const themeOf = () => LV && LV.boss && bossObj && bossObj.awake && !bossObj.dead ? 'boss' : WORLDS[LV && LV.endless ? curWi : LV ? LV.wi : 0].k;
 
 /* ---------- physics ---------- */
