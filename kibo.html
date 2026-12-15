@@ -49,6 +49,49 @@ body{background:#123a1e;color:#fff;overflow:hidden}
 #flash{position:fixed;inset:0;z-index:7;pointer-events:none;background:#fff;opacity:0;transition:opacity .25s}
 #hurt{position:fixed;inset:0;z-index:7;pointer-events:none;box-shadow:inset 0 0 120px rgba(255,40,40,.7);opacity:0;transition:opacity .3s}
 @media (orientation:landscape) and (max-height:560px){.spc{min-height:0;flex:0}#title{background:linear-gradient(180deg,rgba(10,40,14,.35),rgba(6,24,8,.88) 62%)!important}.lvs{grid-template-columns:repeat(6,1fr);width:min(700px,100%)}#title .logo{margin-top:0!important}}
+
+/* ---- pro title ---- */
+#title{background:radial-gradient(120% 60% at 50% 0%,rgba(255,240,170,.25),rgba(0,0,0,0) 60%),linear-gradient(180deg,rgba(8,30,10,.25),rgba(8,30,10,0) 26%,rgba(8,30,10,0) 50%,rgba(4,18,6,.82) 74%)!important;justify-content:flex-start}
+.klogo{width:min(430px,94vw);margin-top:max(4px,1vh);filter:drop-shadow(0 10px 18px rgba(0,0,0,.35));animation:kIn .8s cubic-bezier(.2,1.5,.4,1) both,kBob 4s ease-in-out 1s infinite}
+.klogo svg{display:block;width:100%;height:auto;overflow:visible}
+.klogo .kt{font:900 118px Rubik,system-ui,sans-serif;letter-spacing:4px}
+.klogo .kj{font:900 30px Rubik,system-ui,sans-serif;letter-spacing:9px;fill:#fff;stroke:#164a0e;stroke-width:5px;paint-order:stroke fill}
+.klogo .lv{transform-origin:210px 120px;animation:kLv 5s ease-in-out infinite}
+.klogo .shn{animation:kSh 3.6s ease-in-out 1.2s infinite}
+@keyframes kIn{0%{transform:scale(.4) translateY(-30px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes kBob{50%{transform:translateY(-5px) rotate(-.6deg)}}
+@keyframes kLv{50%{transform:rotate(1.6deg) scale(1.02)}}
+@keyframes kSh{0%{transform:skewX(-20deg) translateX(0)}40%,100%{transform:skewX(-20deg) translateX(560px)}}
+#title .sub{margin-top:-2px;font-size:15px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6),0 0 2px rgba(0,0,0,.5);opacity:.95}
+.tpan{width:min(470px,100%);display:flex;flex-direction:column;align-items:center;animation:kUp .6s ease-out .15s both}
+@keyframes kUp{from{transform:translateY(40px);opacity:0}}
+.lvs{display:flex!important;gap:10px;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 6px 14px;margin:0!important;scrollbar-width:none;direction:rtl}
+.lvs::-webkit-scrollbar{display:none}
+.lvc{flex:0 0 104px;height:128px;scroll-snap-align:center;border-radius:20px!important;padding:0!important;overflow:hidden;color:#fff!important;border:3px solid rgba(255,255,255,.55)!important;box-shadow:0 6px 0 rgba(0,0,0,.35),0 12px 22px rgba(0,0,0,.35)!important;justify-content:flex-end;gap:0!important;transition:transform .2s}
+.lvc::before{content:"";position:absolute;inset:0;background:var(--lg);z-index:0}
+.lvc::after{content:"";position:absolute;left:-20%;right:-20%;top:-40%;height:70%;background:radial-gradient(closest-side,rgba(255,255,255,.45),rgba(255,255,255,0));z-index:0}
+.lvc>*{position:relative;z-index:1}
+.lvc i{font-size:44px!important;position:absolute!important;top:16px;left:0;right:0;filter:drop-shadow(0 4px 3px rgba(0,0,0,.35))}
+.lvc .nm{display:block;width:100%;padding:5px 4px 2px;font-size:12.5px;line-height:1.15;background:rgba(0,0,0,.32);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.lvc small{display:block;width:100%;background:rgba(0,0,0,.32);padding:0 0 6px;color:#ffd84a!important;font-size:13px!important;letter-spacing:2px!important}
+.lvc .n{top:6px!important;left:8px!important;color:#fff!important;font-size:12px!important;background:rgba(0,0,0,.3);border-radius:8px;padding:1px 6px}
+.lvc .gm{top:5px!important;right:7px!important}
+.lvc.on{border-color:#ffd84a!important;transform:translateY(-4px) scale(1.04)!important;box-shadow:0 0 0 3px rgba(255,216,74,.45),0 6px 0 rgba(0,0,0,.35),0 14px 26px rgba(0,0,0,.4)!important}
+.lvc.lock{filter:grayscale(.75) brightness(.6)}
+.lvc.lock i{opacity:.85}
+.kgo{position:relative;overflow:hidden;margin-top:4px!important;min-width:min(300px,86vw)!important;height:68px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:linear-gradient(180deg,#ffe46a,#ffb21a 55%,#ff8410)!important;color:#5a2200!important;border:3px solid #fff3b0;box-shadow:0 7px 0 #a84a00,0 16px 28px rgba(0,0,0,.4)!important;animation:kPulse 1.8s ease-in-out infinite}
+.kgo b{font-size:24px;line-height:1;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.kgo small{font-size:13px;font-weight:800;opacity:.85}
+.kgo::after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.7),rgba(255,255,255,0));transform:skewX(-20deg);animation:kGs 2.8s ease-in-out infinite}
+.kgo:active{transform:translateY(5px);box-shadow:0 2px 0 #a84a00!important}
+@keyframes kPulse{50%{transform:scale(1.035)}}
+@keyframes kGs{0%{left:-80px}45%,100%{left:110%}}
+#title .chips{margin-top:12px}
+#title .chip{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(8px)}
+.ffl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ffl i{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff9c0;box-shadow:0 0 10px 3px rgba(255,240,140,.8);opacity:0;animation:kFf var(--d) ease-in-out var(--w) infinite}
+@keyframes kFf{0%,100%{opacity:0;transform:translate(0,0)}30%,70%{opacity:.9}50%{transform:translate(var(--x),var(--y))}}
+@media (orientation:landscape) and (max-height:560px){.klogo{width:min(300px,40vw)}.lvc{flex-basis:92px;height:108px}.lvc i{font-size:34px!important;top:12px}.kgo{height:56px!important}}
 </style>
 </head>
 <body>
@@ -61,13 +104,45 @@ body{background:#123a1e;color:#fff;overflow:hidden}
 <div id="flash"></div><div id="hurt"></div>
 <div id="toast"></div>
 <section class="scr" id="title" hidden>
+  <div class="ffl" id="ffl"></div>
   <button class="rb homeT" id="homeT" hidden></button>
-  <h1 class="logo" style="margin-top:3vh"><span class="a">KIBO</span><span class="b">JUNGLE</span></h1>
+  <div class="klogo" aria-label="Kibo Jungle">
+   <svg viewBox="0 0 420 230" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+     <linearGradient id="kgG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbd0"/><stop offset=".38" stop-color="#ffd23a"/><stop offset=".7" stop-color="#ff9a12"/><stop offset="1" stop-color="#e8640a"/></linearGradient>
+     <linearGradient id="kgR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8be84a"/><stop offset="1" stop-color="#2f9a1e"/></linearGradient>
+     <linearGradient id="kgL1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9af05a"/><stop offset="1" stop-color="#1f7a1a"/></linearGradient>
+     <linearGradient id="kgL2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ad04a"/><stop offset="1" stop-color="#145a14"/></linearGradient>
+     <linearGradient id="kgSh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+     <clipPath id="kgC"><text x="210" y="128" text-anchor="middle" class="kt">KIBO</text></clipPath>
+     <path id="kgArc" d="M70 196 Q210 236 350 196"/>
+    </defs>
+    <g class="lv">
+     <path d="M200 120 C150 40 70 20 18 46 C70 50 120 70 200 120Z" fill="url(#kgL2)"/>
+     <path d="M200 120 C120 92 50 104 14 140 C70 120 130 118 200 120Z" fill="url(#kgL1)"/>
+     <path d="M220 120 C270 40 350 20 402 46 C350 50 300 70 220 120Z" fill="url(#kgL2)"/>
+     <path d="M220 120 C300 92 370 104 406 140 C350 120 290 118 220 120Z" fill="url(#kgL1)"/>
+     <path d="M210 110 C190 50 206 14 236 0 C226 40 228 74 210 110Z" fill="url(#kgL1)"/>
+     <path d="M206 112 C170 64 150 40 120 30 C150 62 170 90 206 112Z" fill="url(#kgL1)" opacity=".9"/>
+     <path d="M214 112 C250 64 270 40 300 30 C270 62 250 90 214 112Z" fill="url(#kgL1)" opacity=".9"/>
+    </g>
+    <text x="210" y="140" text-anchor="middle" class="kt" fill="#3a1604">KIBO</text>
+    <text x="210" y="128" text-anchor="middle" class="kt" fill="url(#kgG)" stroke="#4a1c06" stroke-width="12" paint-order="stroke fill" stroke-linejoin="round">KIBO</text>
+    <text x="210" y="128" text-anchor="middle" class="kt" fill="none" stroke="#fff6c0" stroke-width="2.5" opacity=".7" transform="translate(0,-3)">KIBO</text>
+    <g clip-path="url(#kgC)"><rect class="shn" x="-120" y="20" width="90" height="130" fill="url(#kgSh)" transform="skewX(-20)"/></g>
+    <path d="M52 168 Q210 212 368 168 L378 206 Q210 250 42 206Z" fill="#1d5a12"/>
+    <path d="M58 162 Q210 204 362 162 L370 198 Q210 242 50 198Z" fill="url(#kgR)" stroke="#164a0e" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M50 198 L28 214 L44 176Z M370 198 L392 214 L376 176Z" fill="#256a18"/>
+    <text class="kj"><textPath href="#kgArc" startOffset="50%" text-anchor="middle">JUNGLE</textPath></text>
+   </svg>
+  </div>
   <p class="sub" id="tSub"></p>
   <div class="spc"></div>
-  <div class="lvs" id="lvs"></div>
-  <button class="big" id="goBtn"></button>
-  <div class="chips"><button class="chip" id="qBtn"></button><button class="chip" id="sndChip"></button></div>
+  <div class="tpan">
+   <div class="lvs" id="lvs"></div>
+   <button class="big kgo" id="goBtn"><b id="goT"></b><small id="goS"></small></button>
+   <div class="chips"><button class="chip" id="qBtn"></button><button class="chip" id="sndChip"></button></div>
+  </div>
 </section>
 <div class="sheet" id="endS" hidden><div class="card"><h3 id="eT"></h3><div class="stars" id="eS"></div><div id="eG"></div><div class="st" id="eP"></div><div class="row"><button class="btn" id="eMenu"></button><button class="btn" id="eRe"></button><button class="btn pri" id="eNext"></button></div></div></div>
 <div class="sheet" id="pauseS" hidden><div class="card"><h3 id="pT"></h3><p id="pP"></p><div class="row"><button class="btn" id="pMenu"></button><button class="btn" id="pRe"></button><button class="btn pri" id="pGo"></button></div></div></div>

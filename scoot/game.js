@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 const S = store('scoot-save', { ride: 'scoot', coins: 0, best: {}, goals: {}, park: 0, ctl: 'touch', skin: 0, owned: [0], tut: 0, mode: 'comp', wins: 0, diff: 1, wd: [0, 0, 0, 0] });
 const E = engine(S, { fov: 60, far: 420, bloom: [.28, .4, .92], exposure: 1.02, vignette: .3, sat: 1.12 });
 const { scene, camera, renderer } = E; studioEnv(E, '#fff4e4', '#6a7a5a', .55);
-const A = audio(S); const FX = particles(E, 900); const GLOW = particles(E, 700, true);
+const A = audio(S); const FX = particles(E, 900); const GLOW = particles(E, 700, true); const DUST = particles(E, 500, false, { tex: new THREE.TextureLoader().load('surf/m/spray.png') });
 const TAU = Math.PI * 2, G = 14, BARMAX = .45, SESSION = 120;
 const isPortrait = () => innerHeight > innerWidth;
 
@@ -299,7 +299,7 @@ function queueRider(k, dir) { if (P.air || P.crash || P.grind) return; P.rq = { 
 function onRamp() { if (P.u < 2 || P.grind) return false; if (P.slope > .18) return true; for (const d of [1.2, 2.4, 3.4]) { const x = P.x + fwdX(P.psi) * d, z = P.z + fwdZ(P.psi) * d; if (slopeAt(x, z, P.psi) > .2) return true; } return false; }
 function land() { if (P.auto) P.psi += P.auto; P.autoA = 0; const s = slopeAt(P.x, P.z, P.psi); const fx = fwdX(P.psi), fz = fwdZ(P.psi); let vh = P.vx * fx + P.vz * fz; const sq = Math.sqrt(1 + s * s); let u = (vh + P.vy * s) / sq;
   const nrm = Math.abs(-P.vy - vh * s) / sq; if (!partsOK() || nrm > 19) { bail(); return; }
-  settleTricks(); P.air = false; P.y = H(P.x, P.z) ?? P.y;
+  settleTricks(); P.air = false; P.y = H(P.x, P.z) ?? P.y; landDust(Math.min(1, (Math.abs(P.vy) + 2) / 12));
   if (P.auto) { runStats.vert = 1; addCombo(P.airT > 1 ? 'Air 180' : 'Quarter 180', Math.round(300 + P.airT * 300)); }
   if (P.airT > .75 && !P.auto) addCombo(P.airT > 1.4 ? 'Huge Air' : 'Big Air', Math.round(P.airT * 260));
   if (!P.done.length && !P.auto && P.airT > .3 && !combo.list.length) addCombo('Ollie', 100);
@@ -513,6 +513,16 @@ $('airB').addEventListener('pointerdown', e => { const b = e.target.closest('[da
 
 /* ================= LOOP ================= */
 let last = performance.now(), hudT = 0, airSlow = 1;
+
+/* ===== speed lines + landing dust ===== */
+function landDust(k) { if (S.q === 'low') return; const n = Math.round(10 + k * 22); for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = rnd(1.2, 3.2) * (.6 + k); DUST.emit(V3(P.x + Math.cos(a) * .25, P.y + .06, P.z + Math.sin(a) * .25), V3(Math.cos(a) * sp, rnd(.2, .9), Math.sin(a) * sp), [1.55, 1.5, 1.42], rnd(.16, .32), rnd(.35, .7), 1.2, .7, .9); } }
+const SPL = (() => { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2'; document.getElementById('stage').after(c); const L = Array.from({ length: 34 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), v: rnd(.8, 1.6), w: rnd(1, 2.6) })); return { c, x: c.getContext('2d'), L, k: 0 }; })();
+function speedLines(dt) { const want = state === 'play' && !P.crash ? clamp((Math.abs(P.u) - 7.5) / 4.5, 0, 1) * (P.grind ? .6 : 1) : 0; SPL.k = lerp(SPL.k, want, Math.min(1, dt * 5)); const c = SPL.c, x = SPL.x, dpr = Math.min(2, devicePixelRatio || 1);
+  if (SPL.k < .02) { if (c.width) { c.width = 0; } return; }
+  const W = innerWidth, Hh = innerHeight; if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(Hh * dpr); } x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, Hh);
+  const cx = W / 2, cy = Hh * .42, R0 = Math.hypot(W, Hh) * .5; x.lineCap = 'round';
+  for (const l of SPL.L) { l.r += dt * l.v * (1.2 + Math.abs(P.u) * .08); if (l.r > 1) { l.r = .35 + Math.random() * .2; l.a = Math.random() * Math.PI * 2; } const r1 = R0 * l.r, r2 = r1 + R0 * .16 * l.v; const ca = Math.cos(l.a), sa = Math.sin(l.a);
+    const al = SPL.k * .75 * Math.min(1, (l.r - .35) * 4) * (1 - Math.max(0, l.r - .85) * 6); if (al <= 0) continue; x.strokeStyle = `rgba(255,255,255,${al.toFixed(3)})`; x.lineWidth = l.w; x.beginPath(); x.moveTo(cx + ca * r1, cy + sa * r1); x.lineTo(cx + ca * r2, cy + sa * r2); x.stroke(); } }
 function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.04, (now - last) / 1000); last = now; const t = now / 1000; A.tick();
   if (slow > 0) { slow -= dt; dt *= .35; }
   if (state === 'play') { tLeft -= dt; if (tLeft <= 0) { tLeft = 0; finish(); }
@@ -531,7 +541,7 @@ function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.04, (now - 
   const wr = P.u * dt / .058; if (!P.air) { deckG.userData.w.rotation.x -= wr; barG.userData.w.rotation.x -= wr; skateG.userData.w.forEach(w => w.rotation.x -= wr * 1.9); }
   if (P.crash) { SC.rotation.z += t * 9; SC.rotation.x += t * 5; }
   for (const b of bots) { if (S.mode === 'free' || state === 'title') b.root.visible = false; else botVisual(b, t); }
-  placeRings(); FX.update(dt, -1e9); GLOW.update(dt); for (const l of ledScreens) l(t); E.render(); }
+  placeRings(); FX.update(dt, -1e9); GLOW.update(dt); DUST.update(dt, -1e9); speedLines(dt); for (const l of ledScreens) l(t); E.render(); }
 function titleCam(t) { const a = t * .12; Object.assign(P, { x: 0, z: 18, y: H(0, 18), u: 0, air: false, pitch: 0, psi: 0, fakie: false, rf: null, bar: Math.sin(t * .8) * .2 }); resetQ(); camera.up.set(0, 1, 0); const pt = isPortrait(), r = pt ? 2.0 : 1.7;
   camera.position.set(Math.sin(a) * r, (pt ? 1.25 : .9), 18 + Math.cos(a) * r); camera.lookAt(0, pt ? .1 : .4, 18); camera.fov = pt ? 60 : 50; camera.updateProjectionMatrix(); sun.position.set(40 * skyU.sd.value.x, 50, 18 + 40 * skyU.sd.value.z); sun.target.position.set(0, 0, 18); }
 /* ================= FLOW / UI ================= */

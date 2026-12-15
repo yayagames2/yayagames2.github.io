@@ -60,6 +60,7 @@ void main(){
   float back=pow(max(dot(-v,uSunDir),0.),2.); float sss=vThin*(.45+1.6*back); base+=uShallow*sss*1.1+vec3(.08,.12,.02)*sss*back;
   vec3 col=mix(base*(.55+.45*max(dot(n,uSunDir),0.)),sk,clamp(fr,0.,.85));
   float sd=max(dot(r,uSunDir),0.); col+=uSun*(pow(sd,320.)*6.+pow(sd,28.)*.28)*(1.-vFoam);
+  { float g1=vn(vP.xz*23.+vec2(uT*2.1,-uT*1.3)), g2=vn(vP.xz*31.-vec2(uT*1.2,uT*2.4)); float gl=smoothstep(.72,.9,g1*g2*1.6)*pow(sd,24.)*smoothstep(60.,6.,cdist)*(1.-vFoam); col+=uSun*gl*1.4; }
   float d1=vn(vP.xz*1.4+vec2(uT*.4,-uT*.7)+vP.y*1.3), d2=vn(vP.xz*4.3-vec2(uT*.9,uT*.3)+vP.y*3.7);
   float st=vn(vec2(vP.x*.22+d1*.6, vP.y*3.2-uT*.25))*vn(vec2(vP.x*.07, vP.y*1.1+uT*.1)); float streak=uIsWave*smoothstep(.42,.62,st)*.38*(1.-vFoam);
   vec2 fp=vP.xz+vec2(0.,vP.y*1.6); float f1=vn(fp*2.1+vec2(-uT*.25,uT*.8)+d1*1.5), f2=vn(fp*6.3+vec2(uT*.5,uT*1.3)+f1), f3=vn(fp*16.+vec2(-uT*1.1,uT*1.9)); float det=f1*.5+f2*.33+f3*.17;
@@ -524,6 +525,35 @@ function placeRider(dt, t) { const xl = sf.xl; surfaceAt(xl, sf.s, _p0); faceNor
   const turn = Math.abs(sf.vs); if (!sf.air && state === 'ride' && turn > .35) for (let i = 0; i < 3 + turn * 6; i++) { const p = boardG.localToWorld(V3(rnd(-.15, .15), .05, -.7)); FX.emit(p, V3(rnd(-2.5, -.5), rnd(1.2, 3) + turn * 2.5, rnd(.5, 2.5) * Math.sign(-sf.vs || 1) + 1), [1.8, 1.9, 2], rnd(.04, .11), rnd(.4, .8), 7); }
   animSurfer(t, dt, 0); }
 
+
+/* ============ WAKE: a foam trail glued to the wave face behind the board ============ */
+const WK = (() => { const N = 56, pos = new Float32Array(N * 2 * 3), uv = new Float32Array(N * 2 * 2), idx = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: WU.uT, uSun: WU.uSun },
+    vertexShader: 'varying vec2 vU; varying vec3 vP; void main(){ vU=uv; vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform float uT; uniform vec3 uSun; varying vec2 vU; varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      void main(){ float age=vU.x, e=abs(vU.y*2.-1.); float d=n(vP.xz*3.1+vec2(uT*.3,0.))*.6+n(vP.xz*9.+vec2(0.,uT*.7))*.4;
+        float edge=smoothstep(1.,.35+age*.3,e+d*.35); float core=smoothstep(.55,.0,e)*(1.-age);
+        float a=edge*(1.-smoothstep(.55,1.,age))*(.55+.45*smoothstep(.25,.7,d))*.85;
+        vec3 c=mix(vec3(.82,.93,.97),vec3(1.),core)*(.9+.2*uSun.r);
+        gl_FragColor=vec4(c,a); }` }));
+  m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m);
+  return { N, m, pos, uv, pts: [], acc: 0, a: V3(), b: V3(), n: V3() }; })();
+function wakeTick(dt) { const on = state === 'ride' && RW && !sf.air && !sf.fl; const P = WK.pts;
+  for (const q of P) q.age += dt; while (P.length && P[0].age > 1.5) P.shift();
+  if (!RW || (!on && !P.length)) { WK.m.visible = false; P.length = 0; return; }
+  const W0 = W; W = RW;
+  WK.acc += dt; if (on && WK.acc > .028) { WK.acc = 0; P.push({ ax: RW.px + sf.xl, s: clamp(sf.s, .02, .98), age: 0 }); if (P.length > WK.N) P.shift(); }
+  const n = P.length; if (n < 2) { WK.m.visible = false; W = W0; return; }
+  const faceLen = Math.max(1, W.H * (W.Hk || 1) * 1.3);
+  for (let i = 0; i < WK.N; i++) { const q = P[Math.max(0, n - 1 - i)], k = q.age / 1.5, xl = q.ax - RW.px, hw = (.22 + k * .9) / faceLen;
+    surfaceAt(xl, Math.max(0, q.s - hw), WK.a); surfaceAt(xl, Math.min(1, q.s + hw), WK.b); WK.n.set(0, .07, 0);
+    const o = i * 6; WK.pos[o] = WK.a.x; WK.pos[o + 1] = WK.a.y + .07; WK.pos[o + 2] = WK.a.z; WK.pos[o + 3] = WK.b.x; WK.pos[o + 4] = WK.b.y + .07; WK.pos[o + 5] = WK.b.z;
+    const u = i < n ? k : 1; WK.uv[i * 4] = u; WK.uv[i * 4 + 1] = 0; WK.uv[i * 4 + 2] = u; WK.uv[i * 4 + 3] = 1; }
+  W = W0; WK.m.geometry.attributes.position.needsUpdate = true; WK.m.geometry.attributes.uv.needsUpdate = true; WK.m.visible = true; }
 /* ============ CAMERA ============ */
 let camRoll = 0; const camP = V3(0, 3, 8), camL = V3(), camOff = V3(0, 3, 8), lookOff = V3(0, 0, -10);
 function wxTick(dt) { if (!rain.visible) return; const d = rain.userData.d, p = rain.geometry.attributes.position.array, c = camera.position; for (let i = 0; i < d.length; i++) { const q = d[i]; q[1] -= dt * 30; q[0] -= dt * 5; if (q[1] < -2) { q[1] = rnd(16, 24); q[0] = rnd(-25, 25); q[2] = rnd(-25, 25); } const x = c.x * MIR + q[0], y = c.y + q[1] - 6, z = c.z + q[2]; p[i * 6] = x; p[i * 6 + 1] = y; p[i * 6 + 2] = z; p[i * 6 + 3] = x + .18; p[i * 6 + 4] = y + .9; p[i * 6 + 5] = z; } rain.geometry.attributes.position.needsUpdate = true;
@@ -661,7 +691,7 @@ $('freeBtn').textContent = T('🏄 גלישה חופשית', '🏄 Free surf'); 
 
 /* ============ LOOP ============ */
 let last = performance.now();
-function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.05, (now - last) / 1000); last = now; if (state === 'ride' && sf.air && Math.abs(sf.avy) < 2.5) dt *= .55; else if (state === 'ride' && R.pose === 'tube' && sf.barrel) dt *= .8; const t = now / 1000; if (document.hidden) return; if (window.__surfBot) bot(); step(dt, t); camTick(dt, t); FX.update(dt); E.render(); }
+function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.05, (now - last) / 1000); last = now; if (state === 'ride' && sf.air && Math.abs(sf.avy) < 2.5) dt *= .55; else if (state === 'ride' && R.pose === 'tube' && sf.barrel) dt *= .8; const t = now / 1000; if (document.hidden) return; if (window.__surfBot) bot(); step(dt, t); wakeTick(dt); camTick(dt, t); FX.update(dt); E.render(); }
 function bot() { if (state === 'paddle') { let w = null; for (const o of WAVES) if (o.active && o.mode === 'swell' && o.z < sf.z && (!w || o.z > w.z)) w = o; if (w) { const rz = sf.z - w.z, dx = w.px - sf.x; joy = rz > 22 && Math.abs(dx) > 6 ? { on: true, dx: Math.sign(dx) * 40, dy: 0 } : null; if (rz < 18 && rz > -1 && Math.random() < .38) paddleStroke(); } } if (state === 'ride' && !sf.air) { const b = breakAt(sf.xl); if (sf.xl > 12) sf.ts = .85; else if (sf.xl < 3) sf.ts = .08; else sf.ts = (Math.sin(G.t * 2.2) * .5 + .5) * .7 + .1; } if (state === 'ride') { if (sf.popT < 0 && sf.popW > .5) popUp(); if (!sf.air && Math.random() < .05) pump(); if (sf.xl > 11 && Math.random() < .02) cutback(); if (sf.barrel) sf.ts = .3; for (const k of SHARKS) if (k.off > -6 && k.off < 1) sf.ts = k.s > .45 ? .15 : .8; if (sf.air) { if (Math.random() < .04) airTap(); if (Math.random() < .06) airTrick(['flip', 'grab', 'spin'][Math.floor(Math.random() * 3)]); } } }
 window.__surf = { get tow() { return TOW.ph; }, get sizes() { return WAVES.map(w => w.active ? w.size : -1).join(''); }, padDbg() { const t = WU.uT.value; return { y: +sf.y.toFixed(2), o: +oceanH(sf.x, sf.z, t).toFixed(2), by: +boardG.position.y.toFixed(2), w: WAVES.map(w => w.active ? +waveYAt(w, sf.x, sf.z).toFixed(2) : null), rz: WAVES.map(w => w.active ? Math.round(sf.z - w.z) : null) }; }, mkGiant() { WAVES.forEach(w => { if (w.active) w.size = GIANT; }); }, wipe(k) { wipeout('test', k); }, get WP() { return WP && { ph: WP.ph, p: WP.pv.position.toArray().map(v => +v.toFixed(2)), b: boardG.position.toArray().map(v => +v.toFixed(2)) }; }, get BF() { return BF; }, set cheerYaw(v) { CHEER_YAW = v; }, beachFinale, setMirror, flipWaves, get MIR() { return MIR; }, openChest, newChal, duelInvite, chalEv, get ch() { return G.ch; }, spawnCrit, setSpot, get rival() { return G.rival; }, popUp, cutback, finishHeat, startHeat, ev(k) { if (k === 'barrel') { sf.barrel = { t: 0, dur: 3.2 + W.Hk, tx: .2 }; sf.ts = .3; } else if (k === 'shark') spawnShark(); else airTrick(k); }, get sharks() { return SHARKS.map(k => [+k.xl.toFixed(1), +k.s.toFixed(2)]); }, get barrel() { return !!sf.barrel; }, dbg() { return { b: boardG.position.toArray().map(v => +v.toFixed(2)), cam: camera.position.toArray().map(v => +v.toFixed(2)), Wz: +W.z.toFixed(2), px: +W.px.toFixed(1), waves: WAVES.map(w => w.active ? [w.mode[0], Math.round(w.z), Math.round(w.px)] : 0), xl: +sf.xl.toFixed(2), s: +sf.s.toFixed(2), pose: R.pose, vis: boardG.visible, q: boardG.quaternion.toArray().map(v => +v.toFixed(2)) }; }, bot, sim(sec) { const dt = 1 / 30; for (let i = 0; i < sec * 30; i++) { bot(); step(dt, G.t + dt); camTick(dt, G.t); } return [state, Math.round(G.score), G.waves, G.rides.slice(-3), Math.round(G.tubeT * 10) / 10]; }, sf, W, G, R, get state() { return state; }, begin, catchWave, setSpot, paddleStroke, tryAir, startHeat, step: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { step(dt, last / 1000 + i * dt); camTick(dt, last / 1000 + i * dt); } } };
 mkSurfer(); setSpot(S.spot || 0); newSet(); sf.y = 0;

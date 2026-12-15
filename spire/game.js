@@ -10,7 +10,7 @@ const E = engine(S, { fov: 50, bloom: [.45, .5, .9], exposure: 1.08, bg: '#7ec8f
 const { scene, camera } = E;
 studioEnv(E);
 const A = audio(S);
-const FX = particles(E, 1600, true);
+const FX = particles(E, 1600, true); const DUST = particles(E, 500, false, { tex: new THREE.TextureLoader().load('surf/m/spray.png') }); const TRL = particles(E, 400, true);
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
 /* ---------- constants ---------- */
@@ -444,6 +444,7 @@ function bossDamage() {
 }
 function landOn(l) {
   P.land = .18; SFX.land(); FX.burst(hero.position.clone().setY(l.y + .05), 5, [[2.2, 2.2, 2.2]], 1, .08, .4, 3);
+  { const hp = hero.position, k = Math.min(1, Math.abs(P.vyLand || 6) / 12); for (let i = 0; i < 10 + k * 10; i++) { const a = Math.random() * Math.PI * 2, sp = rnd(.8, 2) * (.6 + k); DUST.emit(V3(hp.x + Math.cos(a) * .2, l.y + .08, hp.z + Math.sin(a) * .2), V3(Math.cos(a) * sp, rnd(.2, .8), Math.sin(a) * sp), [1.7, 1.68, 1.62], rnd(.14, .28), rnd(.35, .6), .8, .75, .9); } }
   if (l.type === 'crumble' && !l.t0) { l.t0 = tNow; SFX.creak(); }
   if (l.arena && bossObj && !bossObj.awake) { bossObj.awake = true; $('bossBar').hidden = false; $('bossName').textContent = LV.bossDef.n; $('bossFill').style.width = '100%'; SFX.roar(); shake = .6; banner('👑 ' + LV.bossDef.n, '#ff5a5a'); MUS.play('boss', 3); }
 }
@@ -492,7 +493,7 @@ function frame(now) {
   if (LV) updateWorld(dt);
   updateCam(dt); AMB.update(dt, camY, camA, tNow);
   E.grade.uniforms.uFlash.value = Math.max(0, E.grade.uniforms.uFlash.value - dt * 1.5);
-  FX.update(dt); E.render();
+  FX.update(dt); DUST.update(dt); TRL.update(dt); E.render();
 }
 function syncPw() { const k = Object.keys(P.pw)[0]; const el = $('pwBar'); if (!k && !P.shield) { el.hidden = true; return; } el.hidden = false; el.innerHTML = (P.shield ? '🛡️ ' : '') + Object.keys(P.pw).map(k => POW[k].ic + ' ' + Math.ceil(P.pw[k])).join(' · '); }
 function updateWorld(dt) {
@@ -571,6 +572,7 @@ function updateCam(dt) {
   HERO.tail.rotation.x = Math.sin(tNow * 9) * .3 + (running ? .6 : 0); if (HERO.cape) HERO.cape.rotation.x = (running ? .5 : air ? .8 : .1) + Math.sin(tNow * 10) * .08; for (const o of SPIN) o.rotation.y += dt * (air ? 30 : 8);
   shieldM.visible = P.shield; shieldM.scale.setScalar(1 + Math.sin(tNow * 5) * .04); wings.visible = !!P.pw.wings; wings.children.forEach((w2, i) => w2.rotation.z = (i ? 1 : -1) * (.6 + Math.sin(tNow * (air ? 30 : 6)) * .3));
   if (P.pw.fire && Math.random() < .3) FX.emit(hp.clone().add(V3(rnd(-.2, .2), 1.3, 0)), V3(0, 1, 0), [2.6, 1.2, .3], .08, .4, -1);
+  if (air && state === 'play' && Math.random() < .7) { const wc = (W && W.fx && W.fx[0]) || [2, 2, 2.4]; TRL.emit(hp.clone().add(V3(rnd(-.12, .12), .7 + rnd(-.2, .2), rnd(-.12, .12))), V3(rnd(-.2, .2), rnd(-.3, .1), rnd(-.2, .2)), Math.random() < .6 ? [2.6, 1.9, .7] : wc, rnd(.08, .14), rnd(.3, .55), 0, .9); }
   if (running && Math.random() < .25) FX.emit(hp.clone().add(V3(0, .05, 0)), V3(-P.face * .5, .4, 0), [1.8, 1.8, 1.8], .07, .4, 1);
   let gy = -1e9; for (const l of LV.ledges) if (ledgeOn(l) && l.y <= P.y + .01 && l.y > gy && onLedge(l, P.a)) gy = l.y;
   blob.visible = gy > -1e8; if (blob.visible) { blob.position.set(hp.x, gy + .03, hp.z); blob.scale.setScalar(1 - Math.min(.7, (P.y - gy) * .2)); }

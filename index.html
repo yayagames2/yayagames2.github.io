@@ -1100,6 +1100,7 @@ let deferred=null; addEventListener('beforeinstallprompt',e=>{ e.preventDefault(
 $('installBtn').onclick=async()=>{ if(!deferred) return; deferred.prompt(); try{ await deferred.userChoice; }catch(e){} deferred=null; $('installBtn').style.display='none'; };
 </script>
 <script src="lib/daily.js"></script>
+<script src="lib/winter.js"></script>
 <script>window.addEventListener('load',()=>setTimeout(()=>{ try{ gc(location.pathname.replace(/index\.html$/,'')||'/',document.title,0); }catch(e){} },800));</script>
 </body>
 </html>
