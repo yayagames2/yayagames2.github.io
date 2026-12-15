@@ -9,6 +9,7 @@ export const CATS = [
 const it = (cat, id, he, en, r, d = {}) => ({ cat, id, n: T(he, en), r, d });
 export const ITEMS = [
   // characters
+  it('char', 'pengo', 'פינגו המטפס', 'Pengo the Climber', 0, { pengo: 1, free: 1 }),
   it('char', 'hopper', 'הופר', 'Hopper', 0, { skin: '#f6c9a6', hair: '#6a3a1a', free: 1 }),
   it('char', 'maya', 'מאיה', 'Maya', 0, { skin: '#f2c3a0', hair: '#4a2a14', long: 1 }),
   it('char', 'omer', 'עומר', 'Omer', 0, { skin: '#d8a07a', hair: '#1a1410' }),
@@ -27,7 +28,7 @@ export const ITEMS = [
   it('char', 'unicorn', 'חד־קרן', 'Unicorn', 3, { animal: 'unicorn', fur: '#ffffff' }),
   it('char', 'dragon', 'דרקון', 'Dragon', 3, { animal: 'dragon', fur: '#3ac86a' }),
   // hats
-  it('hat', 'cap', 'כובע מצחייה', 'Red cap', 0, { free: 1 }), it('hat', 'nohat', 'בלי כובע', 'No hat', 0, { free: 1 }),
+  it('hat', 'climb', 'קסדת טיפוס', 'Climbing helmet', 0, { free: 1 }), it('hat', 'cap', 'כובע מצחייה', 'Red cap', 0, { free: 1 }), it('hat', 'nohat', 'בלי כובע', 'No hat', 0, { free: 1 }),
   it('hat', 'beanie', 'כובע גרב', 'Beanie', 0), it('hat', 'chef', 'כובע שף', 'Chef hat', 0),
   it('hat', 'cowboy', 'כובע בוקרים', 'Cowboy hat', 1), it('hat', 'propeller', 'כובע פרופלור', 'Propeller cap', 1), it('hat', 'headphones', 'אוזניות', 'Headphones', 1), it('hat', 'flowers', 'זר פרחים', 'Flower crown', 1),
   it('hat', 'tophat', 'מגבעת', 'Top hat', 2), it('hat', 'wizard', 'כובע קוסם', 'Wizard hat', 2), it('hat', 'viking', 'קסדת ויקינג', 'Viking helmet', 2),
@@ -52,7 +53,7 @@ export const ITEMS = [
   it('gloves', 'mittens', 'כפפות צמר', 'Mittens', 1, { c: '#e0302a' }), it('gloves', 'boxing', 'כפפות אגרוף', 'Boxing gloves', 2, { c: '#e0302a', big: 1 }), it('gloves', 'goldg', 'כפפות זהב', 'Golden gloves', 3, { c: '#ffc82a', metal: 1 }),
 ];
 export const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-export const DEFAULT = { char: 'hopper', hat: 'cap', glasses: 'noglasses', outfit: 'classic', shoes: 'white', gloves: 'nogloves' };
+export const DEFAULT = { char: 'pengo', hat: 'climb', glasses: 'noglasses', outfit: 'classic', shoes: 'white', gloves: 'nogloves' };
 export const price = i => i.d.free ? 0 : RAR[i.r].price;
 
 const M = (c, o = {}) => std(c, Object.assign({ roughness: .5 }, o));
@@ -98,6 +99,12 @@ function animalHead(head, kind, fur, hr) {
 /* ---------- hats / glasses ---------- */
 function addHat(head, k, hr) {
   const add = (geo, mat, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.rotation.z = rz; head.add(m); return m; };
+  if (k === 'climb') { const red = M('#ff4a2a', { roughness: .35, clearcoat: 1 }); const dome = add(new THREE.SphereGeometry(hr * 1.13, 28, 16, 0, Math.PI * 2, 0, Math.PI * .48), red, 0, hr * .2, -hr * .02, -.12); dome.scale.set(1, .95, 1.05);
+    add(new THREE.TorusGeometry(hr * 1.1, hr * .05, 8, 30), M('#2a2a36', { roughness: .5 }), 0, hr * .24, -hr * .02, Math.PI / 2 - .12);
+    for (const x of [-.32, 0, .32]) add(new THREE.BoxGeometry(hr * .12, hr * .08, hr * 1.6), M('#ffd24a', { roughness: .4 }), x * hr * 1.2, hr * (1.2 - Math.abs(x) * .25), -hr * .05, -.12);
+    const lamp = add(new THREE.CylinderGeometry(hr * .17, hr * .2, hr * .18, 16), M('#3a3a46', { metalness: .5, roughness: .3 }), 0, hr * .66, hr * 1.0, Math.PI / 2 - .35);
+    add(new THREE.CircleGeometry(hr * .14, 16), new THREE.MeshBasicMaterial({ color: '#fff6c8' }), 0, hr * .69, hr * 1.1, -.35);
+  }
   if (k === 'beanie') { const m = M('#3ac8a8', { roughness: .95 }); add(new THREE.SphereGeometry(hr * 1.1, 24, 14, 0, Math.PI * 2, 0, Math.PI * .5), m, 0, hr * .05, 0, -.15); add(new THREE.TorusGeometry(hr * 1.02, hr * .1, 8, 28), M('#ffffff', { roughness: .95 }), 0, hr * .1, -hr * .05, Math.PI / 2 - .15); add(new THREE.SphereGeometry(hr * .22, 12, 10), M('#ffffff', { roughness: 1 }), 0, hr * 1.15, -hr * .12); }
   if (k === 'chef') { const w = M('#ffffff', { roughness: .8 }); add(new THREE.CylinderGeometry(hr * .8, hr * .8, hr * .5, 20), w, 0, hr * .95, 0); for (let i = 0; i < 5; i++) add(new THREE.SphereGeometry(hr * .38, 12, 10), w, Math.cos(i / 5 * 6.28) * hr * .45, hr * 1.35, Math.sin(i / 5 * 6.28) * hr * .45); }
   if (k === 'cowboy') { const m = M('#a8703a', { roughness: .8 }); add(new THREE.CylinderGeometry(hr * 1.7, hr * 1.7, hr * .08, 28), m, 0, hr * .72, 0, -.1); add(new THREE.CylinderGeometry(hr * .62, hr * .75, hr * .65, 20), m, 0, hr * 1.05, -hr * .05, -.1); add(new THREE.TorusGeometry(hr * .72, hr * .06, 6, 24), M('#3a2010'), 0, hr * .82, -hr * .02, Math.PI / 2 - .1); }
@@ -125,6 +132,7 @@ function addGlasses(head, k, hr) {
 /* ---------- build a whole character from a look ---------- */
 export function buildLook(look) {
   const ch = BY[look.char] || BY.hopper, of = BY[look.outfit] || BY.classic, sh = BY[look.shoes] || BY.white, gl = BY[look.gloves] || BY.nogloves;
+  if (ch.d.pengo) return buildPengo(look);
   const animal = ch.d.animal, fur = ch.d.fur;
   const P = cutie({ skin: animal ? fur : ch.d.skin, hair: animal ? null : ch.d.hair, long: ch.d.long, bun: ch.d.bun, beard: ch.d.beard, cap: !animal && look.hat === 'cap' ? '#ff5a3a' : null, shirt: of.d.shirt, pants: of.d.pants, shoe: sh.d.c, eye: '#1a1424' });
   const hr = .3, head = P.head;
@@ -143,6 +151,38 @@ export function buildLook(look) {
   // gloves
   if (gl.d.c) P.arms.forEach(a => { const h = a.children[1]; h.material = M(gl.d.c, gl.d.metal ? { metalness: .85, roughness: .2 } : { roughness: .7 }); if (gl.d.big) h.scale.setScalar(1.6); });
   if (!P.tail) { P.tail = new THREE.Group(); P.g.add(P.tail); }
+  return P;
+}
+/* ---------- Pengo the Climber: the hero penguin mountaineer ---------- */
+function buildPengo(look) {
+  const ink = '#1e2438', P = cutie({ skin: ink, hair: null, shirt: ink, pants: ink, shoe: '#ff9a2a', eye: '#1a1424' });
+  const hr = .3, head = P.head, g = P.g, inkM = M(ink, { roughness: .55, sheen: .5, sheenColor: C('#6a7aa8') }), whiteM = M('#fbfbff', { roughness: .5 }), orange = M('#ff9a2a', { roughness: .45 });
+  for (const c of g.children) if (c.isMesh && c !== P.body && [.935, .66, .78].some(y => Math.abs(c.position.y - y) < .01)) c.visible = false;
+  // chubby egg body with a white belly
+  P.body.geometry = new THREE.SphereGeometry(.3, 28, 20); P.body.material = inkM; P.body.scale.set(1, 1.3, .95); P.body.position.y = .48;
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(.25, 24, 18), whiteM); belly.scale.set(.9, 1.2, .72); belly.position.set(0, .45, .15); g.add(belly);
+  // head: penguin face + bigger, sits on the body
+  for (const c of [...head.children]) c.visible = false; animalHead(head, 'penguin', ink, hr); { const sk = head.children.find(c => c.visible); head.children.forEach(c => { if (c.visible && c !== sk) c.position.z += hr * .09; }); } head.position.y = .97; head.scale.setScalar(1.08);
+  head.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHexString() === C(ink).getHexString()) o.material = inkM; });
+  // flippers instead of arms
+  P.arms.forEach((a, i) => { a.children.forEach(c => c.visible = false); const f = new THREE.Mesh(new THREE.SphereGeometry(.1, 16, 12), inkM); f.scale.set(.38, 1.75, .95); f.position.set((i ? 1 : -1) * .03, -.17, 0); a.add(f); a.position.set((i ? 1 : -1) * .29, .7, 0); });
+  // webbed orange feet
+  P.legs.forEach(l => { l.children[0].visible = false; const ft = l.children[1]; ft.material = orange; ft.scale.set(1.2, .42, 1.7); ft.position.set(0, -.28, .08); l.position.y = .36; });
+  // striped scarf with a flappy tail
+  const sc = new THREE.Mesh(new THREE.TorusGeometry(.265, .062, 10, 28), M('#ff3a4a', { roughness: .85 })); sc.rotation.x = Math.PI / 2; sc.position.y = .7; g.add(sc);
+  for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.TorusGeometry(.265, .064, 6, 24, .5), M('#ffffff', { roughness: .85 })); st.rotation.x = Math.PI / 2; st.rotation.z = k * 2.1; st.position.y = .7; g.add(st); }
+  const tail = new THREE.Group(); tail.position.set(.12, .69, -.24); const tl = new THREE.Mesh(new THREE.BoxGeometry(.1, .3, .045), sc.material); tl.position.y = -.15; tail.add(tl); const tw = new THREE.Mesh(new THREE.BoxGeometry(.1, .05, .047), M('#ffffff', { roughness: .85 })); tw.position.y = -.22; tail.add(tw); tail.rotation.z = .25; g.add(tail); P.tail = tail;
+  // backpack, coiled rope and an ice axe
+  const bp = new THREE.Mesh(new THREE.BoxGeometry(.34, .38, .17), M('#2a8a5a', { roughness: .8 })); bp.position.set(0, .54, -.3); g.add(bp);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(.36, .1, .19), M('#1f6a44', { roughness: .8 })); lid.position.set(0, .74, -.3); g.add(lid);
+  const rope = new THREE.Mesh(new THREE.TorusGeometry(.13, .035, 8, 22), M('#ffb02a', { roughness: .9 })); rope.position.set(0, .5, -.42); g.add(rope);
+  const axe = new THREE.Group(); const hd = new THREE.Mesh(new THREE.CylinderGeometry(.018, .022, .62, 8), M('#8a5a2a', { roughness: .7 })); axe.add(hd); const pick = new THREE.Mesh(new THREE.BoxGeometry(.24, .05, .035), M('#c8d0dc', { metalness: .85, roughness: .25 })); pick.position.y = .3; axe.add(pick); const tip = new THREE.Mesh(new THREE.ConeGeometry(.03, .12, 6), pick.material); tip.rotation.z = -Math.PI / 2; tip.position.set(.17, .29, 0); axe.add(tip);
+  axe.position.set(.12, .62, -.4); axe.rotation.z = -.55; g.add(axe);
+  // headgear
+  const hat = look.hat || 'climb'; if (hat === 'cap') addCapOn(head, hr); else if (hat !== 'nohat') addHat(head, hat, hr);
+  if (look.glasses && look.glasses !== 'noglasses') addGlasses(head, look.glasses, hr);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  P.setMood = m => { P.mood = m; };
   return P;
 }
 function addCapOn(head, hr) { const m = M('#ff5a3a'); const c = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.12, 24, 14, 0, Math.PI * 2, 0, Math.PI * .42), m); c.position.y = hr * .12; c.rotation.x = -.2; head.add(c); const v = new THREE.Mesh(new THREE.CylinderGeometry(hr * .7, hr * .7, .025, 20, 1, false, -Math.PI / 2, Math.PI), m); v.position.set(0, hr * .45, hr * .6); head.add(v); }
