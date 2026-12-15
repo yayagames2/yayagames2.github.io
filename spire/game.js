@@ -1,8 +1,11 @@
 import { makeBoard } from '../lib/ranks.js';
+import { makeMusic, makeSfx } from './music.js';
+import { buildLook, thumb, ITEMS, CATS, RAR, BY, DEFAULT, price } from './wardrobe.js';
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, store, engine, studioEnv, std, shadowAll, cnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, qualityButton, cutie } from '../lib/kit.js';
 
 /* ================= Spire Hop — climb spinning towers: power boxes, rising floods, enemies and bosses ================= */
-const S = store('spire-save', { stars: {}, best: {}, world: 0, tut: 0, seen: {} });
+const S = store('spire-save', { stars: {}, best: {}, world: 0, tut: 0, seen: {}, bank: 0, own: {}, look: null });
+if (!S.look) S.look = Object.assign({}, DEFAULT); for (const k in DEFAULT) if (!BY[S.look[k]]) S.look[k] = DEFAULT[k];
 const E = engine(S, { fov: 50, bloom: [.45, .5, .9], exposure: 1.08, bg: '#7ec8f2', vignette: .22, sat: 1.12 });
 const { scene, camera } = E;
 studioEnv(E);
@@ -123,10 +126,10 @@ function buildMats(w) {
 }
 
 /* ---------- hero ---------- */
-const HERO = cutie({ skin: '#f6c9a6', hair: '#6a3a1a', cap: '#ff5a3a', shirt: '#2a8aff', pants: '#2a3a6a', eye: '#1a1424' });
+let HERO = buildLook(S.look), SPIN = [];
 const hero = new THREE.Group(); hero.add(HERO.g); HERO.g.scale.setScalar(.9); scene.add(hero);
-{ const sc = new THREE.Mesh(new THREE.TorusGeometry(.15, .055, 8, 20), std('#ffd24a', { roughness: .8 })); sc.rotation.x = Math.PI / 2; sc.position.y = .93; HERO.g.add(sc); const tail = new THREE.Mesh(new THREE.BoxGeometry(.09, .26, .04), sc.material); tail.position.set(.08, .8, -.17); tail.rotation.z = .3; HERO.g.add(tail); HERO.tail = tail;
-  const bp = new THREE.Mesh(new THREE.BoxGeometry(.32, .36, .16), std('#7a4a2a', { roughness: .8 })); bp.position.set(0, .66, -.24); HERO.g.add(bp); }
+function setLook() { hero.remove(HERO.g); HERO.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); HERO = buildLook(S.look); HERO.g.scale.setScalar(.9); hero.add(HERO.g); shadowAll(HERO.g, true, false); SPIN = []; HERO.g.traverse(o => { if (o.userData.spin) SPIN.push(o); }); }
+setLook();
 const shieldM = new THREE.Mesh(new THREE.SphereGeometry(.85, 24, 18), new THREE.MeshPhysicalMaterial({ color: C('#7ad8ff'), emissive: C('#3aa8ff'), emissiveIntensity: .6, transparent: true, opacity: .28, roughness: .1, depthWrite: false })); shieldM.position.y = .6; hero.add(shieldM); shieldM.visible = false;
 const wings = new THREE.Group(); for (const s of [-1, 1]) { const wgg = new THREE.Mesh(new THREE.CircleGeometry(.34, 16, 0, Math.PI), new THREE.MeshPhysicalMaterial({ color: '#ffffff', emissive: C('#bfe8ff'), emissiveIntensity: .6, side: THREE.DoubleSide, transparent: true, opacity: .9 })); wgg.position.set(s * .12, .85, -.3); wgg.rotation.set(0, s * .9, s * .6); wings.add(wgg); } hero.add(wings); wings.visible = false;
 const blob = new THREE.Mesh(new THREE.CircleGeometry(.32, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false })); blob.rotation.x = -Math.PI / 2; scene.add(blob);
@@ -278,7 +281,7 @@ function buildLevel(li) {
 function endlessTick() {
   const f = Math.floor(P.y / FH);
   if (f > LV.genTo - 16) { const f0 = LV.genTo, f1 = f0 + WCH; genRange(LV, f0, f1); LV.genTo = f1; buildTowerSeg(f0, f1, worldAt(f0)); buildNew(); LV.totalGems = LV.gems.length; }
-  const wi = worldAt(f); if (wi !== curWi && f % WCH >= 1) { curWi = wi; useW(wi); applySky(wi); if (floodMesh) { floodMesh.material = M.flood; floodMesh.top.material = M.flood; floodMesh.glow.material.color = C(W.flood.e); } banner(W.ic + ' ' + W.n, '#ffd24a'); SFX.power(); A.startMusic({ chords: W.chords, bpm: 112 + Math.min(30, f / 6), lead: true, kick: true, vol: .8 }); }
+  const wi = worldAt(f); if (wi !== curWi && f % WCH >= 1) { curWi = wi; useW(wi); applySky(wi); if (floodMesh) { floodMesh.material = M.flood; floodMesh.top.material = M.flood; floodMesh.glow.material.color = C(W.flood.e); } banner(W.ic + ' ' + W.n, '#ffd24a'); SFX.world(); MUS.play(W.k, 2); }
   if (LV.flood) { const bf = P.best / FH; LV.flood.sp = .32 + Math.min(.8, bf / 130 * .8); }
   // prune far below the flood
   const cut = (LV.flood ? LV.flood.y : P.y - 30) - 14;
@@ -347,7 +350,7 @@ function startLevel(i) {
   $('lvName').textContent = LV.endless ? '♾️ ' + T('אינסופי', 'Endless') : W.ic + ' ' + (i % LV_PER + 1) + '/' + LV_PER; syncHud(); $('timeN').classList.remove('low');
   state = 'count'; countT = 3; cdN = 3; showCount(3);
   introTips();
-  A.startMusic({ chords: W.chords, bpm: LV.boss ? 128 : 112, lead: true, kick: true, vol: .8 });
+  MUS.play(themeOf(), 1);
 }
 function introTips() {
   const seen = S.seen || (S.seen = {}); const tips = [];
@@ -367,32 +370,8 @@ const metersOf = y => Math.max(0, Math.floor(y / FH * 3));
 function banner(txt, col = '#fff') { const b = $('banner'); b.textContent = txt; b.style.color = col; b.hidden = false; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); clearTimeout(b._t); b._t = setTimeout(() => b.hidden = true, 1500); }
 
 /* ---------- sounds ---------- */
-const SFX = {
-  jump() { A.tone(330, .14, 'square', .045, 0, 660); A.tone(500, .1, 'sine', .04, .02, 900); },
-  jump2() { A.tone(500, .16, 'square', .04, 0, 1100); A.tone(800, .12, 'sine', .04, .03, 1500); },
-  land() { A.noise(.07, 'lowpass', 900, 1, .08); A.tone(140, .08, 'sine', .08, 0, 90); },
-  gem(n) { const f = 880 * Math.pow(1.06, n % 12); A.tone(f, .12, 'sine', .07); A.tone(f * 1.5, .16, 'triangle', .04, .05); },
-  crumble() { A.noise(.35, 'lowpass', 700, 1, .1); A.tone(110, .3, 'sawtooth', .03, 0, 60); },
-  creak() { A.noise(.12, 'bandpass', 1800, 4, .04); },
-  hurt() { A.tone(300, .25, 'sawtooth', .06, 0, 120); A.noise(.15, 'lowpass', 1200, 1, .08); },
-  stomp() { A.tone(220, .2, 'square', .05, 0, 500); A.noise(.1, 'highpass', 3000, 1, .05); },
-  spring() { A.tone(200, .4, 'sine', .1, 0, 1200); A.tone(400, .3, 'triangle', .04, .05, 1600); },
-  climb() { A.tone(600 + Math.random() * 100, .04, 'triangle', .03); },
-  flag() { [523, 659, 784].forEach((f, i) => A.tone(f, .2, 'triangle', .07, i * .08)); },
-  box() { A.tone(330, .08, 'square', .06); [660, 880, 1320].forEach((f, i) => A.tone(f, .14, 'triangle', .06, .05 + i * .06)); },
-  power() { [523, 659, 784, 1047, 1319].forEach((f, i) => A.tone(f, .16, 'square', .035, i * .05)); A.noise(.5, 'highpass', 5000, 1, .04, .1); },
-  fire() { A.noise(.18, 'bandpass', 900, 1, .08, 0, 300); A.tone(500, .12, 'sawtooth', .03, 0, 200); },
-  boom() { A.noise(.5, 'lowpass', 500, 1, .15, 0, 100); A.tone(90, .4, 'sine', .15, 0, 40); },
-  cannon() { A.noise(.25, 'lowpass', 800, 1, .1); A.tone(120, .2, 'square', .05, 0, 60); },
-  shieldPop() { A.tone(900, .3, 'sine', .06, 0, 300); A.noise(.2, 'highpass', 4000, 1, .06); },
-  bossHit() { A.tone(180, .3, 'square', .08, 0, 80); A.noise(.3, 'lowpass', 1500, 1, .12); [784, 659].forEach((f, i) => A.tone(f, .15, 'triangle', .05, .15 + i * .1)); },
-  roar() { A.noise(.7, 'bandpass', 400, 2, .12, 0, 200); A.tone(110, .7, 'sawtooth', .05, 0, 70); },
-  win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => A.tone(f, i === 5 ? .7 : .18, 'triangle', .08, i * .11)); A.noise(.8, 'highpass', 6000, 1, .04, .55); },
-  fail() { [392, 330, 262, 196].forEach((f, i) => A.tone(f, .35, 'triangle', .08, i * .17)); },
-  fall() { A.tone(700, .8, 'sine', .07, 0, 120); },
-  tick() { A.tone(1000, .04, 'square', .03); },
-  rumble() { A.noise(.6, 'lowpass', 200, 1, .08); },
-};
+const SFX = makeSfx(A, S), MUS = makeMusic(A, S);
+const themeOf = () => LV && LV.boss && bossObj && bossObj.awake && !bossObj.dead ? 'boss' : WORLDS[LV && LV.endless ? curWi : LV ? LV.wi : 0].k;
 
 /* ---------- physics ---------- */
 const ledgeOn = l => !l.gone && !l.fall && !(l.type === 'blink' && !l.vis);
@@ -416,7 +395,7 @@ function step(dt) {
   // fire
   P.fireCD -= dt; if (inp.f && P.pw.fire && P.fireCD <= 0) { P.fireCD = .32; SFX.fire(); const m = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb02a' })); const gl = emissiveBox('#ff6a00'); gl.scale.setScalar(1.3); m.add(gl); TW.add(m); SHOTS.push({ a: P.a, y: P.y + .6, dir: P.face, sp: 11, mesh: m, life: 1.4, foe: false, r: .4, vy: 0, bounce: true }); }
   // ladder
-  if (P.climb) { const d = P.climb; P.a = lerp(P.a, d.ac, Math.min(1, dt * 12)); P.y += CLIMB * dt; if (Math.floor(P.y * 3) !== Math.floor((P.y - CLIMB * dt) * 3)) SFX.climb(); if (P.y >= d.y1) { P.y = d.y1; P.climb = null; const l = LV.ledges.find(q => Math.abs(q.y - d.y1) < .01 && onLedge(q, P.a)); P.ground = l || null; P.vy = 0; } return; }
+  if (P.climb) { const d = P.climb; P.a = wrap(P.a + wrap(d.ac - P.a) * Math.min(1, dt * 12)); P.y += CLIMB * dt; if (Math.floor(P.y * 3) !== Math.floor((P.y - CLIMB * dt) * 3)) SFX.climb(); if (P.y >= d.y1) { P.y = d.y1; P.climb = null; const l = LV.ledges.find(q => Math.abs(q.y - d.y1) < .01 && onLedge(q, P.a)); P.ground = l || null; P.vy = 0; } return; }
   const ice = P.ground && P.ground.type === 'ice'; const acc = ice ? 3 : P.ground ? 22 : 12;
   P.vs = lerp(P.vs, dir * SPEED, Math.min(1, acc * dt)); P.a = wrap(P.a + P.vs / RP * dt);
   if (P.ground && P.ground.type === 'move') P.a = wrap(P.a + P.ground.dA);
@@ -449,7 +428,7 @@ function step(dt) {
   for (const d of LV.gems) { if (d.got) continue; const dA = Math.abs(wrap(P.a - d.a)) * RP, dY = Math.abs(P.y + .55 - d.y); if (P.pw.magnet && dA < 3 && dY < 2.5) { d.a += wrap(P.a - d.a) * Math.min(1, dt * 6); d.y = lerp(d.y, P.y + .55, Math.min(1, dt * 6)); } if (dA < .5 && dY < .65) { d.got = true; gems++; SFX.gem(gems); FX.burst(wp(d.a, RP, d.y), 12, [col3(d.gc || W.gem, 2.4)], 2, .09, .6, 3); TW.remove(d.mesh); syncHud(); } }
   for (const f of LV.flags) if (!f.on && P.ground === f.l) { f.on = true; f.cloth.material = f.mm.flagOn; P.cp = f.l; SFX.flag(); banner('🚩 ' + T('נקודת שמירה', 'Checkpoint')); }
   // flood
-  if (LV.flood && P.y < LV.flood.y + .1) { hurt(1, W.flood.n); if (state === 'play') { const up = LV.ledges.filter(l => ledgeOn(l) && l.y > LV.flood.y + 1).sort((a, b) => a.y - b.y)[0]; if (up) { P.a = up.ring ? P.a : up.ac; P.y = up.y; P.ground = up; P.vy = 0; } } }
+  if (LV.flood && P.y < LV.flood.y + .1) { hurt(1, W.flood.n); if (state === 'play') { const up = LV.ledges.filter(l => ledgeOn(l) && l.y > LV.flood.y + 1).sort((a, b) => a.y - b.y)[0]; if (up) { P.a = up.ring ? P.a : wrap(up.ac); P.y = up.y; P.ground = up; P.vy = 0; } } }
   // boss
   if (bossObj && !bossObj.dead) { const b = bossObj; const da = wrap(P.a - b.a) * RP, dy = P.y - b.y; if (Math.abs(da) < 1 && dy > -.8 && dy < b.h + .4) { if (P.vy < -1 && dy > b.h * .55 && b.inv <= 0) { bossDamage(); P.vy = JV * .95; P.ground = null; } else if (b.inv <= 0) hurt(1.6); } }
   // goal
@@ -466,7 +445,7 @@ function bossDamage() {
 function landOn(l) {
   P.land = .18; SFX.land(); FX.burst(hero.position.clone().setY(l.y + .05), 5, [[2.2, 2.2, 2.2]], 1, .08, .4, 3);
   if (l.type === 'crumble' && !l.t0) { l.t0 = tNow; SFX.creak(); }
-  if (l.arena && bossObj && !bossObj.awake) { bossObj.awake = true; $('bossBar').hidden = false; $('bossName').textContent = LV.bossDef.n; $('bossFill').style.width = '100%'; SFX.roar(); shake = .6; banner('👑 ' + LV.bossDef.n, '#ff5a5a'); A.startMusic({ chords: [[45, 48, 52], [43, 47, 50], [41, 45, 48], [40, 44, 47]], bpm: 140, lead: true, kick: true, vol: .9 }); }
+  if (l.arena && bossObj && !bossObj.awake) { bossObj.awake = true; $('bossBar').hidden = false; $('bossName').textContent = LV.bossDef.n; $('bossFill').style.width = '100%'; SFX.roar(); shake = .6; banner('👑 ' + LV.bossDef.n, '#ff5a5a'); MUS.play('boss', 3); }
 }
 
 /* ---------- win / fail ---------- */
@@ -479,13 +458,14 @@ function win() {
 }
 function fail(why) { if (state !== 'play') return; state = 'lost'; if (LV.endless) { const m = metersOf(P.best); LV.newRec = m > (S.bestH || 0); S.bestH = Math.max(S.bestH || 0, m); S.bestG = Math.max(S.bestG || 0, gems); S.save(); } SFX.fail(); HERO.setMood('sad'); setTimeout(() => showEnd(false, 0, why), 1100); }
 function showEnd(ok, st, why) {
-  A.stopMusic(); $('ctl').hidden = true; $('bossBar').hidden = true;
+  MUS.stop(); S.bank = (S.bank || 0) + gems; S.save(); $('ctl').hidden = true; $('bossBar').hidden = true;
   $('eIc').textContent = ok ? (LV.boss ? '👑' : '🏆') : '😵'; $('eT').textContent = ok ? (LV.boss ? T('ניצחת את הבוס!', 'Boss defeated!') : T('טיפסת עד הפסגה!', 'You reached the top!')) : why;
   $('eStars').hidden = !ok; [...$('eStars').children].forEach((s, i) => { s.className = i < st ? 'on' : ''; s.style.animationDelay = (i * .25) + 's'; });
   $('eP').innerHTML = ok ? `💎 ${gems}/${LV.totalGems} · ⏱ ${Math.ceil(timeLeft)}${T(' שנ׳ נותרו', 's left')}` + (st < 3 ? '<br><small>' + (gems < LV.totalGems * .6 ? T('אסוף 60% מהיהלומים לכוכב', 'Collect 60% of gems for a star') + ' · ' : '') + (timeLeft < LV.time * .3 ? T('סיים מהר יותר לכוכב', 'Finish faster for a star') : '') + '</small>' : '') : T('אל תוותר – כל ניסיון אתה מגיע רחוק יותר! 💪', "Don't give up – every try gets you higher! 💪");
   $('eNext').hidden = !ok || li >= NLV - 1 || LV.endless;
   if (LV.endless) { const m = metersOf(P.best); $('eIc').textContent = LV.newRec ? '👑' : '🏔️'; $('eT').textContent = m + T(' מטר!', ' meters!'); $('eStars').hidden = true; $('eP').innerHTML = (LV.newRec ? '🎉 ' + T('שיא גובה חדש!', 'New height record!') : T('השיא שלך: ', 'Your best: ') + S.bestH + T(' מ׳', 'm')) + '<br>💎 ' + gems + ' · ' + WORLDS[curWi].ic + ' ' + WORLDS[curWi].n + '<br><small>' + why + '</small>'; }
   if (LV.endless) BRD.offer($('endSheet').querySelector('.card'), metersOf(P.best)); else BRD.offer($('endSheet').querySelector('.card'), 0);
+  { let b = $('eBank'); if (!b) { b = document.createElement('p'); b.id = 'eBank'; b.style.cssText = 'margin:0 0 10px;font-weight:900;color:#c04aff'; $('eP').after(b); } b.textContent = gems ? `+${gems} 💎 ${T('נוספו לארון – יש לך', 'added to your wardrobe – you have')} ${S.bank} 💎` : ''; }
   $('endSheet').hidden = false;
 }
 
@@ -503,11 +483,11 @@ function frame(now) {
   if (state === 'play') {
     acc += dt; while (acc > 1 / 120) { step(1 / 120); acc -= 1 / 120; if (state !== 'play') break; }
     const te = $('timeN');
-    if (LV.endless) { endlessTick(); const m = metersOf(P.best); te.textContent = '🏔️ ' + m + T(' מ׳', 'm'); if (S.bestH && m > S.bestH && !LV.rec) { LV.rec = true; banner('👑 ' + T('שיא גובה חדש!', 'New height record!'), '#ffd24a'); SFX.power(); } const ms = Math.floor(m / 100); if (ms > (LV.ms || 0)) { LV.ms = ms; if (ms > 0) banner('🏔️ ' + ms * 100 + T(' מטר!', ' meters!')); } }
+    if (LV.endless) { endlessTick(); const m = metersOf(P.best); te.textContent = '🏔️ ' + m + T(' מ׳', 'm'); if (S.bestH && m > S.bestH && !LV.rec) { LV.rec = true; banner('👑 ' + T('שיא גובה חדש!', 'New height record!'), '#ffd24a'); SFX.record(); } const ms = Math.floor(m / 100); if (ms > (LV.ms || 0)) { LV.ms = ms; if (ms > 0) { banner('🏔️ ' + ms * 100 + T(' מטר!', ' meters!')); SFX.sting(); } } }
     else { timeLeft -= dt; if (timeLeft <= 10 && Math.ceil(timeLeft) !== lastTick) { lastTick = Math.ceil(timeLeft); SFX.tick(); }
       if (timeLeft <= 0) { timeLeft = 0; fail(T('נגמר הזמן', "Time's up")); }
       te.textContent = '⏱ ' + Math.ceil(timeLeft); te.classList.toggle('low', timeLeft <= 10); }
-    syncPw();
+    syncPw(); { let lv = 2; if (LV.flood && P.y - LV.flood.y < FH * 3) lv = 3; if (MUS.kind === 'boss') lv = 3; MUS.level(lv); }
   }
   if (LV) updateWorld(dt);
   updateCam(dt); AMB.update(dt, camY, camA, tNow);
@@ -580,7 +560,7 @@ function updateCam(dt) {
   sun.position.set(7, camY + 14, 18); sun.target.position.set(0, camY, 0); rim.position.set(-8, camY + 4, -6);
   if (SKY.sunS) SKY.sunS.position.y = camY + 16;
   // hero
-  const hp = polar(wrap(P.a - camA), RP, P.y); hero.position.copy(hp);
+  const hp = state === 'title' ? polar(0, RP + .25, 0) : polar(wrap(P.a - camA), RP, P.y); hero.position.copy(hp);
   const running = Math.abs(P.vs) > .5 && P.ground; const air = !P.ground && !P.climb;
   hero.rotation.y = state === 'title' ? .3 : P.climb ? Math.PI : lerp(hero.rotation.y, P.face > 0 ? Math.PI / 2 : -Math.PI / 2, Math.min(1, dt * 16));
   const t = tNow * 13;
@@ -588,7 +568,7 @@ function updateCam(dt) {
   HERO.arms.forEach((a, i) => { a.rotation.x = P.climb ? -2.6 + Math.sin(t + i * Math.PI) * .4 : air ? -2.2 : running ? Math.sin(t + i * Math.PI + Math.PI) * .9 : lerp(a.rotation.x, 0, .2); });
   if (P.land > 0) P.land -= dt; HERO.g.scale.set(.9 * (1 + Math.max(0, P.land) * .8), .9 * (1 - Math.max(0, P.land) * .9), .9);
   HERO.update(tNow, dt); HERO.g.visible = !(P.inv > 0 && Math.floor(tNow * 14) % 2 === 0 && state === 'play');
-  HERO.tail.rotation.x = Math.sin(tNow * 9) * .3 + (running ? .6 : 0);
+  HERO.tail.rotation.x = Math.sin(tNow * 9) * .3 + (running ? .6 : 0); if (HERO.cape) HERO.cape.rotation.x = (running ? .5 : air ? .8 : .1) + Math.sin(tNow * 10) * .08; for (const o of SPIN) o.rotation.y += dt * (air ? 30 : 8);
   shieldM.visible = P.shield; shieldM.scale.setScalar(1 + Math.sin(tNow * 5) * .04); wings.visible = !!P.pw.wings; wings.children.forEach((w2, i) => w2.rotation.z = (i ? 1 : -1) * (.6 + Math.sin(tNow * (air ? 30 : 6)) * .3));
   if (P.pw.fire && Math.random() < .3) FX.emit(hp.clone().add(V3(rnd(-.2, .2), 1.3, 0)), V3(0, 1, 0), [2.6, 1.2, .3], .08, .4, -1);
   if (running && Math.random() < .25) FX.emit(hp.clone().add(V3(0, .05, 0)), V3(-P.face * .5, .4, 0), [1.8, 1.8, 1.8], .07, .4, 1);
@@ -600,29 +580,74 @@ function updateCam(dt) {
 /* ---------- leaderboard (endless height) ---------- */
 const BRD = makeBoard({ S, A, minScore: 10, fmt: v => v + ' ' + T('מ׳', 'm'), rivals: [['SkyClimber', '🧗', 1260], ['נועה', '🦊', 880], ['TowerKing', '👑', 655], ['יונתן', '🐸', 490], ['Luna', '🌙', 372], ['מאיה', '🌸', 281], ['Hopper', '🐰', 198], ['עומר', '⚡', 134], ['Pip', '🐧', 83], ['דניאל', '🚀', 42]] });
 
+
+/* ---------- wardrobe: buy with gems, collectible cards ---------- */
+const owned = it => it.d.free || S.own[it.id];
+const focusOf = c => c === 'hat' || c === 'glasses' ? 'head' : c === 'shoes' ? 'feet' : c === 'gloves' ? 'hands' : 'body';
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let lkTab = 'char', lkArm = null;
+function cardHTML(i, btn) { const R0 = RAR[i.r]; return `<div class="pc up r${i.r}" data-id="${i.id}" style="--rc:${R0.col};--rg:${R0.col}88"><div class="in"><div class="bk">SPIRE</div><div class="fr"><img alt=""><b>${escH(i.n)}</b><i>${R0.n}</i></div></div>${btn || ''}</div>`; }
+function lkBtn(i) { const eq = S.look[i.cat] === i.id; if (eq) return `<button class="pb on">✓ ${T('בשימוש', 'Wearing')}</button>`; if (owned(i)) return `<button class="pb own">${T('ללבוש', 'Wear')}</button>`; const pr = price(i); return `<button class="pb buy${S.bank < pr ? ' poor' : ''}${lkArm === i.id ? ' arm' : ''}">${lkArm === i.id ? T('לקנות? ', 'Buy? ') : ''}💎 ${pr}</button>`; }
+function renderLocker() {
+  $('lkBank').textContent = '💎 ' + (S.bank || 0); $('lkT').textContent = '👕 ' + T('הארון שלי', 'My wardrobe');
+  $('lkTabs').innerHTML = CATS.map(c => `<button data-c="${c.k}" aria-pressed="${c.k === lkTab}">${c.ic}<span>${c.n}</span></button>`).join('');
+  const list = ITEMS.filter(i => i.cat === lkTab).sort((a, b) => (owned(b) ? 1 : 0) - (owned(a) ? 1 : 0) || a.r - b.r);
+  $('lkGrid').innerHTML = list.map(i => cardHTML(i, lkBtn(i))).join('');
+  const have = ITEMS.filter(i => owned(i)).length; $('lkCount').textContent = T('באוסף: ', 'Collected: ') + have + '/' + ITEMS.length;
+  const left = ITEMS.filter(i => !owned(i)).length; $('lkPack').disabled = !left || S.bank < PACK; $('lkPack').innerHTML = `🎁 ${T('חבילת הפתעה', 'Mystery pack')}<small>💎 ${PACK}</small>`;
+  // thumbnails, a few per frame so the screen opens instantly
+  const imgs = [...$('lkGrid').querySelectorAll('.pc')]; let k = 0; const step = () => { for (let n = 0; n < 3 && k < imgs.length; n++, k++) { const el = imgs[k], i = BY[el.dataset.id]; el.querySelector('img').src = thumb(Object.assign({}, S.look, { [i.cat]: i.id }), focusOf(i.cat)); } if (k < imgs.length && !$('locker').hidden) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  $('lkMe').src = thumb(S.look, 'body');
+}
+const PACK = 150;
+function openLocker() { A.ac(); A.tone(660, .06, 'triangle', .05); lkArm = null; $('locker').hidden = false; renderLocker(); }
+$('lkBack').onclick = () => { $('locker').hidden = true; renderTitle(); };
+$('lkTabs').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; lkTab = b.dataset.c; lkArm = null; A.tone(700, .05, 'triangle', .05); renderLocker(); $('lkGrid').scrollTop = 0; };
+$('lkGrid').onclick = e => { const card = e.target.closest('.pc'); if (!card) return; const i = BY[card.dataset.id];
+  if (owned(i)) { if (S.look[i.cat] !== i.id) { S.look[i.cat] = i.id; S.save(); setLook(); A.tone(880, .08, 'triangle', .06); A.tone(1320, .12, 'triangle', .05, .06); } renderLocker(); return; }
+  const pr = price(i); if (S.bank < pr) { toast('💎 ' + T('צריך עוד ', 'You need ') + (pr - S.bank) + T(' יהלומים – אסוף אותם במגדלים!', ' more gems – collect them on the towers!')); A.tone(200, .12, 'sine', .05); return; }
+  if (lkArm !== i.id) { lkArm = i.id; A.tone(600, .05, 'triangle', .05); renderLocker(); return; }
+  S.bank -= pr; S.own[i.id] = 1; S.look[i.cat] = i.id; lkArm = null; S.save(); setLook(); reveal(i, false); };
+$('lkPack').onclick = () => { const pool = ITEMS.filter(i => !owned(i)); if (!pool.length || S.bank < PACK) return; const W2 = [60, 28, 10, 2]; let tot = 0; pool.forEach(i => tot += W2[i.r]); let r = Math.random() * tot, got = pool[0]; for (const i of pool) { r -= W2[i.r]; if (r <= 0) { got = i; break; } } S.bank -= PACK; S.own[got.id] = 1; S.save(); reveal(got, true); };
+function reveal(i, pack) {
+  const o = $('lkReveal'); const R0 = RAR[i.r]; o.style.setProperty('--rc', R0.col); o.innerHTML = `<div class="rays"></div><h2>${pack ? '🎁 ' + T('מה יצא לך?', 'What did you get?') : '🎉 ' + T('חדש באוסף!', 'New in your collection!')}</h2>${cardHTML(i, '')}<p></p><div class="row"><button class="btn" id="rvClose">${T('סגירה', 'Close')}</button><button class="btn pri" id="rvWear">${T('ללבוש עכשיו', 'Wear it now')}</button></div>`;
+  const card = o.querySelector('.pc'); card.classList.remove('up'); card.classList.add('rvc', 'tilt'); card.querySelector('img').src = thumb(Object.assign({}, S.look, { [i.cat]: i.id }), focusOf(i.cat)); o.hidden = false;
+  o.querySelector('p').innerHTML = `<b style="color:${R0.col}">${R0.n}</b> · ${CATS.find(c => c.k === i.cat).ic} ${CATS.find(c => c.k === i.cat).n}`;
+  A.noise(.3, 'highpass', 2200, .7, .1);
+  setTimeout(() => { card.classList.add('up'); const base = [523, 587, 659, 784][i.r]; [0, 4, 7, 12, 16].slice(0, 2 + i.r).forEach((st, k) => A.tone(base * Math.pow(2, st / 12), .22 + i.r * .05, 'triangle', .06, k * .07)); if (i.r >= 2) A.noise(.8, 'bandpass', 1600, .5, .06, 0, 3200); buzz([30, 40, 60]); for (let k = 0; k < 40; k++) { const b = document.createElement('i'); b.className = 'cf2'; b.style.cssText = `left:${50 + (Math.random() - .5) * 20}%;top:45%;background:${[R0.col, '#fff', '#ff6a9a', '#5ad8ff'][k % 4]};--dx:${(Math.random() - .5) * 600}px;--dy:${-200 - Math.random() * 400}px;--r:${Math.random() * 720}deg`; o.appendChild(b); setTimeout(() => b.remove(), 1400); } }, pack ? 900 : 300);
+  $('rvClose').onclick = () => { o.hidden = true; renderLocker(); };
+  $('rvWear').onclick = () => { S.look[i.cat] = i.id; S.save(); setLook(); o.hidden = true; renderLocker(); };
+}
+addEventListener('pointermove', e => { const c = document.querySelector('#lkReveal .pc.tilt'); if (!c || $('lkReveal').hidden) return; const r = c.getBoundingClientRect(); const mx = clamp((e.clientX - r.left) / r.width, -.3, 1.3), my = clamp((e.clientY - r.top) / r.height, -.3, 1.3); c.style.setProperty('--mx', mx * 100 + '%'); c.style.setProperty('--my', my * 100 + '%'); c.style.setProperty('--h', Math.round(mx * 300)); c.querySelector('.in').style.transform = `rotateY(${180 + (mx - .5) * 24}deg) rotateX(${(.5 - my) * 18}deg)`; });
+
 /* ---------- title / menus ---------- */
 let tab = S.world | 0;
 const unlocked = i => i === 0 || (S.stars[i - 1] || 0) > 0;
 function renderTitle() {
   $('tabs').innerHTML = WORLDS.map((w, k) => `<button data-k="${k}" aria-pressed="${k === tab}">${w.ic} ${w.n}</button>`).join('');
   let h = ''; for (let j = 0; j < LV_PER; j++) { const i = tab * LV_PER + j, un = unlocked(i), st = S.stars[i] || 0, boss = j === LV_PER - 1; h += `<button class="lb ${un ? '' : 'lock'} ${boss ? 'boss' : ''}" data-i="${i}" ${un ? '' : 'disabled'}>${un ? (boss ? '👑' : j + 1) : '🔒'}<small>${un ? '★'.repeat(st) + '☆'.repeat(3 - st) : ''}</small></button>`; }
-  $('lgrid').innerHTML = h; const tot = Object.values(S.stars).reduce((a, b) => a + b, 0); $('tStars').textContent = '⭐ ' + tot + '/' + NLV * 3;
+  $('lgrid').innerHTML = h; const tot = Object.values(S.stars).reduce((a, b) => a + b, 0); $('tStars').textContent = '⭐ ' + tot + '/' + NLV * 3; $('lvStars').textContent = '⭐ ' + tot; $('lvT').textContent = T('שלבים', 'Levels');
+  $('tHeight').textContent = S.bestH ? '🏔️ ' + S.bestH + T(' מ׳', 'm') : ''; $('tBank').textContent = '💎 ' + (S.bank || 0);
+  const nxt = (() => { for (let i = 0; i < NLV; i++) if (!S.stars[i]) return unlocked(i) ? i : -1; return -1; })(); $('playBtn').textContent = '▶ ' + T('שחק', 'Play');
   $('endlessBtn').innerHTML = '♾️ ' + T('מצב אינסופי', 'Endless climb') + (S.bestH ? `<small>👑 ${S.bestH}${T(' מ׳', 'm')}</small>` : '');
+  $('lkChip').innerHTML = '👕 ' + T('ארון', 'Wardrobe') + ` <small>💎 ${S.bank || 0}</small>`;
   $('tWorld').textContent = tab > 0 && !unlocked(tab * LV_PER) ? T('סיים את העולם הקודם כדי לפתוח', 'Finish the previous world to unlock') : '';
 }
 $('tabs').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; A.ac(); A.tone(660, .05, 'triangle', .06); tab = +b.dataset.k; S.world = tab; S.save(); renderTitle(); buildLevel(tab * LV_PER); resetPlayer(false); };
-$('endlessBtn').onclick = () => { A.ac(); startLevel('endless'); };
-$('lgrid').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; A.ac(); startLevel(+b.dataset.i); };
-function showTitle() { state = 'title'; A.stopMusic(); for (const id of ['hud', 'ctl', 'prog', 'endSheet', 'pauseSheet', 'bossBar', 'pwBar', 'floodWarn']) $(id).hidden = true; $('title').hidden = false; renderTitle(); SHOTS.length = 0; WAVES.length = 0; buildLevel(tab * LV_PER); resetPlayer(false); P.y = 0; P.a = 0; HERO.setMood('smile'); }
+$('endlessBtn').onclick = () => { A.ac(); $('lvSheet').hidden = true; startLevel('endless'); };
+$('playBtn').onclick = () => { A.ac(); A.tone(660, .06, 'triangle', .06); $('lvSheet').hidden = false; renderTitle(); };
+$('lvBack').onclick = () => { $('lvSheet').hidden = true; };
+$('lgrid').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; A.ac(); $('lvSheet').hidden = true; startLevel(+b.dataset.i); };
+function showTitle(lv) { state = 'title'; $('lvSheet').hidden = !lv; MUS.play('title', 0); for (const id of ['hud', 'ctl', 'prog', 'endSheet', 'pauseSheet', 'bossBar', 'pwBar', 'floodWarn']) $(id).hidden = true; $('title').hidden = false; renderTitle(); SHOTS.length = 0; WAVES.length = 0; buildLevel(tab * LV_PER); resetPlayer(false); P.y = 0; P.a = 0; HERO.setMood('smile'); }
 function syncSnd() { $('sndChip').textContent = (S.mute ? '🔇 ' : '🔊 ') + T('צלילים', 'Sound'); }
-$('sndChip').onclick = () => { A.ac(); A.setMute(!S.mute); S.save(); syncSnd(); };
-qualityButton('qBtn', S); BRD.chip($('lbChip'));
+$('sndChip').onclick = () => { A.ac(); A.setMute(!S.mute); S.save(); syncSnd(); if (S.mute) MUS.stop(); else MUS.play(state === 'title' ? 'title' : themeOf(), 2); };
+qualityButton('qBtn', S); BRD.chip($('lbChip')); $('lkChip').onclick = openLocker;
 $('pauseBtn').innerHTML = ICO.pause('#1d3a7a');
-$('pauseBtn').onclick = () => { if (state !== 'play' && state !== 'count') return; state = 'paused'; A.stopMusic(); $('pT').textContent = T('הפסקה', 'Paused'); $('pP').textContent = LV.endless ? '🏔️ ' + metersOf(P.best) + T(' מ׳', 'm') : W.n + ' · ' + (li % LV_PER + 1); $('pauseSheet').hidden = false; };
-$('pGo').textContent = T('המשך', 'Resume'); $('pGo').onclick = () => { $('pauseSheet').hidden = true; state = 'play'; A.startMusic({ chords: WORLDS[LV.endless ? curWi : LV.wi].chords, bpm: 112, lead: true, kick: true, vol: .8 }); };
+$('pauseBtn').onclick = () => { if (state !== 'play' && state !== 'count') return; state = 'paused'; MUS.stop(); $('pT').textContent = T('הפסקה', 'Paused'); $('pP').textContent = LV.endless ? '🏔️ ' + metersOf(P.best) + T(' מ׳', 'm') : W.n + ' · ' + (li % LV_PER + 1); $('pauseSheet').hidden = false; };
+$('pGo').textContent = T('המשך', 'Resume'); $('pGo').onclick = () => { $('pauseSheet').hidden = true; state = 'play'; MUS.play(themeOf(), 2); };
 $('pRe').textContent = T('מחדש', 'Restart'); $('pRe').onclick = () => startLevel(li);
-$('pMenu').textContent = T('שלבים', 'Levels'); $('pMenu').onclick = showTitle;
-$('eMenu').textContent = T('שלבים', 'Levels'); $('eMenu').onclick = () => { BRD.auto(); showTitle(); };
+$('pMenu').textContent = T('שלבים', 'Levels'); $('pMenu').onclick = () => showTitle(true);
+$('eMenu').textContent = T('שלבים', 'Levels'); $('eMenu').onclick = () => { BRD.auto(); showTitle(!LV.endless); };
 $('eAgain').textContent = T('שוב', 'Again'); $('eAgain').onclick = () => { BRD.auto(); startLevel(li); };
 $('eNext').textContent = T('הבא ▶', 'Next ▶'); $('eNext').onclick = () => { const n = li + 1; tab = Math.floor(n / LV_PER); S.world = tab; startLevel(n); };
 $('bJ').textContent = T('קפוץ', 'JUMP'); $('bF').textContent = '🔥';
@@ -631,5 +656,7 @@ $('homeT').innerHTML = ICO.home('#1d3a7a'); hubButtons(['homeT'], A);
 addEventListener('visibilitychange', () => { if (document.hidden && (state === 'play' || state === 'count')) $('pauseBtn').onclick(); });
 E.resize();
 
+(function sparks() { const el = $('tSpark'); let h = ''; for (let i = 0; i < 14; i++) h += `<i style="left:${8 + Math.random() * 84}%;top:${3 + Math.random() * 50}%;--s:${10 + Math.random() * 18}px;--d:${1.6 + Math.random() * 2.4}s;--l:${Math.random() * 3}s"></i>`;
+  for (let i = 0; i < 5; i++) h += `<u style="left:${i % 2 ? 80 + Math.random() * 12 : 4 + Math.random() * 12}%;top:${12 + Math.random() * 45}%;--s:${22 + Math.random() * 16}px;--d:${2 + Math.random() * 2}s;--l:${-Math.random() * 3}s"></u>`; el.innerHTML = h; })();
 syncSnd(); showTitle(); requestAnimationFrame(frame); $('loading').hidden = true;
-window.__sp = { go() { state = 'play'; $('cd').hidden = true; }, sim(dt) { tNow += dt; if (state === 'play') { step(dt); if (LV.endless) endlessTick(); else { timeLeft -= dt; if (timeLeft <= 0) fail('time'); } } updateWorld(dt); }, get counts() { return Object.fromEntries(['ledges', 'enemies', 'gems', 'segs'].map(k => [k, LV[k].length])).concat ? 0 : Object.fromEntries(['ledges', 'enemies', 'gems', 'segs'].map(k => [k, LV[k].length])); }, get curWi() { return curWi; }, get time() { return timeLeft; }, get hurt() { return hurtCount; }, get state() { return state; }, P, inp, get LV() { return LV; }, start: startLevel, step, get gems() { return gems; }, give: givePower, get boss() { return bossObj; } };
+window.__sp = { mus: () => [A.music.on, A.music.step, MUS.kind, A.ctx && A.ctx.state], go() { state = 'play'; $('cd').hidden = true; }, sim(dt) { tNow += dt; if (state === 'play') { step(dt); if (LV.endless) endlessTick(); else { timeLeft -= dt; if (timeLeft <= 0) fail('time'); } } updateWorld(dt); }, get counts() { return Object.fromEntries(['ledges', 'enemies', 'gems', 'segs'].map(k => [k, LV[k].length])).concat ? 0 : Object.fromEntries(['ledges', 'enemies', 'gems', 'segs'].map(k => [k, LV[k].length])); }, get curWi() { return curWi; }, get time() { return timeLeft; }, get hurt() { return hurtCount; }, get state() { return state; }, P, inp, get LV() { return LV; }, start: startLevel, step, get gems() { return gems; }, give: givePower, get boss() { return bossObj; } };
