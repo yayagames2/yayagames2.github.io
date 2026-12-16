@@ -1,10 +1,12 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, studioEnv, std, shadowAll, cnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, soundButton, qualityButton, cutie } from '../lib/kit.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { carShape, BS, BT, pillarMesh } from '../lib/carkit.js';
+import { carShape, BS, BT, pillarMesh, smoothNormals, carModel } from '../lib/carkit.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 
 const S = store('flip-save', { money: 15000, rep: 0, sales: 0, car: null, lot: null, li: 0, req: null, total: 0, best: 0, tut: 0 });
 const E = engine(S, { fov: 36, bloom: [.42, .5, 1.05], exposure: 1.05, bg: '#1a1d28', vignette: .32 });
-const { scene, camera, renderer } = E; studioEnv(E, '#fff6ea', '#3a3f52', .55);
+const { scene, camera, renderer } = E;
 const A = audio(S); const FX = particles(E, 1400);
 const V2 = (x, y) => new THREE.Vector2(x, y);
 const fmt = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
@@ -124,12 +126,12 @@ const M_RUST = std('#5a3a22', { roughness: 1 });
 function paintMat(fin, hex, dirt = 0) {
   const m = new THREE.MeshPhysicalMaterial({ color: C(hex), metalness: 0, roughness: .32, clearcoat: 1, clearcoatRoughness: .05 });
   switch (fin) {
-    case 'metal': m.metalness = .62; m.roughness = .3; break;
+    case 'metal': m.metalness = .62; m.roughness = .3; m.normalMap = flakeTex; m.normalScale.set(.14, .14); break;
     case 'matte': m.roughness = .78; m.clearcoat = 0; m.metalness = .12; break;
-    case 'pearl': m.metalness = .35; m.roughness = .25; m.iridescence = .8; m.iridescenceIOR = 1.45; m.iridescenceThicknessRange = [240, 520]; m.sheen = .6; m.sheenColor = C('#ffffff'); m.color.lerp(C('#ffffff'), .15); break;
+    case 'pearl': m.normalMap = flakeTex; m.normalScale.set(.1, .1); m.metalness = .35; m.roughness = .25; m.iridescence = .8; m.iridescenceIOR = 1.45; m.iridescenceThicknessRange = [240, 520]; m.sheen = .6; m.sheenColor = C('#ffffff'); m.color.lerp(C('#ffffff'), .15); break;
     case 'chrome': m.color = C(hex).lerp(C('#ffffff'), .55); m.metalness = 1; m.roughness = .05; break;
     case 'carbon': m.color = C('#ffffff'); m.map = carbonTex; m.metalness = .3; m.roughness = .35; break;
-    case 'chroma': m.metalness = .85; m.roughness = .2; m.iridescence = 1; m.iridescenceIOR = 2.1; m.iridescenceThicknessRange = [300, 900]; break;
+    case 'chroma': m.normalMap = flakeTex; m.normalScale.set(.12, .12); m.metalness = .85; m.roughness = .2; m.iridescence = 1; m.iridescenceIOR = 2.1; m.iridescenceThicknessRange = [300, 900]; break;
     case 'gold': m.color = C('#e2b441'); m.metalness = 1; m.roughness = .14; break;
     case 'galaxy': m.color = C('#ffffff'); m.map = galaxyTex; m.emissiveMap = galaxyTex; m.emissive = C('#ffffff'); m.emissiveIntensity = .4; m.metalness = .2; m.roughness = .3; break;
   }
@@ -146,6 +148,103 @@ function decalCanvas(type, flip, col, num) {
   if (type === 'checker') { const s = 22; for (let i = 0; i < 24; i++) for (let j = 0; j < 3; j++) { const xx = i * s, fade = flip ? 1 - i / 24 : i / 24; x.fillStyle = (i + j) % 2 ? `rgba(255,255,255,${fade})` : `rgba(15,15,15,${fade})`; x.fillRect(xx, 100 + j * s, s, s); } }
   return ctex(c);
 }
+
+/* ================= REALISM: details, interior, plates, tyres ================= */
+const flakeTex = (() => { const c = cnv(256, 256), x = c.getContext('2d'), id = x.createImageData(256, 256), r = rng(11); for (let i = 0; i < 256 * 256; i++) { const a = r() * 6.28, s = r() * .55; id.data[i * 4] = 128 + Math.cos(a) * s * 127; id.data[i * 4 + 1] = 128 + Math.sin(a) * s * 127; id.data[i * 4 + 2] = 255; id.data[i * 4 + 3] = 255; } x.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); return t; })();
+const shadowBlob = (() => { const c = cnv(256, 256), x = c.getContext('2d'); const g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(.55, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); return ctex(c); })();
+const tyreTex = (() => { const c = cnv(512, 512), x = c.getContext('2d'); x.translate(256, 256); x.fillStyle = 'rgba(235,235,235,.85)'; x.font = '900 34px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const [txt, a0] of [['FLIPMAX', -1.9], ['RACE · 245/40', 1.2]]) { const ch = [...txt]; ch.forEach((cc, i) => { x.save(); const a = a0 + (i - ch.length / 2) * .085; x.rotate(a); x.translate(0, -212); x.fillText(cc, 0, 0); x.restore(); }); } return ctex(c); })();
+const M_INT = std('#1b1c21', { roughness: .85 }), M_SEAT = std('#2a2c33', { roughness: .7 }), M_SEAM = new THREE.MeshBasicMaterial({ color: '#08090c' }), M_RUB = std('#0d0d10', { roughness: .9 });
+function plateTex(seed) { const c = cnv(256, 64), x = c.getContext('2d'); x.fillStyle = '#f4f1e6'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#1a3fb0'; x.fillRect(0, 0, 30, 64); x.fillStyle = '#ffd23a'; x.font = '700 12px Arial'; x.textAlign = 'center'; x.fillText('★', 15, 22); x.fillStyle = '#fff'; x.fillText('FG', 15, 48);
+  x.strokeStyle = '#222'; x.lineWidth = 3; x.strokeRect(2, 2, 252, 60); x.fillStyle = '#16181c'; x.font = '900 40px Arial'; x.textBaseline = 'middle'; const n = String(seed % 900 + 100) + '-' + String((seed * 7) % 90 + 10) + '-' + String((seed * 13) % 900 + 100); x.fillText(n, 143, 34); const t = ctex(c); t._own = true; return t; }
+function vline(G, x0, y0, y1, z, w = .012) { const pos = [], idx = [], n = 8; for (let i = 0; i <= n; i++) { const y = lerp(y0, y1, i / n); pos.push(x0 - w / 2, y, z, x0 + w / 2, y, z); if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return G.deform(g); }
+function dressCar(root, body, M, G, car, p, paint, own) {
+  const F = G.F + BS, R = G.R - BS, hw = M.W / 2, yb = M.bot - BS;
+  // contact shadow
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(M.L * 1.25, M.W * 1.5), new THREE.MeshBasicMaterial({ map: shadowBlob, transparent: true, depthWrite: false, opacity: .9 })); sh.rotation.x = -Math.PI / 2; sh.position.y = .006; sh.renderOrder = -1; root.add(sh);
+  // door seams + handles
+  const ar = M.wr * 1.18; const d0 = M.fa - ar - .1, d1 = Math.max(M.ra + ar + .12, d0 - (M.hatch ? .95 : 1.15));
+  for (const s of [-1, 1]) for (const xx of [d0, d1]) { const yT = Math.min(G.topAt(xx), M.belt) + .02; body.add(new THREE.Mesh(vline(G, xx, M.bot + .1, yT, s * (hw + .004)), M_SEAM)); }
+  for (const s of [-1, 1]) { const hx = d1 + .22, hy = Math.min(G.topAt(hx), M.belt) - .12; const [dx, dy, dz] = G.dpt(hx, hy, s * (hw + .02)); const h = box(.16, .03, .03, M_CHROME, .012); h.position.set(dx, dy, dz); body.add(h); }
+  // plates
+  const pt = plateTex(car.seed || 7); const pm = own(new THREE.MeshStandardMaterial({ map: pt, roughness: .4 }));
+  const pf = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), pm); pf.position.set(F + .03, M.bot + .16, 0); pf.rotation.y = Math.PI / 2; body.add(pf);
+  const pr = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), pm); pr.position.set(R - .03, M.tailY - .26, 0); pr.rotation.y = -Math.PI / 2; body.add(pr);
+  // windshield wipers
+  const wy = G.topAt(M.ws + .05) + BS + .02; for (const z of [-.28, .22]) { const w = box(.03, .018, .55, M_RUB, .006); w.position.set(M.ws + .06, wy, z); w.rotation.y = .35; w.rotation.z = -.25; body.add(w); }
+  // interior: dash, seats, steering wheel
+  const cy = M.belt + .02; const dash = box(.34, .16, G.CW * .86, M_INT, .05); dash.position.set(M.ws - .18, cy, 0); body.add(dash);
+  const sx = lerp(M.ws, M.rr, .55); for (const s of [-1, 1]) { const st = box(.42, .12, .44, M_SEAT, .05); st.position.set(sx, cy - .12, s * M.W * .2); body.add(st); const bk = box(.12, .5, .42, M_SEAT, .05); bk.position.set(sx - .22, cy + .1, s * M.W * .2); bk.rotation.z = .2; body.add(bk); const hr = box(.08, .14, .26, M_SEAT, .04); hr.position.set(sx - .27, cy + .4, s * M.W * .2); body.add(hr); }
+  const wh = new THREE.Mesh(new THREE.TorusGeometry(.15, .022, 8, 24), M_INT); wh.position.set(M.ws - .38, cy + .14, M.W * .2); wh.rotation.y = Math.PI / 2; wh.rotation.x = .5; body.add(wh);
+  // headlight lenses + daytime running strip
+  const hlc = C(optOf('hl', p.hl).ic); const drl = own(new THREE.MeshBasicMaterial({ color: hlc.clone().multiplyScalar(2.2) }));
+  for (const s of [-1, 1]) { const lens = box(.13, .1, .36, own(new THREE.MeshPhysicalMaterial({ color: C('#ffffff'), roughness: 0, metalness: 0, transparent: true, opacity: .22, clearcoat: 1 })), .04); lens.position.set(F - .04, M.noseY - .03, s * (hw - .3)); lens.rotation.z = -.25; body.add(lens);
+    const strip = box(.02, .016, .3, drl); strip.position.set(F - .015, M.noseY + .035, s * (hw - .3)); strip.rotation.z = -.25; body.add(strip); }
+  // brake-light bar across the tail
+  const tb = box(.02, .025, M.W * .62, M_TAIL); tb.position.set(R + .015, M.tailY - .02, 0); body.add(tb);
+  return { d0, d1 };
+}
+
+/* ================= DAMAGE: dirt, rust, scratches, dents, cracked glass, broken lamp ================= */
+const dmgTex = {}, DCACHE = { k: '', m: new Map() };
+function mkDmgTex() { const blob = (draw) => { const c = cnv(256, 256), x = c.getContext('2d'); draw(x, rng(Math.random() * 1e6 | 0)); const t = ctex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+  const splat = (x, r, cols, n, rad) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.pow(r(), .7) * rad, px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d, s = 6 + r() * 26 * (1 - d / rad); const g = x.createRadialGradient(px, py, 0, px, py, s); const cc = cols[Math.floor(r() * cols.length)]; g.addColorStop(0, cc + '.9)'); g.addColorStop(1, cc + '0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, s, 0, 7); x.fill(); } };
+  dmgTex.dirt = [0, 1, 2].map(() => blob((x, r) => { splat(x, r, ['rgba(92,72,48,', 'rgba(70,56,40,', 'rgba(120,98,70,'], 90, 100); for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(60,45,30,${.3 + r() * .5})`; x.beginPath(); x.arc(128 + (r() - .5) * 200, 128 + (r() - .5) * 200, 1 + r() * 3, 0, 7); x.fill(); } }));
+  dmgTex.rust = [0, 1].map(() => blob((x, r) => { splat(x, r, ['rgba(140,62,20,', 'rgba(96,40,14,', 'rgba(170,90,30,', 'rgba(60,30,14,'], 140, 80); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${40 + r() * 60},${20 + r() * 20},10,${.5 + r() * .5})`; x.fillRect(128 + (r() - .5) * 150, 128 + (r() - .5) * 150, 2 + r() * 4, 2 + r() * 4); } }));
+  dmgTex.bare = blob((x, r) => { splat(x, r, ['rgba(160,166,172,', 'rgba(190,196,200,', 'rgba(130,136,142,'], 120, 80); });
+  dmgTex.scr = [0, 1].map(() => blob((x, r) => { x.lineCap = 'round'; for (let i = 0; i < 9; i++) { const y0 = 70 + r() * 116, x0 = 20 + r() * 60, len = 120 + r() * 100; x.strokeStyle = `rgba(235,235,235,${.55 + r() * .4})`; x.lineWidth = .8 + r() * 2.2; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(x0 + len / 2, y0 + (r() - .5) * 30, x0 + len, y0 + (r() - .5) * 40); x.stroke(); } }));
+  dmgTex.crack = blob((x, r) => { x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.6; const cx = 128, cy = 128; for (let i = 0; i < 12; i++) { let px = cx, py = cy, a = i / 12 * 6.28 + r() * .3; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 6; k++) { a += (r() - .5) * .6; px += Math.cos(a) * 20; py += Math.sin(a) * 20; x.lineTo(px, py); } x.stroke(); } for (let k = 1; k < 4; k++) { x.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.28, rr = k * 26 + r() * 8; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.stroke(); } x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(cx, cy, 5, 0, 7); x.fill(); });
+  dmgTex.ring = blob(x => { x.strokeStyle = 'rgba(255,220,80,1)'; x.lineWidth = 10; x.setLineDash([22, 14]); x.beginPath(); x.arc(128, 128, 108, 0, 7); x.stroke(); }); }
+const DW = { dirt: 1, rust: 4, scr: 2, dent: 3, glass: 4, lamp: 3 };
+const DCOST = { dirt: 0, rust: .006, scr: .003, dent: .004, glass: .02, lamp: .012 };
+// sample points on the car surface by ray casting at the body from outside
+function surfacePts(meshes, M, seed, n, zone) { const r = rng(seed), rc = new THREE.Raycaster(), out = []; let tries = 0;
+  while (out.length < n && tries++ < n * 25) { const side = zone === 'top' ? 2 : r() < .5 ? 1 : -1; let o, d;
+    if (side === 2) { o = V3(lerp(-M.L * .45, M.L * .45, r()), 4, lerp(-M.W * .3, M.W * .3, r())); d = V3(0, -1, 0); }
+    else { const yy = zone === 'low' ? lerp(M.bot + .05, M.belt - .12, r()) : lerp(M.bot + .05, M.belt + .1, r()); o = V3(lerp(-M.L * .46, M.L * .46, r()), yy, side * 4); d = V3(0, 0, -side); }
+    rc.set(o, d); const h = rc.intersectObjects(meshes, false)[0]; if (!h || !h.face) continue; const nn = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+    if ([M.fa, M.ra].some(ax => Math.hypot(h.point.x - ax, h.point.y - M.wr) < M.wr * 1.32)) continue; out.push({ p: h.point.toArray().map(v => +v.toFixed(3)), n: nn.toArray().map(v => +v.toFixed(3)) }); }
+  return out; }
+function genDamage(car, cr) { cr.root.updateMatrixWorld(true); const M = MODELS[car.m], bad = clamp(1 - car.cond, 0, .7), sd = car.seed || 1, L = [];
+  if (bad < .02) { car.dmg = []; car.cond0 = car.cond; car.W0 = 0; return; }
+  const bm = [cr.bm]; const add = (t, pts, r0, r1) => pts.forEach((q, i) => L.push({ t, p: q.p, n: q.n, r: +lerp(r0, r1, ((sd * 7 + i * 13) % 100) / 100).toFixed(3), hp: 1, pr: 0, v: (sd + i) % 3 }));
+  add('dirt', surfacePts(bm, M, sd * 3 + 1, Math.round(6 + bad * 30), 'any'), .28, .55); add('dirt', surfacePts(bm, M, sd * 3 + 2, Math.round(bad * 10), 'top'), .3, .6);
+  add('rust', surfacePts(bm, M, sd * 5 + 3, Math.round(bad * 9), 'low'), .1, .2);
+  add('scr', surfacePts(bm, M, sd * 7 + 4, Math.round(bad * 7), 'any'), .22, .34);
+  add('dent', surfacePts(bm, M, sd * 11 + 5, Math.round(bad * 5), 'any'), .14, .22);
+  const rr = rng(sd * 17 + 9); if (bad > .25 && rr() < .75) { const gh = new THREE.Raycaster(V3(M.L, M.roofY + .6, -.25), V3(M.ws - .1 - M.L, (M.belt + M.roofY) / 2 - M.roofY - .6, 0).normalize()).intersectObject(cr.cab, false)[0]; if (gh) L.push({ t: 'glass', p: gh.point.toArray().map(v => +v.toFixed(3)), n: gh.face.normal.clone().transformDirection(cr.cab.matrixWorld).toArray().map(v => +v.toFixed(3)), r: .3, hp: 1, pr: 0, v: 0 }); } if (bad > .2 && rr() < .6) L.push({ t: 'lamp', s: rr() < .5 ? 1 : -1, hp: 1, pr: 0 });
+  car.dmg = L; car.cond0 = car.cond; car.W0 = L.reduce((a, d) => a + DW[d.t] * (1 + (d.t === 'rust' ? 1 : 0)), 0); }
+const dmgLeft = d => d.t === 'rust' ? (d.hp + d.pr + (d.hp > 0 ? 1 : 0)) : d.hp;   // rust: sand (hp) then prime/paint (pr)
+function recalcCond(car) { if (!car.dmg || !car.W0) return; const w = car.dmg.reduce((a, d) => a + DW[d.t] * dmgLeft(d), 0); car.cond = clamp(1 - (1 - car.cond0) * w / car.W0, 0, 1); if (w < .001) car.cond = 1; }
+const decalMat = (tex, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: .9 }, extra));
+// only the triangles near the decal point (DecalGeometry is slow on a whole car body)
+const NM = new WeakMap();
+function nearMesh(mesh, pos, rad) { let src = mesh.geometry; let c = NM.get(src); if (!c) { const g = src.index ? src.toNonIndexed() : src; const P = g.attributes.position.array, cen = new Float32Array(P.length / 3); for (let t = 0; t < P.length / 9; t++) for (let k = 0; k < 3; k++) cen[t * 3 + k] = (P[t * 9 + k] + P[t * 9 + 3 + k] + P[t * 9 + 6 + k]) / 3; c = { g, cen }; NM.set(src, c); }
+  mesh.updateMatrixWorld(true); const lp = mesh.worldToLocal(pos.clone()), P = c.g.attributes.position.array, N = c.g.attributes.normal.array, op = [], on = [], r2 = (rad + .25) * (rad + .25);
+  for (let t = 0; t < c.cen.length / 3; t++) { const dx = c.cen[t * 3] - lp.x, dy = c.cen[t * 3 + 1] - lp.y, dz = c.cen[t * 3 + 2] - lp.z; if (dx * dx + dy * dy + dz * dz > r2) continue; for (let k = 0; k < 9; k++) { op.push(P[t * 9 + k]); on.push(N[t * 9 + k]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(op, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(on, 3)); const m = new THREE.Mesh(g); m.matrixWorld.copy(mesh.matrixWorld); m.matrixAutoUpdate = false; return m; }
+function buildDamageVis(cr, car) { if (!dmgTex.dirt) mkDmgTex(); cr.dv = []; if (!car.dmg) return; cr.root.updateMatrixWorld(true); const M = MODELS[car.m]; const ori = new THREE.Euler(), tmp = new THREE.Object3D();
+  const ck = car.m + '_' + (car.seed || 0) + '_' + cr.body.position.y.toFixed(3); if (DCACHE.k !== ck) { DCACHE.k = ck; for (const g of DCACHE.m.values()) g.dispose(); DCACHE.m.clear(); } let di = 0;
+  const decal = (mesh, d, size, mat) => { const key = (di++) + (mesh === cr.cab ? 'g' : 'b'); let g = DCACHE.m.get(key); if (!g) { const pos = V3(...d.p), n = V3(...d.n); tmp.position.copy(pos); tmp.lookAt(pos.clone().add(n)); ori.copy(tmp.rotation); ori.z = ((d.v || 0) * 2.1) % 6.28; g = new DecalGeometry(nearMesh(mesh, pos, size * .9), pos, ori, V3(size, size, size * 1.2)); g._keep = true; DCACHE.m.set(key, g); } mat._own = true; const m = new THREE.Mesh(g, mat); m.renderOrder = 2; cr.root.add(m); return m; };
+  for (const d of car.dmg) { const vis = { d };
+    if (d.t === 'dirt') vis.a = decal(cr.bm, d, d.r * 2, decalMat(dmgTex.dirt[d.v % 3], { roughness: 1 }));
+    if (d.t === 'rust') { vis.b = decal(cr.bm, d, d.r * 2.2, decalMat(dmgTex.bare, { metalness: .6, roughness: .5 })); vis.a = decal(cr.bm, d, d.r * 2, decalMat(dmgTex.rust[d.v % 2], { roughness: 1 })); }
+    if (d.t === 'scr') vis.a = decal(cr.bm, d, d.r * 2, decalMat(dmgTex.scr[d.v % 2], { roughness: .4, color: C('#ffffff') }));
+    if (d.t === 'glass') vis.a = decal(cr.cab, d, .75, decalMat(dmgTex.crack, { roughness: .1 }));
+    if (d.t === 'lamp') { vis.a = cr.hlMesh[d.s > 0 ? 1 : 0]; }
+    cr.dv.push(vis); }
+  if (car.dmg.some(d => d.t === 'dent')) { const g = cr.bm.geometry.clone(); cr.bm.geometry = g; cr.dentBase = Float32Array.from(g.attributes.position.array); }
+  for (const v of cr.dv) updDmgVis(cr, v); applyDents(cr, car); }
+function updDmgVis(cr, v) { const d = v.d;
+  if (d.t === 'dirt' && v.a) { v.a.material.opacity = d.hp * .95; v.a.visible = d.hp > .01; }
+  if (d.t === 'scr' && v.a) { v.a.material.opacity = d.hp; v.a.visible = d.hp > .01; }
+  if (d.t === 'rust') { v.a.material.opacity = d.hp; v.a.visible = d.hp > .01; const bare = d.hp > 0 ? (1 - d.hp) : d.pr; v.b.material.opacity = bare; v.b.visible = bare > .01; if (d.hp <= 0) { v.b.material.color.lerpColors(C(COLORS[S.car ? S.car.p.col : 0].h), C('#9aa0a6'), d.pr); v.b.material.metalness = .2; } }
+  if (d.t === 'glass' && v.a) { v.a.visible = d.hp > .01; }
+  if (d.t === 'lamp' && v.a) { const m = v.a.material; if (!m._orig) m._orig = { e: m.emissiveIntensity, c: m.color.clone() }; m.emissiveIntensity = d.hp > .5 ? 0 : m._orig.e; m.color.copy(d.hp > .5 ? C('#2a2a2a') : m._orig.c); } }
+function applyDents(cr, car) { if (!cr.dentBase) return; const pos = cr.bm.geometry.attributes.position, b = cr.dentBase, dents = car.dmg.filter(d => d.t === 'dent' && d.hp > 0);
+  const off = V3(0, cr.body.position.y, 0); for (let i = 0; i < pos.count; i++) { let x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2];
+    for (const d of dents) { const dx = x - d.p[0], dy = y + off.y - d.p[1], dz = z - d.p[2], q = (dx * dx + dy * dy + dz * dz) / (d.r * d.r); if (q < 1) { const f = (1 - q) * (1 - q) * .1 * d.hp; x -= d.n[0] * f; y -= d.n[1] * f; z -= d.n[2] * f; } }
+    pos.setXYZ(i, x, y, z); } pos.needsUpdate = true; smoothNormals(cr.bm.geometry); }
 
 /* ================= CAR BUILDER ================= */
 const geomOf = M => carShape(M);
@@ -189,20 +288,20 @@ function disposeTree(o) { o.traverse(m => { if (m.isMesh) { if (m.geometry && !m
 function buildCar(car, p) {
   const M = MODELS[car.m], G = geomOf(M); G.body._keep = G.cab._keep = G.roof._keep = true;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.position.y = -p.low * .025;
-  const dirt = clamp((1 - car.cond) * 1.4, 0, .8);
+  const dirtL = car.dmg ? car.dmg.filter(d => d.t === 'dirt') : null; const dirt = dirtL ? (dirtL.length ? dirtL.reduce((a, d) => a + d.hp, 0) / dirtL.length * .55 : 0) : clamp((1 - car.cond) * 1.4, 0, .8);
   const own = m => { m._own = true; return m; };
-  const paint = own(paintMat(p.fin, COLORS[p.col].h, dirt));
+  const paint = own(paintMat(p.fin, COLORS[p.col].h, dirt)); const pb = paintMat(p.fin, COLORS[p.col].h, 0); const paintBase = { color: pb.color.clone(), roughness: pb.roughness, clearcoat: pb.clearcoat, metalness: pb.metalness }; pb.dispose();
   const amM = p.am === 'carbon' ? M_CARBON : p.am === 'black' ? M_BLACK : paint;
   const bm = new THREE.Mesh(G.body, paint); body.add(bm);
-  const tint = optOf('tint', p.tint); const glass = own(new THREE.MeshPhysicalMaterial({ color: C(tint.ic), metalness: p.tint === 'mirror' ? 1 : .35, roughness: .04, clearcoat: 1 }));
-  body.add(new THREE.Mesh(G.cab, glass));
+  const tint = optOf('tint', p.tint); const glass = own(new THREE.MeshPhysicalMaterial({ color: C(tint.ic), metalness: p.tint === 'mirror' ? 1 : .35, roughness: .04, clearcoat: 1, transparent: p.tint !== 'mirror', opacity: { none: .5, light: .66, blue: .68, dark: .9, mirror: 1 }[p.tint] ?? .7 }));
+  const cabM = new THREE.Mesh(G.cab, glass); cabM.renderOrder = 1; body.add(cabM);
   const roofM = p.roof === 'black' ? M_BLACK : p.roof === 'white' ? own(paintMat('solid', '#f4f4f4')) : p.roof === 'carbon' ? M_CARBON : paint;
   body.add(new THREE.Mesh(G.roof, roofM));
   body.add(pillarMesh(M, G, roofM));
   const F = G.F + BS, R = G.R - BS, hw = M.W / 2, yb = M.bot - BS;
   // lights, grille, mirrors
-  const hlc = C(optOf('hl', p.hl).ic); const hlM = own(new THREE.MeshStandardMaterial({ color: hlc.clone().multiplyScalar(.6), emissive: hlc, emissiveIntensity: 1.5, roughness: .2 }));
-  for (const s of [-1, 1]) { const h = box(.12, .085, .34, hlM, .03); h.position.set(F - .05, M.noseY - .03, s * (hw - .3)); h.rotation.z = -.25; body.add(h);
+  const hlc = C(optOf('hl', p.hl).ic); const hlMesh = [];
+  for (const s of [-1, 1]) { const hlM = own(new THREE.MeshStandardMaterial({ color: hlc.clone().multiplyScalar(.6), emissive: hlc, emissiveIntensity: 1.5, roughness: .2 })); const h = box(.12, .085, .34, hlM, .03); hlMesh.push(h); h.position.set(F - .05, M.noseY - .03, s * (hw - .3)); h.rotation.z = -.25; body.add(h);
     const t = box(.07, .07, M.W * .3, M_TAIL, .025); t.position.set(R + .03, M.tailY - .08, s * hw * .55); body.add(t);
     const mr = box(.12, .08, .14, paint, .03); mr.position.set(M.ws - .14, M.hoodY + .08, s * (G.CW / 2 + .1)); body.add(mr); }
   const gr = box(.06, M.grille ? .2 : .12, M.W * (M.grille ? .6 : .45), M.ev ? M_BLACK : M_MATTEB, .02); gr.position.set(F - .02, (M.bot + M.noseY) / 2 - .02, 0); body.add(gr);
@@ -221,8 +320,8 @@ function buildCar(car, p) {
   if (p.decal !== 'none') { const ar = M.wr * 1.18; const x0 = M.ra + ar + .06, x1 = M.fa - ar - .06; const wdt = Math.min(1.75, x1 - x0); const cx = (x0 + x1) / 2; const yTop = Math.min(G.topAt(cx), M.belt) - .1; const hgt = Math.min(wdt / 3, yTop - M.bot - .02); const cy = M.bot + .02 + hgt / 2 + Math.max(0, (yTop - M.bot - .02 - hgt) * .35);
     const dc = COLORS[p.sc].h; for (const s of [1, -1]) { const tex = decalCanvas(p.decal, s < 0, dc, (car.seed % 89) + 7); tex._own = true; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; const m = own(new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); if (dirt) m.color.lerp(C('#9a8a70'), dirt * .5);
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(hgt * 3, hgt), m); pl.position.set(cx, cy, s * (hw + .005)); if (s < 0) pl.rotation.y = Math.PI; body.add(pl); } }
-  // rust spots
-  if (car.cond < .97) { const r = rng(car.seed * 31 + 5); const n = Math.round((1 - car.cond) * 18); for (let i = 0; i < n; i++) { const s = r() < .5 ? 1 : -1; const xx = lerp(G.R + .3, G.F - .3, r()); const yy = lerp(M.bot + .06, Math.min(G.topAt(xx), M.belt) - .12, r()); const nearA = [M.fa, M.ra].some(ax => Math.hypot(xx - ax, yy - M.wr) < M.wr * 1.3 + .08); if (nearA) continue;
+  // rust spots (legacy look, only for cars without the damage model)
+  if (!car.dmg && !car.dmgGen && car.cond < .97) { const r = rng(car.seed * 31 + 5); const n = Math.round((1 - car.cond) * 18); for (let i = 0; i < n; i++) { const s = r() < .5 ? 1 : -1; const xx = lerp(G.R + .3, G.F - .3, r()); const yy = lerp(M.bot + .06, Math.min(G.topAt(xx), M.belt) - .12, r()); const nearA = [M.fa, M.ra].some(ax => Math.hypot(xx - ax, yy - M.wr) < M.wr * 1.3 + .08); if (nearA) continue;
     const c = new THREE.Mesh(new THREE.CircleGeometry(.03 + r() * .06, 10), M_RUST); c.scale.y = .6 + r() * .6; c.position.set(xx, yy, s * (hw + .006)); if (s < 0) c.rotation.y = Math.PI; body.add(c); } }
   // aero
   const hatch = !!M.hatch; const sx = hatch ? M.rr - .02 : G.R + .24; const sy = hatch ? M.roofY + BS + .02 : G.topAt(G.R + .24) + BS;
@@ -253,11 +352,12 @@ function buildCar(car, p) {
   // neon
   if (p.glow !== 'none') { const gc = C(optOf('glow', p.glow).ic); const pl = new THREE.Mesh(new THREE.PlaneGeometry(M.L * 1.1, M.W * 1.6), own(new THREE.MeshBasicMaterial({ color: gc, map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .5 }))); pl.rotation.x = -Math.PI / 2; pl.position.y = .015; root.add(pl);
     const bar = box(M.L * .7, .02, M.W * .62, own(new THREE.MeshBasicMaterial({ color: gc.clone().multiplyScalar(1.3) }))); bar.position.y = yb + .05; body.add(bar); glowL.color.copy(gc); glowL.intensity = 2.2; } else glowL.intensity = 0;
+  dressCar(root, body, M, G, car, p, paint, own);
   shadowAll(root, true, false); root.traverse(m => { if (m.isMesh && m.material.transparent) m.castShadow = false; });
   root.add(glowL); glowL.position.set(0, .12, 0);
-  return { root, spins, body, M };
+  return { root, spins, body, M, bm, cab: cabM, paint, paintBase, hlMesh };
 }
-function showCar(car, p) { if (carRoot) { scene.remove(carRoot.root); disposeTree(carRoot.root); } carRoot = buildCar(car, p); carRef = car; scene.add(carRoot.root); if (setName === 'auction') carRoot.root.position.y = .14; }
+function showCar(car, p) { if (carRoot) { scene.remove(carRoot.root); disposeTree(carRoot.root); } car.dmgGen = 1; carRoot = buildCar(car, p); carRef = car; if (!car.dmg) genDamage(car, carRoot); buildDamageVis(carRoot, car); setDirt(carRoot, car); scene.add(carRoot.root); rMarks = []; if (state === 'repair') markers(); if (setName === 'auction') carRoot.root.position.y = .14; }
 
 /* ================= WORLD ================= */
 const hemi = new THREE.HemisphereLight('#ffffff', '#3a3448', .55); scene.add(hemi);
@@ -307,7 +407,7 @@ const bidders = []; let curtain;
   const cg = new THREE.PlaneGeometry(26, 13, 160, 1); const pp = cg.attributes.position; for (let i = 0; i < pp.count; i++) pp.setZ(i, Math.sin(pp.getX(i) * 3.2) * .22); cg.computeVertexNormals();
   curtain = new THREE.Mesh(cg, new THREE.MeshPhysicalMaterial({ color: C('#8a0e1e'), roughness: .7, sheen: 1, sheenColor: C('#ff6a7a'), sheenRoughness: .4 })); curtain.position.set(0, 6.5, -6); g.add(curtain);
   const ban = canvasTex(1024, 200, (x, w, h) => { x.font = '900 110px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ffc040'; x.shadowBlur = 26; x.fillStyle = '#ffe9b0'; x.fillText('★ AUCTION ★', w / 2, h / 2); });
-  const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: ban, transparent: true, color: C('#ffffff').multiplyScalar(1.7) })); bm.position.set(0, 5.4, -5.6); g.add(bm);
+  const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: ban, transparent: true, color: C('#ffffff').multiplyScalar(1.7) })); bm.position.set(0, 5.4, -5.6); g.add(bm); g.userData.ban = bm;
   const beamM = new THREE.MeshBasicMaterial({ color: C('#ffe2b0'), transparent: true, opacity: .035, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   g.userData.beams = []; for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.ConeGeometry(1.6, 7.4, 32, 1, true), beamM); b.geometry.translate(0, -3.7, 0); b.position.set(s * 3.5, 7, 3); g.add(b); g.userData.beams.push(b); }
   const SK = ['#f2c3a0', '#c98e6a', '#8a5a3c', '#f6d7c0', '#e0ac82'], SH = ['#3a6fe0', '#e04a4a', '#2fb36a', '#8a3cff', '#ff9a2a', '#1c2240'];
@@ -317,7 +417,66 @@ const bidders = []; let curtain;
     P.g.scale.setScalar(.85); g.add(P.g); P.raise = 0; bidders.push(P); }
 }
 for (const k of ['garage', 'lot']) sets[k].children.forEach(c => { if (!(c.geometry && c.geometry.type === 'CircleGeometry') && !(c.geometry && c.geometry.type === 'TorusGeometry' && c.position.y < .1) && !(c.geometry && c.geometry.type === 'PlaneGeometry' && c.rotation.x < -1)) { const bb = new THREE.Box3().setFromObject(c); const ctr = bb.getCenter(V3()); c.userData.occ = V3(ctr.x, 0, ctr.z); } });
-function occlude() { const cx = camera.position.x, cz = camera.position.z, l = Math.hypot(cx, cz) || 1; for (const c of sets[setName].children) { const o = c.userData.occ; if (!o) continue; c.visible = (o.x * cx + o.z * cz) / l < 3; } }
+/* ================= PRO GARAGE: lift bay, workbench, lamps, neon, reflections ================= */
+const proG = new THREE.Group(); sets.garage.add(proG); let proLvl = -1;
+function neonTex(txt, col, w = 1024, h = 256, font = 130) { return canvasTex(w, h, (x) => { x.clearRect(0, 0, w, h); x.font = `900 ${font}px Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = col; x.shadowBlur = 34; x.strokeStyle = col; x.lineWidth = 10; x.strokeText(txt, w / 2, h / 2); x.shadowBlur = 12; x.fillStyle = '#ffffff'; x.fillText(txt, w / 2, h / 2); }); }
+function posterTex(i) { return canvasTex(256, 360, (x, w, h) => { const P = [['#ff5a2a', '#ffd23a', 'TURBO'], ['#1a8ae0', '#7af0ff', 'DRIFT'], ['#2a1a4a', '#ff4ad0', 'NIGHT RUN'], ['#14a84a', '#e8ff6a', 'GT CUP']][i % 4];
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, P[0]); g.addColorStop(1, '#101018'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = P[1]; x.beginPath(); x.arc(w / 2, 140, 80, 0, 7); x.fill();
+  x.fillStyle = '#111'; x.beginPath(); x.moveTo(20, 230); x.quadraticCurveTo(60, 170, 130, 170); x.quadraticCurveTo(200, 172, 236, 230); x.closePath(); x.fill(); x.beginPath(); x.arc(70, 232, 20, 0, 7); x.arc(190, 232, 20, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.font = '900 38px Arial'; x.textAlign = 'center'; x.fillText(P[2], w / 2, 300); x.font = '700 16px Arial'; x.fillStyle = P[1]; x.fillText('★ 2026 SERIES ★', w / 2, 330); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); }); }
+function buildProGarage() { const L = level(); if (proLvl === L) return; proLvl = L; while (proG.children.length) { const c = proG.children.pop(); disposeTree(c); }
+  const g = proG; const metal = std('#5a606c', { metalness: .7, roughness: .35 }), yel = std('#ffc21a', { roughness: .45, metalness: .2 }), dark = std('#22252d', { roughness: .6 });
+  // back wall: brick wainscot + corrugated panels
+  const brick = canvasTex(512, 256, (x, w, h) => { x.fillStyle = '#5a3328'; x.fillRect(0, 0, w, h); for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) { const o = r % 2 ? 28 : 0; x.fillStyle = ['#8a4a36', '#7a3e2e', '#9a5640', '#6e3828'][(r * 7 + c * 3) % 4]; x.fillRect(c * 60 - o + 2, r * 32 + 2, 56, 28); } }, 4, 1);
+  const bw = new THREE.Mesh(new THREE.PlaneGeometry(26, 1.6), std('#ffffff', { map: brick, roughness: .9 })); bw.position.set(0, .8, -6.98); g.add(bw);
+  const corr = canvasTex(256, 256, (x, w, h) => { for (let i = 0; i < w; i++) { const v = 60 + Math.round(Math.sin(i / w * Math.PI * 16) * 22); x.fillStyle = `rgb(${v},${v + 4},${v + 14})`; x.fillRect(i, 0, 1, h); } }, 6, 1);
+  const cw = new THREE.Mesh(new THREE.PlaneGeometry(26, 7.4), std('#ffffff', { map: corr, metalness: .5, roughness: .5 })); cw.position.set(0, 5.3, -6.99); g.add(cw);
+  const yl = new THREE.Mesh(new THREE.PlaneGeometry(26, .14), std('#ffc21a')); yl.position.set(0, 1.62, -6.97); g.add(yl);
+  // floor safety lines around the bay + oil stains
+  const lineM = new THREE.MeshBasicMaterial({ color: '#d8a81a' }); for (const [w, h, x, z] of [[9, .1, 0, -4.2], [9, .1, 0, 4.2], [.1, 8.4, -4.5, 0], [.1, 8.4, 4.5, 0]]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, .012, z); g.add(l); }
+  const stain = canvasTex(128, 128, (x) => { const gg = x.createRadialGradient(64, 64, 4, 64, 64, 60); gg.addColorStop(0, 'rgba(10,10,12,.55)'); gg.addColorStop(1, 'rgba(10,10,12,0)'); x.fillStyle = gg; x.fillRect(0, 0, 128, 128); });
+  for (const [x, z, s] of [[-5.6, 2.2, 1.4], [6, -2, 1.1], [-2.5, -5.2, .9]]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(s, s * .7), new THREE.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false })); st.rotation.x = -Math.PI / 2; st.position.set(x, .013, z); g.add(st); }
+  // workbench with vise, lamp and tools
+  { const wb = new THREE.Group(); const top = box(2.6, .1, .8, std('#8a5a32', { roughness: .7 }), .02); top.position.y = .95; wb.add(top); for (const sx of [-1.2, 1.2]) for (const sz of [-.32, .32]) { const lg = box(.08, .95, .08, dark); lg.position.set(sx, .47, sz); wb.add(lg); }
+    const sh = box(2.5, .05, .7, dark); sh.position.y = .3; wb.add(sh); const vise = box(.3, .22, .2, std('#2a5ab0', { metalness: .4, roughness: .4 }), .03); vise.position.set(-.9, 1.11, .1); wb.add(vise);
+    for (let i = 0; i < 4; i++) { const can = cyl(.09, .09, .26, std(['#e83a2a', '#1a7ae0', '#2ab84a', '#ffc21a'][i], { metalness: .4, roughness: .35 }), 16); can.position.set(.2 + i * .25, 1.13, -.1); wb.add(can); }
+    const arm = box(.04, .6, .04, metal); arm.position.set(1, 1.3, -.25); arm.rotation.z = .4; wb.add(arm); const shade = new THREE.Mesh(new THREE.ConeGeometry(.16, .2, 16, 1, true), std('#2a5ab0', { side: THREE.DoubleSide })); shade.position.set(.82, 1.62, -.2); wb.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), new THREE.MeshBasicMaterial({ color: C('#fff2c8').multiplyScalar(3) })); bulb.position.set(.82, 1.55, -.2); wb.add(bulb);
+    wb.position.set(-3.6, 0, -6.4); g.add(wb); }
+  // compressor + air hose reel
+  { const cp = new THREE.Group(); const tank = cyl(.3, .3, 1, std('#d42a2a', { metalness: .3, roughness: .35 }), 20); tank.rotation.z = Math.PI / 2; tank.position.y = .4; cp.add(tank); const mot = box(.4, .3, .3, dark, .04); mot.position.set(.1, .82, 0); cp.add(mot); const gauge = cyl(.07, .07, .03, std('#ffffff'), 16); gauge.rotation.x = Math.PI / 2; gauge.position.set(-.25, .82, .16); cp.add(gauge);
+    for (const sx of [-.35, .35]) { const w = cyl(.08, .08, .5, M_TIRE, 12); w.rotation.x = Math.PI / 2; w.position.set(sx, .08, 0); cp.add(w); } cp.position.set(-7.6, 0, -3.6); cp.rotation.y = .6; g.add(cp); }
+  // shelves with oil cans and boxes
+  { const sf = new THREE.Group(); for (let i = 0; i < 4; i++) { const b = box(2.2, .05, .5, metal); b.position.y = .35 + i * .6; sf.add(b); } for (const sx of [-1.08, 1.08]) { const u = box(.05, 2.3, .5, metal); u.position.set(sx, 1.15, 0); sf.add(u); }
+    const r = rng(21); for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) { if (r() < .25) continue; const isCan = r() < .6; const m = std(['#e83a2a', '#ffc21a', '#1a7ae0', '#2ab84a', '#ff8a1f', '#ffffff'][Math.floor(r() * 6)], { roughness: .5, metalness: isCan ? .3 : 0 }); const o = isCan ? cyl(.09, .09, .26, m, 12) : box(.26, .22, .3, m, .02); o.position.set(-.9 + k * .36, .5 + i * .6 + (isCan ? 0 : -.02), 0); sf.add(o); }
+    sf.position.set(8.2, 0, -6.6); g.add(sf); }
+  // hanging industrial lamps with light cones
+  const coneM = new THREE.MeshBasicMaterial({ color: C('#fff0c8'), transparent: true, opacity: .05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  for (const [x, z] of [[-3, -2.5], [3, -2.5], [-3, 2.8], [3, 2.8]]) { const l = new THREE.Group(); const cord = box(.02, 2.2, .02, dark); cord.position.y = 1.1; l.add(cord); const sh = new THREE.Mesh(new THREE.ConeGeometry(.42, .34, 24, 1, true), std('#2a2e38', { metalness: .6, roughness: .4, side: THREE.DoubleSide })); sh.position.y = -.1; l.add(sh);
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), new THREE.MeshBasicMaterial({ color: C('#fff4d8').multiplyScalar(3.2) })); bl.position.y = -.22; l.add(bl); const cn = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5.6, 28, 1, true), coneM); cn.position.y = -3; l.add(cn); l.position.set(x, 6.4, z); g.add(l); }
+  // posters
+  for (let i = 0; i < 3; i++) { const pp = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.26), std('#ffffff', { map: posterTex(i + L), roughness: .7 })); pp.position.set(1.2 + i * 1.15, 2.8, -6.96); g.add(pp); }
+  // side wall neon: wrench + OPEN
+  const nw = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: neonTex('🔧 OPEN 24/7', '#2af0ff'), transparent: true, color: C('#ffffff').multiplyScalar(1.6), depthWrite: false })); nw.position.set(9.95, 4.2, -2.5); nw.rotation.y = -Math.PI / 2; g.add(nw);
+  // lift bay with a customer car up in the air (level 3+)
+  if (L >= 3) { const lb = new THREE.Group(); const lc = carModel('sedan', { paint: ['#2a5ab0', '#e8e8ea', '#2ab84a', '#ffc21a'][L % 4] }).root; lc.position.y = 1.75; lb.add(lc);
+    for (const sx of [-1.3, 1.3]) { const post = box(.32, 3.4, .32, yel, .03); post.position.set(sx, 1.7, 0); lb.add(post); const cap = box(.4, .1, .4, dark); cap.position.set(sx, 3.42, 0); lb.add(cap); for (const sz of [-1, 1]) { const arm = box(.08, .08, 1.3, metal); arm.position.set(sx * .75, 1.58, sz * .8); arm.rotation.y = sx * sz * .35; lb.add(arm); } }
+    const xb = box(2.9, .12, .2, yel); xb.position.y = 3.5; lb.add(xb); lb.position.set(-6.8, 0, -1.6); lb.rotation.y = Math.PI / 2 - .25; g.add(lb); shadowAll(lb, true, false); }
+  // second neon + checker strip (level 5+)
+  if (L >= 5) { const n2 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .85), new THREE.MeshBasicMaterial({ map: neonTex('★ PRO TUNING ★', '#ff3ad0'), transparent: true, color: C('#ffffff').multiplyScalar(1.6), depthWrite: false })); n2.position.set(-3.6, 3.6, -6.9); g.add(n2); }
+  // trophy shelf from car shows
+  const tro = (S.trophies || []).slice(-8); if (tro.length) { const ts = box(3.2, .06, .45, std('#6a4a2a', { roughness: .6 }), .02); ts.position.set(3.4, 1.9, -6.7); g.add(ts);
+    tro.forEach((t, i) => { const m = std(t === 1 ? '#ffcf3a' : t === 2 ? '#d8dde6' : '#d0844a', { metalness: 1, roughness: .2 }); const tg = new THREE.Group(); const cup = new THREE.Mesh(new THREE.CylinderGeometry(.11, .05, .18, 16, 1, true), m); cup.position.y = .3; tg.add(cup); const st = cyl(.02, .02, .12, m, 8); st.position.y = .15; tg.add(st); const bs = box(.14, .06, .14, std('#222')); bs.position.y = .03; tg.add(bs); tg.position.set(2.1 + i * .38, 1.93, -6.65); g.add(tg); }); }
+  g.children.forEach(c => { const bb = new THREE.Box3().setFromObject(c); const ctr = bb.getCenter(V3()); if (bb.max.y > .05) c.userData.occ = V3(ctr.x, 0, ctr.z); }); }
+// mirror-like epoxy floor on stronger devices
+let REFL = null; if (S.q === 'high' || S.q === 'ultra') { REFL = new Reflector(new THREE.PlaneGeometry(40, 40), { textureWidth: Math.round(innerWidth * (S.q === 'ultra' ? .7 : .45)), textureHeight: Math.round(innerHeight * (S.q === 'ultra' ? .7 : .45)), color: 0x8a8f9c }); REFL.rotation.x = -Math.PI / 2; REFL.position.y = -.002; sets.garage.add(REFL);
+  sets.garage.children.forEach(c => { if (c.geometry && c.geometry.type === 'CircleGeometry' && c.material.isMeshPhysicalMaterial) { c.material.transparent = true; c.material.opacity = c.geometry.parameters.radius > 10 ? .86 : .8; } }); }
+// garage reflections: long LED strips in the environment map
+function garageEnv() { studioEnv(E, '#fff6ea', '#3a3f52', .55, [[-2.2, 7, 0, .5, 14, 3.2], [0, 7.2, 0, .5, 14, 3.2], [2.2, 7, 0, .5, 14, 3.2], [-7, 4, 4, 5, 3, 1.4], [7, 4, -3, 5, 3, 1.2]]); }
+
+garageEnv();
+const AUCBAN = sets.auction.userData.ban.material.map; const SHOWBAN = canvasTex(1024, 200, (x, w, h) => { x.font = '900 104px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#40d0ff'; x.shadowBlur = 26; x.fillStyle = '#e0f8ff'; x.fillText('★ CAR SHOW ★', w / 2, h / 2); });
+function occlude() { const cx = camera.position.x, cz = camera.position.z, l = Math.hypot(cx, cz) || 1; const list = setName === 'garage' ? sets.garage.children.concat(proG.children) : sets[setName].children; for (const c of list) { const o = c.userData.occ; if (!o) continue; c.visible = (o.x * cx + o.z * cz) / l < 3; } }
 let setName = 'garage';
 function setSet(n) { setName = n; for (const k in sets) sets[k].visible = k === n;
   const cfg = { garage: ['#1d2029', .55, 2.3, 0, null], lot: ['#9fd3f2', .9, 2.6, 0, ['#9fd3f2', 26, 70]], auction: ['#0c0a12', .18, .5, 75, null] }[n];
@@ -327,23 +486,24 @@ function setSet(n) { setName = n; for (const k in sets) sets[k].visible = k === 
 /* ================= CAMERA ================= */
 const cam = { yaw: .75, pitch: .2, zoom: 1, tY: .55, idle: 0, ph: 0, auto: true };
 let dragging = null; const ptrs = new Map();
+function tcur(e) { const c = $('tcur'); if (!tool) return; c.textContent = tool.ic; c.style.transform = `translate(${e.clientX - 22}px,${e.clientY - 56}px)`; c.classList.toggle('on', !!rDrag); }
 const stage = $('stage');
-stage.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragging = { x: e.clientX, y: e.clientY }; cam.idle = 0; A.ac(); });
-addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; const pv = ptrs.get(e.pointerId); const dx = e.clientX - pv.x, dy = e.clientY - pv.y; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+stage.addEventListener('pointerdown', e => { if (state === 'repair' && tool && ptrs.size === 0 && useTool(e, 0)) { rDrag = { x: e.clientX, y: e.clientY, id: e.pointerId }; cam.idle = 0; A.ac(); tcur(e); return; } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragging = { x: e.clientX, y: e.clientY }; cam.idle = 0; A.ac(); });
+addEventListener('pointermove', e => { if (state === 'repair') tcur(e); if (rDrag && e.pointerId === rDrag.id) { const mv = Math.hypot(e.clientX - rDrag.x, e.clientY - rDrag.y); rDrag.x = e.clientX; rDrag.y = e.clientY; useTool(e, mv); return; } if (!ptrs.has(e.pointerId)) return; const pv = ptrs.get(e.pointerId); const dx = e.clientX - pv.x, dy = e.clientY - pv.y; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (cam.pd) cam.zoom = clamp(cam.zoom * cam.pd / d, .6, 1.5); cam.pd = d; return; }
   if (state === 'auction') return; cam.yaw -= dx * .008; cam.pitch = clamp(cam.pitch + dy * .005, .03, .95); cam.idle = 0; });
-const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) cam.pd = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+const up = e => { if (rDrag && e.pointerId === rDrag.id) { rDrag = null; $('tcur').classList.remove('on'); } ptrs.delete(e.pointerId); if (ptrs.size < 2) cam.pd = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
 stage.addEventListener('wheel', e => { cam.zoom = clamp(cam.zoom * (1 + Math.sign(e.deltaY) * .08), .6, 1.5); e.preventDefault(); }, { passive: false });
 let viewPH = 0, viewTop = 0; const LANDQ = matchMedia('(orientation:landscape) and (max-height:620px)');
 function layoutView() { const w = innerWidth, h = innerHeight; let ph = 0, top = 0, pw = 0; const land = LANDQ.matches; camera.fov = w < h ? 44 : 36;
-  if (state === 'garage') { if (land) { pw = $('panel').offsetWidth; top = 40; } else { ph = $('panel').offsetHeight; top = $('estWrap').offsetHeight + 60; } } else if (state === 'lot') { if (land) { pw = $('lotDock').offsetWidth; top = 40; } else { ph = $('lotDock').offsetHeight + 8; top = 60; } } else if (state === 'auction') { ph = 70; top = 150; } else if (state === 'title') { top = h * .5; }
-  viewPH = ph; viewTop = top; $('sellBtn').style.bottom = $('side').style.bottom = (state === 'garage' && !land ? ph + 10 : 0) + 'px'; const off = ph - top; const fh = h + Math.abs(off), fw = w + pw; camera.setViewOffset(fw, fh, 0, Math.max(0, off), w, h); camera.aspect = fw / fh; camera.updateProjectionMatrix(); cam.visH = h - ph - top; cam.fullH = fh; cam.fracW = (w - pw) / fw; }
+  if (state === 'garage') { if (land) { pw = $('panel').offsetWidth; top = 40; } else { ph = $('panel').offsetHeight; top = $('estWrap').offsetHeight + 60; } } else if (state === 'repair') { if (land) { pw = $('rdock').offsetWidth; top = 40; } else { ph = $('rdock').offsetHeight; top = $('estWrap').offsetHeight + 60; } } else if (state === 'lot') { if (land) { pw = $('lotDock').offsetWidth; top = 40; } else { ph = $('lotDock').offsetHeight + 8; top = 60; } } else if (state === 'auction') { ph = 70; top = 150; } else if (state === 'show') { ph = 10; top = Math.min(h * .42, 330); } else if (state === 'title') { top = h * .5; }
+  viewPH = ph; viewTop = top; $('sellBtn').style.bottom = $('side').style.bottom = (state === 'garage' && !land ? ph + 10 : 0) + 'px'; $('tcur').hidden = state !== 'repair'; const off = ph - top; const fh = h + Math.abs(off), fw = w + pw; camera.setViewOffset(fw, fh, 0, Math.max(0, off), w, h); camera.aspect = fw / fh; camera.updateProjectionMatrix(); cam.visH = h - ph - top; cam.fullH = fh; cam.fracW = (w - pw) / fw; }
 E.onResize.push(layoutView);
 function camDist() { const M = carRef ? MODELS[carRef.m] : MODELS[0]; const vf = THREE.MathUtils.degToRad(camera.fov) / 2; const frac = clamp(cam.visH / cam.fullH, .3, 1); const tv = Math.tan(vf) * frac, th = Math.tan(vf) * camera.aspect * (cam.fracW || 1);
   const wNeed = (M.L * .52 + .5) * (state === 'auction' ? 1.15 : 1), hNeed = 1.25; return Math.max(wNeed / th, hNeed / tv) + M.W * .4; }
 function updCam(dt) { cam.idle += dt;
-  if (state === 'auction') { cam.ph += dt; const d = camDist() * 1.05; const y = 3.1 + Math.sin(cam.ph * .3) * .2; camera.position.set(Math.sin(cam.ph * .12) * 1.2, y, d); camera.lookAt(0, .85, 0); return; }
-  if (cam.idle > 3.5 && state !== 'title') cam.yaw += dt * .18; if (state === 'title') cam.yaw += dt * .25;
+  if (state === 'auction' || state === 'show') { cam.ph += dt; const d = camDist() * 1.05; const y = 3.1 + Math.sin(cam.ph * .3) * .2; camera.position.set(Math.sin(cam.ph * .12) * 1.2, y, d); camera.lookAt(0, .85, 0); return; }
+  if (cam.idle > 3.5 && state !== 'title' && state !== 'repair') cam.yaw += dt * .18; if (state === 'title') cam.yaw += dt * .25;
   const d = camDist() * cam.zoom; const p = cam.pitch; camera.position.set(Math.sin(cam.yaw) * Math.cos(p) * d, cam.tY + Math.sin(p) * d, Math.cos(cam.yaw) * Math.cos(p) * d); camera.lookAt(0, cam.tY, 0); }
 
 /* ================= STATE / UI ================= */
@@ -386,7 +546,7 @@ $('buyBtn').onclick = () => { const l = S.lot[S.li]; if (S.car) { goGarage(); re
 function cash() { [880, 1320, 1760].forEach((f, i) => A.tone(f, .12, 'triangle', .07, i * .07)); }
 
 /* ---------- garage ---------- */
-function goGarage(driveIn) { state = 'garage'; hideAll(); $('hud').hidden = $('panel').hidden = $('estWrap').hidden = $('sellBtn').hidden = $('side').hidden = false; setSet('garage'); pv = Object.assign({}, S.car.p); showCar(S.car, pv); renderPanel(); layoutView(); updEst();
+function goGarage(driveIn) { state = 'garage'; hideAll(); buildProGarage(); $('hud').hidden = $('panel').hidden = $('estWrap').hidden = $('sellBtn').hidden = $('side').hidden = false; setSet('garage'); pv = Object.assign({}, S.car.p); showCar(S.car, pv); renderPanel(); layoutView(); updEst();
   A.startMusic({ chords: [[52, 55, 59], [48, 52, 55], [50, 53, 57], [47, 50, 54]], bpm: 104, lead: true, kick: true, vol: .65 });
   if (driveIn) { drive = { t: 0, from: -11 }; carRoot.root.position.x = -11; A.loopTone('eng', 'sawtooth', 46, .025); cam.yaw = .9; }
   if (!S.tut) { S.tut = 1; S.save(); setTimeout(() => toast(T('נסו חלקים – הם מוצגים בחינם. רק "התקנה" עולה כסף. שימו לב לשווי המשוער!', 'Try parts for free – only "Install" costs money. Watch the estimated value!'), 5500), 2000); } }
@@ -404,8 +564,8 @@ function renderPanel() { const L = level(); const tb = TABS[tab]; const [k] = tb
   const d = pending(); $('inst').hidden = !d.length; if (d.length) { const c = pendCost(); const e0 = evaluate(S.car, S.car.p).exp * (1 + S.car.bias), e1 = evaluate(S.car, pv).exp * (1 + S.car.bias); const dv = e1 - e0;
     $('instTxt').innerHTML = T('שווי ', 'Value ') + `<span class="${dv >= 0 ? 'up' : 'dn'}" style="direction:ltr;display:inline-block">${dv >= 0 ? '+' : ''}${fmt(dv)}</span>`;
     $('instYes').textContent = (c ? T('התקנה ', 'Install ') + fmt(c) : T('אישור', 'Apply')); $('instYes').classList.toggle('no', c > S.money); }
-  const fixC = repairCost(); $('fixBtn').hidden = !fixC; $('fixBtn').textContent = '🧽 ' + T('תיקון ושטיפה ', 'Repair & wash ') + fmt(fixC);
-  $('sellBtn').textContent = '🔨 ' + T('למכירה פומבית', 'Auction it!');
+  recalcCond(S.car); const fixC = repairCost(); $('fixBtn').hidden = !fixC; $('fixBtn').textContent = '🛠️ ' + T('סדנת תיקונים', 'Repair shop') + ' · ' + Math.round(S.car.cond * 100) + '%';
+  $('sellBtn').textContent = '🔨 ' + T('למכירה פומבית', 'Auction it!'); $('showBtn').hidden = !S.car || S.car.shown; $('showBtn').textContent = '🏆 ' + T('תערוכה', 'Car show') + ' ' + fmt(showFee()); $('showBtn').classList.toggle('dim', !canShow());
   requestAnimationFrame(layoutView); }
 function finCSS(f, h) { return { solid: h, metal: `radial-gradient(circle at 35% 30%,#fff 0,${h} 35%,#000 130%)`, matte: h, pearl: `radial-gradient(circle at 35% 30%,#fff,${h} 50%,#d8c8ff)`, chrome: 'radial-gradient(circle at 35% 30%,#fff,#9aa4b4 45%,#2a2e36 80%,#e8eef8)', carbon: 'repeating-linear-gradient(45deg,#111 0 4px,#333 4px 8px)', chroma: 'conic-gradient(#ff2fd0,#2fd0ff,#7dff2a,#ffd23a,#ff2fd0)', gold: 'radial-gradient(circle at 35% 30%,#fff6c8,#e2b441 45%,#7a5410)', galaxy: 'radial-gradient(circle at 30% 30%,#ff5ad0,#4a2aff 40%,#0a0326 75%)' }[f]; }
 function iconSVG(ic) { const s = (b) => `<svg viewBox="0 0 48 32" width="48" height="32">${b}</svg>`; const car = '<path d="M4 22 Q4 16 10 15 L16 10 Q20 8 28 8 L34 9 L42 15 Q46 16 46 22Z" fill="#8a8fa0"/><circle cx="13" cy="23" r="4.5" fill="#222"/><circle cx="37" cy="23" r="4.5" fill="#222"/>';
@@ -417,7 +577,7 @@ function iconSVG(ic) { const s = (b) => `<svg viewBox="0 0 48 32" width="48" hei
     T1: s(car + '<path d="M8 15 L16 10 L28 8 L34 9 L42 15" stroke="#ff8a1f" stroke-width="2" fill="none"/>'), T2: s(car + '<path d="M8 15 L16 10 L28 8 L34 9 L42 15" stroke="#ff8a1f" stroke-width="4" fill="none"/>'), T3: s(car + '<line x1="6" y1="18" x2="44" y2="18" stroke="#ff8a1f" stroke-width="2"/>'),
     E1: s('<rect x="8" y="12" width="28" height="8" rx="4" fill="#888"/>'), E2: s('<rect x="4" y="12" width="18" height="8" rx="4" fill="#bbb"/><rect x="26" y="12" width="18" height="8" rx="4" fill="#bbb"/>'), E3: s('<circle cx="9" cy="16" r="5" fill="#bbb"/><circle cx="19" cy="16" r="5" fill="#bbb"/><circle cx="29" cy="16" r="5" fill="#bbb"/><circle cx="39" cy="16" r="5" fill="#bbb"/>'), E4: s('<circle cx="18" cy="16" r="7" fill="#ddd"/><circle cx="31" cy="16" r="7" fill="#ddd"/>') };
   return M[ic] || ic; }
-function updEst() { if (state !== 'garage') return; const car = S.car; const r = evaluate(car, pv), est = r.exp * (1 + car.bias); $('lEst').textContent = T('שווי משוער', 'Est. value'); $('lStyle').textContent = T('סטייל', 'Style') + (r.dom ? ' · ' + THEMEN[r.dom] : ''); $('lProfit').textContent = T('רווח צפוי', 'Profit');
+function updEst() { if (state !== 'garage' && state !== 'repair') return; const car = S.car; const r = evaluate(car, pv), est = r.exp * (1 + car.bias); $('lEst').textContent = T('שווי משוער', 'Est. value'); $('lStyle').textContent = T('סטייל', 'Style') + (r.dom ? ' · ' + THEMEN[r.dom] : ''); $('lProfit').textContent = T('רווח צפוי', 'Profit');
   $('estTxt').textContent = '~' + fmt(r50(est)); const st = Math.round(r.style / 20 * 2) / 2; $('stlTxt').textContent = '★'.repeat(Math.floor(st)) + (st % 1 ? '⯪' : '') + '☆'.repeat(5 - Math.ceil(st));
   const prof = est * (reqMatch(car, pv) ? 1.35 : 1) - car.paid - car.inv - pendCost(); $('profTxt').textContent = (prof >= 0 ? '+' : '') + fmt(prof); $('profTxt').className = 'delta ' + (prof >= 0 ? 'up' : 'dn');
   $('trend').innerHTML = trendHTML();
@@ -440,16 +600,96 @@ function installFX(keys) { const k = keys[0] || ''; const t = TABS.findIndex(tb 
   else if (t === 4) { A.tone(55, 1.2, 'sawtooth', .07, 0, 220); A.noise(1, 'lowpass', 400, 1, .12, 0, 1400); if (keys.includes('eng') || keys.includes('exh')) { const M = MODELS[S.car.m]; for (let i = 0; i < 30; i++) FX.emit(V3(-M.L / 2 - .1, .2, rnd(-.5, .5)), V3(rnd(-3, -1.5), rnd(0, .5), rnd(-.2, .2)), [3, 1.4, .3], .12, .5, 0, 1, .92); } }
   else { A.tone(130, .2, 'sine', .1); A.noise(.15, 'lowpass', 900, 1, .15); }
   [1200, 1600, 2000].forEach((f, i) => A.tone(f, .1, 'sine', .04, .1 + i * .06)); FX.burst(V3(0, 1.3, 0), 30, [[1.6, 1.2, .4], [1, 1, 1]], 2.5, .06, .9, 3); }
-$('fixBtn').onclick = () => { const c = repairCost(); if (!c) return; if (S.money < c) { toast(T('אין מספיק כסף', 'Not enough money')); return; } S.money -= c; S.car.inv += c; S.car.cond = 1; S.save(); updHud(); showCar(S.car, pv); renderPanel(); updEst(); pop('-' + fmt(c), 'dn');
-  A.noise(1.2, 'bandpass', 1200, .8, .12); for (let i = 0; i < 60; i++) FX.emit(V3(rnd(-2.2, 2.2), rnd(.3, 1.5), rnd(-1.3, 1.3)), V3(rnd(-.3, .3), rnd(.3, 1), rnd(-.3, .3)), [2, 2, 2.4], .1, 1.2, -.3, .7, .97); toast(T('המכונית כמו חדשה! ✨', 'Good as new! ✨')); };
+$('showBtn').onclick = () => { if (!canShow()) { toast(T('קודם תקנו את הרכב – צריך מצב 90% ומעלה כדי להשתתף', 'Fix the car first – you need 90%+ condition to enter')); A.tone(160, .2, 'square', .05); return; } A.tone(700, .06, 'triangle', .05); startShow(); };
+$('fixBtn').onclick = () => { if (pending().length) { pv = Object.assign({}, S.car.p); showCar(S.car, pv); } A.tone(700, .06, 'triangle', .05); goRepair(); };
 $('sellBtn').onclick = () => { if (pending().length) { pv = Object.assign({}, S.car.p); showCar(S.car, pv); }
   const r = evaluate(S.car, S.car.p); $('cT').textContent = T('למכור במכירה פומבית?', 'Send to auction?'); $('cP').innerHTML = T('השמאי מעריך: ', 'Appraiser estimate: ') + `<b style="direction:ltr;display:inline-block">${fmt(r50(r.exp * (1 + S.car.bias) * .9))} – ${fmt(r50(r.exp * (1 + S.car.bias) * 1.1))}</b>` + (reqMatch(S.car, S.car.p) ? '<br>🎩 ' + T('האספן מתעניין! ×1.35', 'The collector is interested! ×1.35') : '');
   $('cNo').textContent = T('עוד לא', 'Not yet'); $('cYes').textContent = '🔨 ' + T('למכירה!', 'Sell!'); $('confSheet').hidden = false; };
 $('cNo').onclick = () => $('confSheet').hidden = true;
 $('cYes').onclick = () => { $('confSheet').hidden = true; startAuction(); };
 
+/* ---------- hands-on repair workshop ---------- */
+const TOOLS = [
+  { id: 'wash', ic: '🚿', n: T('שטיפה', 'Wash'), t: 'dirt', rate: 2.4, hint: T('שפשפו באצבע על הלכלוך כדי לשטוף אותו', 'Rub the dirt with your finger to wash it off') },
+  { id: 'sand', ic: '🪚', n: T('שיוף', 'Sand'), t: 'rust', rate: 1.1, hint: T('שפשפו על החלודה עד שהמתכת נחשפת', 'Rub the rust until bare metal shows') },
+  { id: 'spray', ic: '🎨', n: T('ריסוס', 'Spray'), t: 'rust', rate: 1.5, hint: T('רססו צבע על הכתמים המתכתיים', 'Spray paint over the bare-metal spots') },
+  { id: 'polish', ic: '✨', n: T('פוליש', 'Polish'), t: 'scr', rate: 1.2, hint: T('שפשפו את השריטות בתנועות סיבוביות', 'Buff the scratches away') },
+  { id: 'hammer', ic: '🔨', n: T('פטיש', 'Hammer'), t: 'dent', hint: T('הקישו על המכות כדי ליישר אותן', 'Tap the dents to knock them out') },
+  { id: 'parts', ic: '🔧', n: T('חלפים', 'Parts'), t: 'part', hint: T('הקישו על השמשה הסדוקה או על הפנס השבור כדי להחליף', 'Tap the cracked glass or broken lamp to replace it') }];
+let tool = null, rDrag = null, rSaveT = 0, rMarks = [], rSnd = 0;
+const toolLeft = (tl, car) => (car.dmg || []).filter(d => tl.t === 'part' ? (d.t === 'glass' || d.t === 'lamp') && d.hp > 0 : d.t === tl.t && (tl.id === 'spray' ? d.hp <= 0 && d.pr > 0 : tl.id === 'sand' ? d.hp > 0 : d.hp > 0));
+function itemCost(d) { return d.t === 'dirt' ? 0 : Math.max(20, r50(MODELS[S.car.m].price * DCOST[d.t])); }
+function goRepair() { state = 'repair'; hideAll(); $('hud').hidden = $('estWrap').hidden = $('rdock').hidden = false; if (!tool) tool = TOOLS.find(t => toolLeft(t, S.car).length) || TOOLS[0]; renderRepair(); layoutView(); updEst(true); cam.idle = 0; }
+function renderRepair() { const car = S.car; recalcCond(car);
+  $('tools').innerHTML = TOOLS.map(t => { const n = toolLeft(t, car).length; return `<button data-tl="${t.id}" aria-pressed="${tool && tool.id === t.id}" class="${n ? '' : 'done'}"><i>${t.ic}</i>${t.n}${n ? `<em>${n}</em>` : '<em class="ok">✓</em>'}</button>`; }).join('');
+  $('rHint').textContent = tool ? (toolLeft(tool, car).length ? tool.hint : T('הכלי הזה סיים – בחרו כלי אחר', 'All done with this tool – pick another')) : '';
+  const c = car.cond; $('rCond').textContent = T('מצב ', 'Condition ') + Math.round(c * 100) + '%'; $('rCondI').style.width = c * 100 + '%'; $('rCondI').style.background = c > .95 ? '#5aff8a' : c > .7 ? '#ffd23a' : '#ff6a4a';
+  const sc = repairCost(); $('rShop').hidden = !sc; $('rShop').textContent = '🏭 ' + T('פחחות מלאה ', 'Body shop ') + fmt(sc); $('rDone').textContent = T('סיום ✓', 'Done ✓');
+  markers(); }
+function markers() { for (const m of rMarks) carRoot.root.remove(m); rMarks = []; if (!tool || !carRoot || !dmgTex.ring) return;
+  for (const d of toolLeft(tool, S.car)) { if (d.t === 'dirt') continue; let pos; if (d.p) pos = V3(...d.p).add(V3(...d.n).multiplyScalar(.03)); else { const h = carRoot.hlMesh[d.s > 0 ? 1 : 0]; pos = h.getWorldPosition(V3()); carRoot.root.worldToLocal(pos); }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dmgTex.ring, depthTest: false, transparent: true })); s.position.copy(pos); s.scale.setScalar((d.r || .2) * 2.6); s.renderOrder = 9; s.userData.ph = Math.random() * 6; carRoot.root.add(s); rMarks.push(s); } }
+$('tools').onclick = e => { const b = e.target.closest('[data-tl]'); if (!b) return; tool = TOOLS.find(t => t.id === b.dataset.tl); A.tone(720, .05, 'triangle', .05); renderRepair(); const n = toolLeft(tool, S.car)[0]; if (n && n.p) cam.goal = Math.atan2(n.p[0], n.p[2]); };
+$('rDone').onclick = () => { S.save(); A.tone(600, .06, 'triangle', .05); goGarage(); };
+$('rShop').onclick = () => { const c = repairCost(); if (S.money < c) { toast(T('אין מספיק כסף', 'Not enough money')); return; } S.money -= c; S.car.inv += c; for (const d of S.car.dmg || []) { d.hp = 0; d.pr = 0; } S.car.cond = 1; S.save(); updHud(); pv = Object.assign({}, S.car.p); showCar(S.car, pv); pop('-' + fmt(c), 'dn');
+  A.noise(1.2, 'bandpass', 1200, .8, .12); FX.burst(V3(0, 1.2, 0), 60, [[2, 2, 2.4]], 3, .08, 1.2, 1); toast(T('המכונית כמו חדשה! ✨', 'Good as new! ✨')); renderRepair(); updEst(true); };
+const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function repairHit(e) { if (!carRoot) return null; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); rc.setFromCamera(ndc, camera); const objs = [carRoot.bm, carRoot.cab, ...carRoot.hlMesh];
+  const h = rc.intersectObjects(objs, false)[0]; if (!h) return null; return { obj: h.object, w: h.point.clone(), p: carRoot.root.worldToLocal(h.point.clone()), n: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : V3(0, 1, 0) }; }
+function charge(d) { const c = itemCost(d); if (!c) return true; if (S.money < c) { toast(T('אין מספיק כסף לחומרים', 'Not enough money for materials')); return false; } S.money -= c; S.car.inv += c; updHud(); pop('-' + fmt(c), 'dn'); return true; }
+function finishItem(d) { const v = carRoot.dv.find(x => x.d === d); if (v) updDmgVis(carRoot, v); [1100, 1500].forEach((f, i) => A.tone(f, .08, 'sine', .05, i * .06)); renderRepair(); updEst(true); rSaveT = .5;
+  if (S.car.cond >= .999) { toast(T('המכונית כמו חדשה! ✨', 'Good as new! ✨')); FX.burst(V3(0, 1.2, 0), 80, [[2, 1.8, .6], [2, 2, 2]], 3, .08, 1.2, 2); A.voice && A.voice('yay', 1.1); } }
+function useTool(e, mv) { const h = repairHit(e); if (!h || !tool) return false; const car = S.car, wp = h.w; let any = false;
+  if (tool.id === 'hammer') { if (mv) return true; const d = toolLeft(tool, car).map(d => ({ d, k: h.p.distanceTo(V3(...d.p)) })).filter(x => x.k < x.d.r + .16).sort((a, b) => a.k - b.k)[0];
+    A.tone(260 + Math.random() * 80, .09, 'square', .06); A.noise(.08, 'highpass', 3000, 1, .2); for (let i = 0; i < 10; i++) FX.emit(wp, V3(rnd(-2, 2), rnd(.5, 2.5), rnd(-2, 2)), [3, 2, .6], .05, .35, -6, 1, .95);
+    if (d) { if (d.d.hp >= 1 && !charge(d.d)) return true; d.d.hp = Math.max(0, d.d.hp - .34); if (d.d.hp < .05) d.d.hp = 0; applyDents(carRoot, car); recalcCond(car); if (!d.d.hp) finishItem(d.d); else { renderRepair(); updEst(true); } } return true; }
+  if (tool.id === 'parts') { if (mv) return true; const isGlass = h.obj === carRoot.cab; const d = toolLeft(tool, car).find(d => isGlass ? d.t === 'glass' : d.t === 'lamp' && h.obj === carRoot.hlMesh[d.s > 0 ? 1 : 0]);
+    if (d && charge(d)) { d.hp = 0; A.tone(520, .1, 'triangle', .07); A.noise(.3, 'bandpass', 2400, 1, .1); FX.burst(wp, 40, [[2, 2, 2.4], [1.8, 1.6, .6]], 2, .06, .8, 1); recalcCond(car); finishItem(d); } return true; }
+  const near = toolLeft(tool, car).filter(d => h.p.distanceTo(V3(...d.p)) < d.r + (tool.id === 'wash' ? .3 : .16));
+  const step = tool.rate * clamp(mv / 30, .15, 1.2) * .06;
+  for (const d of near) { const was = tool.id === 'spray' ? d.pr : d.hp; if (was >= 1 && d.t !== 'dirt' && !charge(d)) return true;
+    if (tool.id === 'spray') d.pr = Math.max(0, d.pr - step); else { d.hp = Math.max(0, d.hp - step); if (d.t === 'rust' && d.hp <= 0 && !d.pr) d.pr = 1; }
+    any = true; const v = carRoot.dv.find(x => x.d === d); if (v) updDmgVis(carRoot, v); const now = tool.id === 'spray' ? d.pr : d.hp; if (now <= 0 && was > 0) { recalcCond(car); finishItem(d); } }
+  if (tool.id === 'wash') setDirt(carRoot, car);
+  // effects + sound
+  const n = h.n, t = rSnd += 1; const col = tool.id === 'wash' ? [2.2, 2.4, 2.8] : tool.id === 'sand' ? [3, 1.6, .5] : tool.id === 'spray' ? (c => [c.r * 2, c.g * 2, c.b * 2])(C(COLORS[car.p.col].h)) : [2.6, 2.6, 2.2];
+  for (let i = 0; i < (tool.id === 'wash' ? 5 : 3); i++) FX.emit(wp.clone().add(n.clone().multiplyScalar(.05)), n.clone().multiplyScalar(rnd(.6, 2)).add(V3(rnd(-1, 1), rnd(-.2, 1.2), rnd(-1, 1))), col, tool.id === 'polish' ? .05 : .07, tool.id === 'wash' ? .6 : .4, tool.id === 'wash' ? -5 : -2, 1, .93);
+  if (t % 3 === 0) { if (tool.id === 'wash') A.noise(.12, 'highpass', 2500, .7, .05); else if (tool.id === 'sand') A.noise(.1, 'bandpass', 3500, 3, .07); else if (tool.id === 'spray') A.noise(.12, 'highpass', 5000, .5, .05); else A.tone(1800 + Math.random() * 400, .05, 'sine', .015); }
+  if (any) { recalcCond(car); rSaveT = .6; if (t % 6 === 0) { renderRepair(); updEst(true); } } return true; }
+function setDirt(cr, car) { if (!cr.paint || !cr.paintBase || !car.dmg) return; const ds = car.dmg.filter(d => d.t === 'dirt'); const amt = ds.length ? ds.reduce((a, d) => a + d.hp, 0) / ds.length * .55 : 0; const b = cr.paintBase, m = cr.paint;
+  m.color.copy(b.color).lerp(C('#6b5a45'), amt * .55); m.roughness = lerp(b.roughness, .92, amt * .85); m.clearcoat = b.clearcoat * (1 - amt); m.metalness = b.metalness * (1 - amt * .6); }
+
+/* ---------- car show with judges ---------- */
+let show = null; const AWARD = [0, 1.15, 1.1, 1.05];
+const showFee = () => Math.max(100, r50(MODELS[S.car.m].price * .03));
+const canShow = () => S.car && !S.car.shown && S.car.cond >= .9;
+const RIVN = ['Yuki', 'Marco', 'Lena', 'Omar', 'Kai', 'Noa', 'Diego', 'Ivy', 'Tomás', 'Rina'];
+function startShow() { if (!canShow()) return; const fee = showFee(); if (S.money < fee) { toast(T('אין מספיק כסף לדמי ההשתתפות', 'Not enough money for the entry fee')); return; }
+  if (pending().length) { pv = Object.assign({}, S.car.p); } S.money -= fee; S.car.inv += fee; updHud(); pop('-' + fmt(fee), 'dn');
+  const car = S.car, M = MODELS[car.m], r = evaluate(car, car.p), tr = trend(); const hot = tr.hot.filter(t => r.tags.has(t)).length;
+  const j = (v) => Math.round(clamp(v + rnd(-.5, .5), 1, 10) * 10) / 10;
+  const sc = [j(1 + r.style / 11), j(car.cond * 8.6 + (car.p.fin !== 'solid' ? 1 : 0) + (r.mods >= 4 ? .4 : 0)), j(3 + hot * 2.2 + (r.dom ? 2 : 0) + (r.dom === M.fav ? 1.4 : 0) - (r.tags.has(tr.cold) ? 1.5 : 0))];
+  const mean = 15 + level() * .9; const rivals = [...RIVN].sort(() => Math.random() - .5).slice(0, 3).map(n => { const mm = MODELS[Math.floor(Math.random() * Math.min(MODELS.length, 2 + level() / 1.5))]; return { n: n + ' · ' + mm.n, t: Math.round(clamp(mean + rnd(-4, 4.5), 8, 29) * 10) / 10 }; });
+  show = { t: 0, sc, tot: Math.round(sc.reduce((a, b) => a + b, 0) * 10) / 10, rivals, step: 0 };
+  state = 'show'; hideAll(); setSet('auction'); showCar(car, car.p); layoutView(); sets.auction.userData.ban.material.map = SHOWBAN; $('showUI').hidden = false;
+  const LBL = [T('עיצוב וסטייל', 'Design & style'), T('מצב וגימור', 'Condition & finish'), T('מקוריות וטרנד', 'Originality & trend')];
+  $('showUI').innerHTML = `<h3>🏆 ${T('תערוכת רכבים', 'Car show')}</h3><div class="jcards">${sc.map((v, i) => `<div class="jc"><small>${T('שופט', 'Judge')} ${i + 1}</small><b>?</b><span>${LBL[i]}</span></div>`).join('')}</div><div class="jtot" id="jTot"></div><div class="jlist" id="jList"></div><button class="go" id="jBack" hidden>${T('חזרה למוסך ▶', 'Back to the garage ▶')}</button>`;
+  $('jBack').onclick = () => { $('showUI').hidden = true; sets.auction.userData.ban.material.map = AUCBAN; bidders.forEach(P => P.setMood('smile')); if (carRoot) carRoot.root.rotation.y = 0; buildProGarage(); goGarage(); };
+  const nb = 6; bidders.forEach((P, i) => { P.g.visible = true; const judge = i < 3; if (judge) { P.g.position.set(3.4 + i * .1, 0, -1.3 + i * 1.05); P.g.rotation.y = -Math.PI / 2 - .25; } else { P.g.position.set(-3.6 + (i - 3) * .25, 0, -1.6 + (i - 3) * 1.1); P.g.rotation.y = Math.PI / 2 + .3; } P.raise = 0; P.setMood('smile'); });
+  A.stopMusic(); A.loopOn('crowd', 'bandpass', 700, .6, .03, .3); A.voice && A.voice('wow', 1); }
+function showTick(dt) { const s = show; if (!s) return; s.t += dt; if (carRoot) carRoot.root.rotation.y += dt * .4; sets.auction.userData.tt.rotation.y += dt * .4;
+  sets.auction.userData.beams.forEach((b, i) => { const ang = s.t * (.6 + i * .2) + i * 2; b.rotation.z = Math.sin(ang) * .25; spots[i].target.position.set(Math.sin(ang) * 1.2, 0, Math.cos(ang) * .6); });
+  for (let i = 0; i < 3; i++) if (s.step === i && s.t > 1.6 + i * 1.3) { const c = $('showUI').querySelectorAll('.jc')[i]; c.classList.add('f'); c.querySelector('b').textContent = s.sc[i].toFixed(1); bidders[i].raise = 1; A.tone(600 + s.sc[i] * 60, .12, 'triangle', .07); if (s.sc[i] >= 8) { FX.burst(V3(0, 2, 0), 40, CONFETTI, 3, .07, 1.4, 4); A.voice && A.voice('wow', 1.1); } s.step++; }
+  if (s.step === 3 && s.t > 5.8) { s.step = 4; $('jTot').innerHTML = `${T('סה״כ', 'Total')} <b>${s.tot.toFixed(1)}</b> / 30`; A.tone(880, .2, 'square', .05); }
+  if (s.step === 4 && s.t > 7) { s.step = 5; const rows = [{ n: T('אתם', 'You') + ' · ' + MODELS[S.car.m].n, t: s.tot, me: 1 }, ...s.rivals].sort((a, b) => b.t - a.t); const place = rows.findIndex(r => r.me) + 1; s.place = place;
+    $('jList').innerHTML = rows.map((r, i) => `<div class="${r.me ? 'me' : ''}">${['🥇', '🥈', '🥉', '4.'][i]} ${r.n}<b>${r.t.toFixed(1)}</b></div>`).join('');
+    const M = MODELS[S.car.m]; const prize = place <= 3 ? r50(M.price * [0, .12, .06, .03][place]) : 0, rep = [0, 25, 12, 6, 2][place]; S.money += prize; S.rep += rep; S.car.shown = 1; if (place <= 3) { S.car.award = place; S.trophies = (S.trophies || []).concat(place); proLvl = -1; } S.save(); updHud();
+    $('jTot').innerHTML += `<div class="jpr">${place <= 3 ? `${['', '🏆 ' + T('מקום ראשון!', 'First place!'), '🥈 ' + T('מקום שני!', 'Second place!'), '🥉 ' + T('מקום שלישי!', 'Third place!')][place]} +${fmt(prize)} · ⭐+${rep}<br><small>${T('פרס התערוכה מעלה את מחיר המכירה ×', 'Show award raises the sale price ×')}${AWARD[place]}</small>` : T('הפעם בלי פרס – שפרו את הסטייל ונסו עם הרכב הבא', 'No prize this time – boost the style and try with the next car') + ` · ⭐+${rep}`}</div>`;
+    if (place === 1) { FX.burst(V3(0, 2.2, 0), 180, CONFETTI, 6, .09, 2.2, 5); E.grade.uniforms.uFlash.value = .3; cash(); A.voice && A.voice('yay', 1.2); bidders.forEach(P => P.setMood('happy')); } else if (place <= 3) { FX.burst(V3(0, 2, 0), 80, CONFETTI, 4, .08, 1.6, 4); cash(); }
+    A.loopOff('crowd'); A.noise(1.4, 'bandpass', 1200, .5, .1, .05); $('jBack').hidden = false; } }
+
 /* ---------- auction ---------- */
-function startAuction() { const car = S.car; const r = evaluate(car, car.p); const col = reqMatch(car, car.p); const final = r.exp * (col ? 1.35 : 1) * rnd(.93, 1.1);
+function startAuction() { const car = S.car; const r = evaluate(car, car.p); const col = reqMatch(car, car.p); const final = r.exp * (col ? 1.35 : 1) * (AWARD[car.award || 0] || 1) * rnd(.93, 1.1);
   state = 'auction'; hideAll(); $('aucUI').hidden = $('hypeUI').hidden = false; $('hypeBtn').textContent = '📣 ' + T('הלהיבו את הקהל!', 'Hype the crowd!'); $('hypeI').style.width = '0%';
   setSet('auction'); showCar(car, car.p); layoutView();
   const nb = clamp(Math.round(2 + r.style / 25), 3, 6); const L = Math.min(innerWidth / innerHeight, 1.8);
@@ -473,11 +713,11 @@ function aucTick(dt) { const a = auc; a.t += dt; const target = a.final * (1 + a
 let lastRes = null;
 function sold(price) { const car = S.car, M = MODELS[car.m]; const profit = price - car.paid - car.inv; const L0 = level();
   const gain = Math.round(10 + clamp(profit / M.price * 100, -5, 60)) + (auc.col ? 15 : 0); S.money += price; S.rep += Math.max(3, gain); S.sales++; S.total += profit; S.best = Math.max(S.best, profit);
-  lastRes = { price, paid: car.paid, inv: car.inv, profit, gain: Math.max(3, gain), L0, L1: level(), col: auc.col, style: auc.style, m: car.m };
+  lastRes = { price, paid: car.paid, inv: car.inv, profit, gain: Math.max(3, gain), L0, L1: level(), col: auc.col, style: auc.style, m: car.m, award: car.award || 0 };
   S.car = null; S.lot = null; genLot(); S.save(); updHud(); }
 function showResult() { const r = lastRes; const M = MODELS[r.m]; $('rT').textContent = r.profit >= 0 ? (r.profit > M.price * .25 ? T('עסקת ענק! 🤑', 'Huge flip! 🤑') : T('נמכר ברווח! 💰', 'Sold for profit! 💰')) : T('הפסד הפעם 😬', 'A loss this time 😬');
   $('rRes').innerHTML = `<span>${T('נמכר ב־', 'Sold for')}</span><b>${fmt(r.price)}</b><span>${T('מחיר קנייה', 'Bought for')}</span><b>-${fmt(r.paid)}</b><span>${T('שיפורים ותיקונים', 'Parts & repairs')}</span><b>-${fmt(r.inv)}</b>` +
-    (r.col ? `<span>🎩 ${T('בונוס אספן', 'Collector bonus')}</span><b>×1.35</b>` : '') + `<span class="tot">${T('רווח', 'Profit')}</span><b class="tot ${r.profit >= 0 ? 'up' : 'dn'}" style="color:${r.profit >= 0 ? '#14a84a' : '#e0302a'}">${r.profit >= 0 ? '+' : ''}${fmt(r.profit)}</b><span>⭐ ${T('מוניטין', 'Reputation')}</span><b>+${r.gain}</b>`;
+    (r.col ? `<span>🎩 ${T('בונוס אספן', 'Collector bonus')}</span><b>×1.35</b>` : '') + (r.award ? `<span>🏆 ${T('פרס תערוכה', 'Show award')}</span><b>×${AWARD[r.award]}</b>` : '') + `<span class="tot">${T('רווח', 'Profit')}</span><b class="tot ${r.profit >= 0 ? 'up' : 'dn'}" style="color:${r.profit >= 0 ? '#14a84a' : '#e0302a'}">${r.profit >= 0 ? '+' : ''}${fmt(r.profit)}</b><span>⭐ ${T('מוניטין', 'Reputation')}</span><b>+${r.gain}</b>`;
   let u = ''; if (r.L1 > r.L0) { const items = []; for (let l = r.L0 + 1; l <= r.L1; l++) { MODELS.filter(m => m.lvl === l).forEach(m => items.push('🚗 ' + m.br + ' ' + m.n)); for (const k in OPT) OPT[k].filter(x => x.lvl === l && k !== 'col' && k !== 'sc').forEach(x => items.push(x.n)); }
     u = `<div class="unl">🎉 ${T('עליתם לרמה ', 'Level up! Level ')}${r.L1}${items.length ? '<br>' + T('נפתח: ', 'Unlocked: ') + items.join(' · ') : ''}</div>`; A.voice('yay', 1.2); }
   $('rUnl').innerHTML = u + (Math.floor(S.sales / 2) !== Math.floor((S.sales - 1) / 2) ? `<div class="unl" style="background:#eef2ff;color:#2a3a8a">📈 ${T('טרנד חדש בשוק: ', 'New market trend: ')}${trend().hot.map(t => TAGN[t]).join(', ')}</div>` : '');
@@ -486,11 +726,11 @@ $('rGo').onclick = () => { $('resSheet').hidden = true; auc = null; bidders.forE
 function checkBank() { if (!S.car && S.lot && S.money < Math.min(...S.lot.map(l => l.price)) && S.money < 5000) { S.money += 6000; S.save(); updHud(); setTimeout(() => toast(T('הבנק נתן לכם מענק של $6,000 כדי להמשיך! 🏦', 'The bank gave you a $6,000 grant to keep going! 🏦'), 4500), 600); } }
 
 /* ---------- title / misc ---------- */
-function hideAll() { for (const id of ['title', 'hud', 'lotDock', 'panel', 'estWrap', 'sellBtn', 'side', 'aucUI', 'hypeUI', 'resSheet', 'confSheet', 'helpSheet']) $(id).hidden = true; }
-function showTitle() { state = 'title'; hideAll(); A.allOff(); $('title').hidden = false; setSet('garage'); const c = S.car || lotCar(0); showCar(c, S.car ? S.car.p : c.p); cam.pitch = .15; layoutView();
+function hideAll() { for (const id of ['title', 'hud', 'lotDock', 'panel', 'estWrap', 'sellBtn', 'side', 'aucUI', 'hypeUI', 'resSheet', 'confSheet', 'helpSheet', 'rdock', 'showUI']) $(id).hidden = true; }
+function showTitle() { state = 'title'; hideAll(); buildProGarage(); A.allOff(); $('title').hidden = false; setSet('garage'); const c = S.car || lotCar(0); showCar(c, S.car ? S.car.p : c.p); cam.pitch = .15; layoutView();
   $('tMoney').textContent = fmt(S.money); $('tLvl').textContent = level(); $('tSales').textContent = S.sales; $('playBtn').textContent = S.car ? T('המשיכו לשפץ ▶', 'Continue ▶') : S.sales ? T('למגרש ▶', 'To the lot ▶') : T('התחילו ▶', 'Start ▶'); }
 $('playBtn').onclick = () => { A.ac(); if (S.car) goGarage(); else { checkBank(); showLot(); } };
-$('menuBtn').onclick = () => { if (state === 'garage' && pending().length) { pv = Object.assign({}, S.car.p); } showTitle(); };
+$('menuBtn').onclick = () => { if (state === 'garage' && pending().length) { pv = Object.assign({}, S.car.p); } if (state === 'repair') S.save(); showTitle(); };
 const HELP = [T('קונים מכונית משומשת במגרש. מכונית במצב גרוע זולה יותר – אבל צריך לתקן אותה.', 'Buy a used car on the lot. Worn cars are cheaper – but need repairs.'),
   T('במוסך מנסים צבעים וחלקים בחינם. רק כשלוחצים "התקנה" משלמים.', 'In the garage, preview paint and parts for free. You only pay when you press "Install".'),
   T('השווי נקבע לפי החלקים, המצב והסטייל. חלקים מאותו סגנון (מרוץ, רחוב, יוקרה) מעלים את הסטייל. יותר מדי תוספות צעקניות – מורידות!', 'Value depends on parts, condition and style. Parts of one theme (racing, street, luxury) boost style. Too many loud add-ons lower it!'),
@@ -508,10 +748,11 @@ $('tl1').textContent = T('כסף', 'Money'); $('tl2').textContent = T('רמה', 
 let last = performance.now(), tt = 0;
 function frame(now) { requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000) * (window.__fast || 1); last = now; tt += dt; A.tick();
   if (drive && carRoot) { drive.t += dt; const k = ease(drive.t / 1.9); const x = lerp(drive.from, 0, k); const dx = x - carRoot.root.position.x; carRoot.root.position.x = x; carRoot.spins.forEach(w => w.g.rotation.z -= w.s * dx / w.R); if (drive.t > 1.9) { drive = null; A.loopOff('eng'); A.tone(70, .3, 'sawtooth', .05, 0, 40); } }
-  if (cam.goal != null && state === 'garage') { let d = cam.goal - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 3); if (Math.abs(d) < .02) cam.goal = null; }
-  updCam(dt); if (setName !== 'auction') occlude(); if (state === 'auction' && auc) aucTick(dt);
+  if (cam.goal != null && (state === 'garage' || state === 'repair')) { let d = cam.goal - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 3); if (Math.abs(d) < .02) cam.goal = null; }
+  if (rSaveT > 0 && (rSaveT -= dt) <= 0) S.save(); for (const m of rMarks) { m.userData.ph += dt * 4; m.material.opacity = .55 + Math.sin(m.userData.ph) * .45; m.material.rotation += dt; }
+  updCam(dt); if (setName !== 'auction') occlude(); if (state === 'auction' && auc) aucTick(dt); if (state === 'show') showTick(dt);
   for (const P of bidders) if (P.g.visible && setName === 'auction') { P.update(tt, dt); P.raise = Math.max(0, P.raise - dt * .8); P.arms[1].rotation.x = lerp(P.arms[1].rotation.x, -P.raise * 2.9, dt * 10); if (P.mood !== 'happy') P.g.position.y = lerp(P.g.position.y, 0, dt * 8); }
   if (setName === 'auction') curtain.material.sheenRoughness = .4;
   FX.update(dt, 0); E.grade.uniforms.uFlash.value *= Math.pow(.02, dt); E.render(); }
 setTimeout(() => { if (!S.lot) genLot(); E.resize(); showTitle(); updHud(); $('loading').hidden = true; requestAnimationFrame(frame); window.__flipOK = true; }, 20);
-window.__g = { get S() { return S; }, get state() { return state; }, showLot, goGarage, buy: i => { S.li = i; $('buyBtn').onclick(); }, pick(k, v) { pv[k] = v; showCar(S.car, pv); renderPanel(); updEst(); }, install: () => $('instYes').onclick(), sell: startAuction, evaluate, get pv() { return pv; }, get auc() { return auc; }, cam, MODELS, setCar(m) { S.car = { m, cond: 1, seed: 5, paid: MODELS[m].price * .8, inv: 0, bias: 0, stock: { fin: 'solid', col: 0 }, p: Object.assign({}, DEF) }; goGarage(); } };
+window.__g = { get S() { return S; }, get cr() { return carRoot; }, startShow, get show() { return show; }, camera, useTool, goRepair, setTool(id) { tool = TOOLS.find(t => t.id === id); renderRepair(); }, scr(p) { const v = carRoot.root.localToWorld(V3(...p)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, get state() { return state; }, showLot, goGarage, buy: i => { S.li = i; $('buyBtn').onclick(); }, pick(k, v) { pv[k] = v; showCar(S.car, pv); renderPanel(); updEst(); }, install: () => $('instYes').onclick(), sell: startAuction, evaluate, get pv() { return pv; }, get auc() { return auc; }, cam, MODELS, setCar(m) { S.car = { m, cond: 1, seed: 5, paid: MODELS[m].price * .8, inv: 0, bias: 0, stock: { fin: 'solid', col: 0 }, p: Object.assign({}, DEF) }; goGarage(); } };
