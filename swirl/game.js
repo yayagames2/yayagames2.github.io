@@ -423,7 +423,7 @@ const tops = {
 };
 /* ================= kid ================= */
 let kid = null, kidD = null; const KIDPOS = V3(2.05, 0, 1.12);
-const GUESTS = [{ f: 'zori', n: T('זורי', 'Zori'), p: 1.3 }, { f: 'luna', n: T('לונה', 'Luna'), p: 1.45 }, { f: 'kai', n: T('קאי', 'Kai'), p: 1.15 }, { f: 'rio', n: T('ריו', 'Rio'), p: 1.2 }, { f: 'remy', n: T('רמי', 'Remy'), p: 1.0 }];
+const GUESTS = [{ f: 'zori', n: T('זורי', 'Zori'), p: 1.3 }, { f: 'luna', n: T('לונה', 'Luna'), p: 1.45 }, { f: 'kai', n: T('קאי', 'Kai'), p: 1.15 }, { f: 'rio', n: T('ריו', 'Rio'), p: 1.2 }, { f: 'remy', n: T('רמי', 'Remy'), p: 1.0 }, { f: 'leo', n: T('ליאו', 'Leo'), p: 1.25 }, { f: 'max', n: T('מקס', 'Max'), p: 1.1 }, { f: 'zoe', n: T('זואי', 'Zoe'), p: 1.35 }];
 const GSRC = {};
 function preloadGuest() { const left = GUESTS.filter(g => GSRC[g.f] === undefined); if (!left.length) return; const g = pick(left); GSRC[g.f] = null; loadMix('lib/chars/' + g.f + '.glb').then(src => { if (src) GSRC[g.f] = src; else delete GSRC[g.f]; }); }
 const readyGuests = () => GUESTS.filter(g => GSRC[g.f] && g !== kidD);

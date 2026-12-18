@@ -5,7 +5,7 @@ import { makeMusic2 } from '../lib/music2.js';
 import { SPLASH as SPLASH_TH } from '../lib/music-themes.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
-import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
+import { loadClips, clipLayer, clipU, CLIPS } from '../lib/mixclips.js';
 loadClips(); loadClips('lib/anim/zori.json');
 
 const TAU = Math.PI * 2, TOPY = 1.0, G = 24, JV = 8.6, SPD = 6.6;
@@ -404,7 +404,7 @@ function buildCrowd(par, z0, L) {
 
 
 /* ================= racers ================= */
-const CHARS = [{ id: 'remy', n: 'Remy' }, { id: 'luna', n: 'Luna' }, { id: 'kai', n: 'Kai' }, { id: 'nia', n: 'Nia' }, { id: 'aj', n: 'AJ' }, { id: 'rio', n: 'Rio' }, { id: 'ty', n: 'Ty' }, { id: 'zori', n: 'Zori' }];
+const CHARS = [{ id: 'remy', n: 'Remy' }, { id: 'luna', n: 'Luna' }, { id: 'kai', n: 'Kai' }, { id: 'nia', n: 'Nia' }, { id: 'aj', n: 'AJ' }, { id: 'rio', n: 'Rio' }, { id: 'ty', n: 'Ty' }, { id: 'zori', n: 'Zori' }, { id: 'leo', n: 'Leo' }, { id: 'max', n: 'Max' }, { id: 'zoe', n: 'Zoe' }];
 const RCOL = ['#ffd24a', '#ff4a6a', '#3ac8ff', '#7ae07a', '#b45aff', '#ff8a1a', '#ffffff', '#5ae0c8'];
 const MSRC = {}; const mixReady = id => MSRC[id] || (MSRC[id] = loadMix('lib/chars/' + id + '.glb'));
 let RACERS = [], ME = null;
@@ -419,12 +419,13 @@ function makeRacer(ci, isMe, slot) { const ch = CHARS[ci]; const r = { ci, me: i
   else { const ar = new THREE.Mesh(new THREE.ConeGeometry(.16, .3, 4), new THREE.MeshBasicMaterial({ color: '#ffd24a' })); ar.rotation.x = Math.PI; ar.position.y = 2.25; r.root.add(ar); r.arrow = ar; }
   mixReady(ch.id).then(src => { if (!src || !RACERS.includes(r)) return; r.rig = new MixRig(src, 1.62); r.rig.pre = m => animPre(r, m); r.body.add(r.rig.holder); r.ph.visible = false; });
   return r; }
-function setSt(r, st) { if (r.st !== st) { r.st = st; r.stT = 0; } }
+const rp = a => a[Math.floor(Math.random() * a.length)];
+function setSt(r, st) { if (r.st !== st) { r.st = st; r.stT = 0; if (st === 'getup') r.gk = Math.random() < .4 && CLIPS.kip ? 'kip' : 'getup'; } }
 function setAnim(r, id) { const a = r.an; if (a.cur === id) return; a.prev = a.cur; a.tp = a.t; a.cur = id; a.t = 0; a.x = 0; }
-const CLIPMAP = { run: 'run', jump: 'jump', air: 'fallidle', fall: 'fallidle', swim: 'swim', getup: 'getup', cheer: 'cheer', dance: 'dance1', dance2: 'dance2', land: 'land', idle: 'land', hit: 'hit' };
-function sampleU(id, t, r) { const c = CLIPMAP[id] || id; if (id === 'idle') return .999; if (id === 'jump') return clamp(.38 + (r.v.y < 0 ? .25 : 0) + t * .2, 0, .75); if (id === 'getup' || id === 'land' || id === 'hit') return clipU(c, t, false); return clipU(c, t * (id === 'run' ? clamp(Math.hypot(r.v.x, r.v.z) / 5.2, .6, 1.5) : 1)); }
+const CLIPMAP = { run: 'run', jump: 'jump', air: 'fallidle', fall: 'fallidle', swim: 'swim', getup: 'getup', cheer: 'cheer', dance: 'dance1', dance2: 'dance2', land: 'land', idle: 'land', hit: 'hit', hiphop: 'hiphop', rumba: 'rumba', brk: 'brk', cart: 'cart', kip: 'kip' };
+function sampleU(id, t, r) { const c = CLIPMAP[id] || id; if (id === 'idle') return .999; if (id === 'jump') return clamp(.38 + (r.v.y < 0 ? .25 : 0) + t * .2, 0, .75); if (id === 'kip') return clipU(c, t * 3.2, false); if (id === 'getup' || id === 'land' || id === 'hit') return clipU(c, t, false); return clipU(c, t * (id === 'run' ? clamp(Math.hypot(r.v.x, r.v.z) / 5.2, .6, 1.5) : 1)); }
 function animPre(r, m) { const a = r.an; if (a.prev && a.x < 1) clipLayer(m, CLIPMAP[a.prev] || a.prev, sampleU(a.prev, a.tp, r), 1, LYING[a.prev] ? { hips: 1 } : {}); clipLayer(m, CLIPMAP[a.cur] || a.cur, sampleU(a.cur, a.t, r), a.prev && a.x < 1 ? a.x : 1, LYING[a.cur] ? { hips: 1 } : {}); }
-const LYING = { fall: 0, swim: 1, getup: 1 };
+const LYING = { fall: 0, swim: 1, getup: 1, kip: 1, brk: 1, cart: 1, hiphop: 1, rumba: 1, cheer: 1, dance: 1, dance2: 1 };
 
 /* ================= physics ================= */
 const _v = V3(), _w = V3();
@@ -566,7 +567,7 @@ function startRace(mode, li) { if (mode === 'level') { try { var _P = parent !==
 function syncHearts() { if (MODE === 'endless') $('fallN').textContent = '❤️'.repeat(Math.max(0, hearts)) + '🤍'.repeat(Math.max(0, 3 - hearts)); }
 function buildProg() { const p = $('prog'); p.querySelectorAll('i').forEach(e => e.remove()); for (const r of RACERS) { const d = document.createElement('i'); d.style.background = r.col; if (r.me) d.className = 'me'; p.appendChild(d); r.dot = d; } }
 function cpReached(i) { const cp = CPS[i]; if (cp && cp.flags) cp.flags.forEach(f => f.material.color.set('#ffd24a')); if (i > 0) { SFX.beep(880); A.tone(1320, .12, 'triangle', .07, .08); toast('🚩 ' + T('נקודת בדיקה!', 'Checkpoint!'), 1000); } if (MODE === 'endless') { endlessD = ME.prog; } }
-function finishRacer(r) { r.done = true; r.finT = raceT; r.place = ++finOrder; setAnim(r, 'cheer'); if (r.me) { CROWD_H.value = 2.2; SFX.win(); SFX.crowd(1.2, 2.4); for (let i = 0; i < 120; i++) FX.emit(V3(rnd(-5, 5), TOPY + rnd(3, 6), r.p.z + rnd(-1, 1)), V3(rnd(-3, 3), rnd(2, 7), rnd(-3, 3)), pick(CONFETTI), .14, rnd(1.6, 2.6), 6); setTimeout(endRace, 1800); } }
+function finishRacer(r) { r.done = true; r.finT = raceT; r.place = ++finOrder; r.celeb = CLIPS.hiphop ? (r.place === 1 ? rp(['cheer', 'cart', 'brk', 'hiphop']) : rp(['dance', 'dance2', 'hiphop', 'rumba', 'cheer'])) : null; setAnim(r, r.celeb || 'cheer'); if (r.me) { CROWD_H.value = 2.2; SFX.win(); SFX.crowd(1.2, 2.4); for (let i = 0; i < 120; i++) FX.emit(V3(rnd(-5, 5), TOPY + rnd(3, 6), r.p.z + rnd(-1, 1)), V3(rnd(-3, 3), rnd(2, 7), rnd(-3, 3)), pick(CONFETTI), .14, rnd(1.6, 2.6), 6); setTimeout(endRace, 1800); } }
 function endRace() { if (state !== 'race') return; state = 'end'; MUS.stop(); MUS.muffle(false); const r = ME; const place = r.place || placeOf(r);
   $('hud').hidden = true; $('joy').hidden = true; $('btns').hidden = true; $('prog').hidden = true;
   const es = $('endSheet'); es.hidden = false;
@@ -580,7 +581,7 @@ const EN = () => T('he', 'en') === 'en'; const ordSuf = n => ['th', 'st', 'nd', 
 function placeOf(r) { if (r.done) return r.place; let p = finOrder + 1; for (const o of RACERS) if (o !== r && !o.done && o.prog > r.prog) p++; return p; }
 function pause() { if (state !== 'race') return; state = 'pause'; $('pauseSheet').hidden = false; $('pT').textContent = T('הפסקה', 'Paused'); }
 function showTitle() { state = 'title'; setEnv('day'); clearCourse(); buildCourse([['balls', { n: 3 }], ['sweeper', { sp: .8 }]]); buildScenery(COURSE.len); ME = makeRacer(S.char % CHARS.length, true, 0); RACERS.push(ME); ME.p.set(0, TOPY, -5); ME.face = 0; setAnim(ME, 'dance');
-  for (let k = 0; k < 2; k++) { const r = makeRacer((S.char + 1 + k * 3) % CHARS.length, false, k + 1); r.p.set(k ? 2.6 : -2.6, TOPY, -6.2); r.face = 0; setAnim(r, k ? 'cheer' : 'dance2'); r.tag.visible = false; RACERS.push(r); }
+  for (let k = 0; k < 2; k++) { const r = makeRacer((S.char + 1 + k * 3) % CHARS.length, false, k + 1); r.p.set(k ? 2.6 : -2.6, TOPY, -6.2); r.face = 0; setAnim(r, CLIPS.hiphop ? rp(k ? ['cheer', 'rumba', 'brk'] : ['dance2', 'hiphop', 'cart']) : (k ? 'cheer' : 'dance2')); r.tag.visible = false; RACERS.push(r); }
   $('title').hidden = false; $('hud').hidden = true; $('joy').hidden = true; $('btns').hidden = true; $('prog').hidden = true; $('endSheet').hidden = true; $('pauseSheet').hidden = true; $('lvSheet').hidden = true; renderTitle(); MUS.muffle(false); MUS.play('title', 1); }
 function renderTitle() { $('tSub').textContent = T('מסלול מכשולים מתנפח מעל הבריכה – אל תיפלו למים!', 'An inflatable obstacle race over the pool – don\'t fall in!');
   $('chN').textContent = CHARS[S.char % CHARS.length].n; const tot = Object.values(S.stars).reduce((a, b) => a + b, 0);
@@ -624,7 +625,7 @@ function stepRace(dt) {
 }
 function animRacers(dt) { for (const r of RACERS) { const a = r.an; a.t += dt; a.tp += dt; a.x = Math.min(1, a.x + dt / .16);
     if (state === 'race' || state === 'end' || state === 'count' || state === 'intro') { const hs = Math.hypot(r.v.x, r.v.z);
-      const id = r.done ? (r.place === 1 ? 'cheer' : 'dance') : r.st === 'swim' ? 'swim' : r.st === 'flung' ? 'fall' : r.st === 'getup' ? 'getup' : r.st === 'belly' ? 'fall' : r.st === 'dive' ? 'jump' : !r.onG ? (r.v.y > 0 ? 'jump' : 'air') : hs > .8 ? 'run' : 'idle'; if (state !== 'title') setAnim(r, id); }
+      const id = r.done ? (r.celeb || (r.place === 1 ? 'cheer' : 'dance')) : r.st === 'swim' ? 'swim' : r.st === 'flung' ? 'fall' : r.st === 'getup' ? (r.gk || 'getup') : r.st === 'belly' ? 'fall' : r.st === 'dive' ? 'jump' : !r.onG ? (r.v.y > 0 ? 'jump' : 'air') : hs > .8 ? 'run' : 'idle'; if (state !== 'title') setAnim(r, id); }
     r.root.position.copy(r.p); r.root.rotation.y = r.face;
     const flip = r.st === 'flung' ? r.stT * r.spin : 0; r.body.rotation.set(r.st === 'dive' || r.st === 'belly' ? 1.25 : (r.st === 'flung' ? flip * .5 : 0), 0, r.st === 'flung' ? flip : 0); r.body.position.y = r.st === 'swim' ? -.95 : r.st === 'dive' || r.st === 'belly' ? .35 : 0;
     if (r.rig) r.rig.apply();

@@ -221,7 +221,8 @@ function attachMix(f, spec, look) { if (!mixOn || !spec) return; f.mixTok = (f.m
 const MXB = P => [['Hips', P.body], ['Spine', P.body], ['Spine1', P.body], ['Spine2', P.body], ['Neck', P.body], ['Head', P.head], ['RightArm', P.arms[0]], ['RightForeArm', P.elbows[0]], ['RightHand', P.elbows[0]], ['LeftArm', P.arms[1]], ['LeftForeArm', P.elbows[1]], ['LeftHand', P.elbows[1]], ['RightUpLeg', P.legs[0]], ['RightLeg', P.knees[0]], ['RightFoot', P.knees[0]], ['LeftUpLeg', P.legs[1]], ['LeftLeg', P.knees[1]], ['LeftFoot', P.knees[1]]];
 // action clips: [clip, start frame, impact frame, end frame]
 const ACL = { p1: ['jab', 4, 15, 30], p3: ['jab', 4, 15, 30], p2: ['cross', 18, 34, 50], p4: ['hook', 16, 33, 52], upper: ['upper', 2, 14, 32], kick: ['mma', 4, 20, 40], hik: ['mma', 4, 20, 40], spin: ['round', 10, 32, 58], eatk: ['hook', 8, 33, 55], eatk2: ['cross', 18, 34, 50], roll: ['dodge', 2, 16, 32], getup: ['getup', 14, 50, 81] };
-const HURT = [['hhit', 0, 8, 26], ['shit', 0, 6, 22], ['react', 0, 10, 32]];
+const HURT = [['hhit', 0, 8, 26], ['shit', 0, 6, 22], ['react', 0, 10, 32], ['hhit2', 0, 10, 28], ['body', 0, 10, 24]];
+const ALT = { p1: [['ljab', 3, 11, 22]], p3: [['ljab', 3, 11, 22]], p2: [['elbow', 8, 24, 38]], p4: [['hook2', 5, 25, 45]], kick: [['kick2', 18, 34, 48]], hik: [['kick2', 18, 34, 48]], spin: [['hurri', 4, 26, 50]], getup: [['kip', 4, 32, 60]] };
 const _mq = new THREE.Quaternion(), _hz = V3();
 function clipFrame(f, a) { const c = CLIPS[a[0]]; if (!c) return 0; let fr; const t = f.t, d = Math.max(.05, f.dur || .3), h = f.hitAt;
   if (h != null && h > 0 && h < d) fr = t < h ? a[1] + (a[2] - a[1]) * t / h : a[2] + (a[3] - a[2]) * Math.min(1, (t - h) / (d - h)); else fr = a[1] + (a[3] - a[1]) * Math.min(1, t / d); return Math.min(1, fr / (c.n - 1)); }
@@ -229,11 +230,11 @@ function driveMix(f, dt, t) { const M = f.M; if (!M) return; const P = f.P, st =
   for (const [b, j] of MXB(P)) { if (!M.B[b]) continue; if (j === P.body) M.set(b, M.restW[b]); else M.from(b, j, _mq); } M.hips(_hz.set(0, 0, 0));
   const walking = Math.hypot(f.vx, f.vz) > .4 && f.y < .01, held = !!f.hold, air = f.y > .05;
   // base loop
-  let base = null, bw = 0, bOpt = {}; if (st === 'win') { base = 'victory'; bw = 1; } else if (st === 'idle' && !air) { const taunt = f.team === 1 && hero && (hero.st === 'down' || hero.dead) && !walking; base = taunt ? 'taunt' : 'idle'; bw = walking ? .55 : 1; if (walking) bOpt.only = UPB; else if (f.guardT > 0) { base = 'block'; } }
+  let base = null, bw = 0, bOpt = {}; if (st === 'win') { base = 'victory'; bw = 1; } else if (st === 'idle' && !air) { const taunt = f.team === 1 && hero && (hero.st === 'down' || hero.dead) && !walking; base = taunt ? 'taunt' : 'idle'; bw = walking ? .55 : 1; if (walking) bOpt.only = UPB; else if (f.guardT > 0) { base = f.blkK || (f.blkK = Math.random() < .5 || !CLIPS.lblock ? 'block' : 'lblock'); } }
   f.idleW = lerp(f.idleW, bw, Math.min(1, dt * 10)); if (base) f.base = base; f.lp += dt;
-  if (f.base && f.idleW > .01) { const c = CLIPS[f.base]; if (c) { const u = f.base === 'block' ? .25 : ((f.lp / c.len) % 1); const o = { hips: !walking, only: bOpt.only }; if (held && o.only !== UPB) o.only = f.hold.weapon ? NOARM : NOARM2; else if (held) o.only = SPN; clipLayer(M, f.base, u, f.idleW, o); } }
+  if (f.base && f.idleW > .01) { const c = CLIPS[f.base]; if (c) { const u = f.base === 'block' ? .25 : f.base === 'lblock' ? .3 : ((f.lp / c.len) % 1); const o = { hips: !walking, only: bOpt.only }; if (held && o.only !== UPB) o.only = f.hold.weapon ? NOARM : NOARM2; else if (held) o.only = SPN; clipLayer(M, f.base, u, f.idleW, o); } }
   // action slot
-  let a = ACL[st]; if (st === 'hurt') { if (!f.hurtA || f.hurtT !== f.hurtN) { f.hurtA = HURT[Math.floor(Math.random() * HURT.length)]; f.hurtN = f.hurtT; } a = f.hurtA; }
+  let a = ACL[st]; if (ALT[st]) { if (f.altSt !== st || f.t < (f.altT0 || 0)) { f.altSt = st; f.altA = Math.random() < .45 || !CLIPS[ALT[st][0][0]] ? ACL[st] : ALT[st][Math.floor(Math.random() * ALT[st].length)]; } f.altT0 = f.t; a = f.altA; } else f.altSt = null; if (st === 'hurt') { if (!f.hurtA || f.hurtT !== f.hurtN) { f.hurtA = HURT[Math.floor(Math.random() * HURT.length)]; f.hurtN = f.hurtT; } a = f.hurtA; }
   if (held && a && st !== 'hurt' && st !== 'getup' && st !== 'roll') a = null;
   const ac = f.ac; if (a) { let u; if (st === 'hurt') { const d = Math.max(.2, f.stun0 || .35), k = Math.min(1, f.t / d); u = (a[1] + (a[3] - a[1]) * k) / (CLIPS[a[0]] ? CLIPS[a[0]].n - 1 : 1); } else u = clipFrame(f, a);
     if (ac.id !== a[0] || ac.st !== st) { if (ac.w > .05) Object.assign(f.ap, { id: ac.id, u: ac.u, w: ac.w }); ac.id = a[0]; ac.st = st; ac.w = st === 'hurt' ? .5 : .15; } ac.u = u; ac.w = Math.min(1, ac.w + dt * 14); }

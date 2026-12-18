@@ -14,7 +14,7 @@ function dashPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, n
     return; }
   if (state === 'run' && !pl.dead) { DCL.rt = (DCL.rt || 0) + dt * (.9 + (pl.sp || 12) / 30); const onG = !pl.air && pl.y < .05 && !(pl.slide > 0); DCL.rw = (DCL.rw || 0) + ((onG ? 1 : 0) - (DCL.rw || 0)) * Math.min(1, dt * 10);
     if (DCL.rw > .01) clipLayer(m, 'run', clipU('run', DCL.rt), DCL.rw * .9); if (pl.air && pl.vy > 0) clipLayer(m, 'jump', .55, .6); return; }
-  let id = null; if (state === 'title') id = ['dance1', 'dance2', 'dance3'][DCL.d % 3]; else if (state === 'over') id = 'fall';
+  let id = null; if (state === 'title') id = ['dance1', 'hiphop', 'dance2', 'rumba', 'dance3'][DCL.d % 5]; else if (state === 'over') id = 'fall';
   if (id !== DCL.id && id) { DCL.t = 0; } if (id) DCL.id = id; DCL.t += dt; if (state === 'title' && DCL.t > 9) { DCL.d++; } DCL.w += ((id ? 1 : 0) - DCL.w) * Math.min(1, dt * 5);
   if (DCL.id && DCL.w > .01) clipLayer(m, DCL.id, DCL.id === 'fall' ? Math.min(.35, clipU('fall', DCL.t, false)) : clipU(DCL.id, DCL.t), DCL.w, DCL.id === 'fall' ? { hips: 1 } : {}); }
 

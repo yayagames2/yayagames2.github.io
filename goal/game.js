@@ -108,6 +108,7 @@ function driveG(p, dt) { const M = p.M; if (!M) return; const m = p.m; m.body.ge
   else if (p.charge >= 0) { id = 'pen'; u = fr('pen', 13 + 5 * p.charge); }
   const ac = p.ac; if (id) { if (ac.id !== id) { ac.id = id; ac.w = Math.max(.2, ac.w * .5); } ac.u = u; ac.w = Math.min(1, ac.w + dt * 14); } else ac.w = Math.max(0, ac.w - dt * 8);
   const gIdle = p.gk && sp < .6 && !(ac.id && ac.w > .5) ? 1 : 0; p.gi = lerp(p.gi, gIdle, Math.min(1, dt * 8)); if (p.gi > .02) clipLayer(M, 'gkidle', (p.lp / (CLIPS.gkidle ? CLIPS.gkidle.len : 4)) % 1, p.gi, { hips: true });
+  const lat = Math.abs(p.vel.x * Math.cos(p.face) - p.vel.z * Math.sin(p.face)); const gSide = p.gk && sp >= .6 && sp < 4.2 && lat > sp * .6 && !(ac.id && ac.w > .5) && CLIPS.gkside ? 1 : 0; p.gsd = lerp(p.gsd || 0, gSide, Math.min(1, dt * 8)); if (p.gsd > .02) { p.sl = (p.sl || 0) + dt * clamp(sp / 2.2, .7, 1.6); clipLayer(M, 'gkside', (p.sl / CLIPS.gkside.len) % 1, p.gsd * .9, { hips: true }); }
   if (ac.id && ac.w > .01) clipLayer(M, ac.id, ac.u, ac.w, { hips: true }); M.apply(); }
 P.forEach((p, i) => attachG(p, GMIX[i])); GK.forEach((k, i) => attachG(k, KMIX[i]));
 const useGK = () => G && G.type === 'keepers';
