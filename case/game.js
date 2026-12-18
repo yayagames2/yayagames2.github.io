@@ -1,8 +1,13 @@
 import { THREE, $, C, V3, clamp, lerp, rnd, T, store, engine, studioEnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, soundButton } from '../lib/kit.js';
+import { loadMix, MixRig } from '../lib/mixchar.js';
+import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
+import { makeMusic2 } from '../lib/music2.js';
+import { CASE as CASE_TH } from '../lib/music-themes.js';
+loadClips();
 
-const S = store('case-save', { coins: 60, album: [], unl: [], ph: 0, pc: 0, made: 0, pity: 0, tut: 0, photoTip: 0 });
+const S = store('case-save', { coins: 60, album: [], unl: [], ph: 0, pc: 0, made: 0, pity: 0, tut: 0, photoTip: 0, cust: 0 });
 if (!Array.isArray(S.album)) S.album = []; if (!S.unl) S.unl = [];
-const A = audio(S);
+const A = audio(S); const MUS = makeMusic2(A, S, CASE_TH); addEventListener('pointerdown', () => { if (!A.music.on && MUS.kind) MUS.play(MUS.kind, 1); });
 const TAU = Math.PI * 2;
 const cnv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -122,6 +127,85 @@ function gemMesh(it, Wc, Hc, z) { const t = it.t; const col = C(t === 'stud' ? '
     : new THREE.MeshPhysicalMaterial({ color: col, roughness: .02, metalness: .15, clearcoat: 1, iridescence: .7, iridescenceIOR: 2.1, emissive: col, emissiveIntensity: .06 });
   const me = new THREE.Mesh(gGeo(t), m); const r = it.s / DW * Wc * .5; me.scale.setScalar(r); const bx = -Wc / 2 + it.x / DW * Wc, by = Hc / 2 - it.y / DH * Hc;
   me.position.set(-bx, by, z); if (t === 'heart' || t === 'star') me.rotation.z = (it.r || 0); gemMats.push(m); return me; }
+
+/* ================= THE PHONE SHOP (title screen) ================= */
+const SHOP = V3(0, 0, -120), CUSTS = [{ n: T('ניה', 'Nia'), f: 'lib/chars/nia.glb', h: 1.62 }];
+const WISHES = [[T('אפשר מגן ורוד עם הרבה לבבות? 💖', 'Can I get a pink case with lots of hearts? 💖'), T('ורוד + לבבות', 'pink + hearts')],
+  [T('אני רוצה נצנצים זהב שינצנצו לי! ✨', 'I want gold glitter that sparkles! ✨'), T('נצנצים זהב', 'gold glitter')],
+  [T('משהו עם קשת בענן ומדבקות חמודות 🌈', 'Something with a rainbow and cute stickers 🌈'), T('קשת + מדבקות', 'rainbow + stickers')],
+  [T('מגן ג׳לי עם פנינים, כמו של כוכבת 🫧', 'A jelly case with pearls, like a pop star 🫧'), T('ג׳לי + פנינים', 'jelly + pearls')],
+  [T('תעצבו לי משהו מטורף שאף אחד לא ראה! 🤩', 'Design me something crazy nobody has seen! 🤩'), T('הפתעה', 'a surprise')],
+  [T('כחול כמו הים, עם דולפינים 🐬', 'Ocean blue, with dolphins 🐬'), T('כחול + ים', 'blue + ocean')],
+  [T('סגול עם כוכבים, שיזהר בחושך 🌙', 'Purple with stars that glows in the dark 🌙'), T('סגול + כוכבים', 'purple + stars')],
+  [T('אפשר לשים עליו תמונה של החתול שלי? 🐱', 'Can you put a photo of my cat on it? 🐱'), T('תמונה + חתול', 'photo + cat')]];
+let shop = null, cust = null, custMx = null, custPhone = null, wish = null, custT = 0, waveT = 3;
+function shopTex(w, h, f) { const c = cnv(w, h), x = c.getContext('2d'); f(x, w, h); const t = ctex(c); t.anisotropy = 8; return t; }
+function buildShop() { const g = new THREE.Group(); g.position.copy(SHOP); scene.add(g); shop = g; const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: C(c), roughness: .7 }, o));
+  const box = (w, h, d, m, x, y, z, par = g) => { const ms = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); ms.position.set(x, y, z); par.add(ms); return ms; };
+  // floor: soft blush planks
+  const fl = shopTex(512, 512, (x, w, h) => { x.fillStyle = '#e6b4a8'; x.fillRect(0, 0, w, h); for (let r = 0; r < 8; r++) for (let k = 0; k < 3; k++) { const ox = (r % 2) * 90 + k * 180 - 40; x.fillStyle = `hsl(${12 + Math.random() * 8},${45 + Math.random() * 10}%,${72 + Math.random() * 6}%)`; x.fillRect(ox, r * 64 + 2, 176, 60); } x.strokeStyle = 'rgba(160,90,80,.25)'; x.lineWidth = 3; for (let r = 0; r <= 8; r++) { x.beginPath(); x.moveTo(0, r * 64); x.lineTo(w, r * 64); x.stroke(); } });
+  fl.wrapS = fl.wrapT = THREE.RepeatWrapping; fl.repeat.set(4, 4); const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), new THREE.MeshStandardMaterial({ map: fl, roughness: .35, metalness: .05 })); floor.rotation.x = -Math.PI / 2; floor.position.z = -1; g.add(floor);
+  // back wall: lilac with a white slat display wall full of cases
+  const wall = shopTex(512, 512, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#b596e8'); gr.addColorStop(1, '#d2bdf5'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+  box(14, 5, .1, new THREE.MeshStandardMaterial({ map: wall, roughness: .9 }), 0, 2.5, -3.3);
+  for (const sx of [-1, 1]) box(.1, 5, 8, std('#c4a8ee', { roughness: .9 }), sx * 5.2, 2.5, .6);
+  const slat = shopTex(256, 512, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(150,120,190,.22)'; for (let y = 0; y < h; y += 32) x.fillRect(0, y, w, 4); });
+  const panels = [[-2.55, 1.9], [2.55, 1.9]]; for (const [px, pw] of panels) { const pm = new THREE.MeshStandardMaterial({ map: slat, roughness: .6 }); box(pw, 2.5, .08, pm, px, 1.95, -3.2); box(pw + .1, .08, .14, std('#ffd6ec'), px, 3.25, -3.18); }
+  // little cases on the slat wall, each with its own design
+  const designs = []; for (let i = 0; i < 9; i++) { const c = cnv(DW / 4, DH / 4), x = c.getContext('2d'); const big = cnv(DW, DH), bx = big.getContext('2d'); drawBase(bx, { t: pick(['solid', 'grad', 'polka', 'stripe', 'check', 'marble', 'tiedye', 'jelly']), c1: pick(PAL.slice(1, 16)), c2: pick(PAL.slice(1, 16)) });
+    bx.font = '160px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; for (let k = 0; k < 3; k++) bx.fillText(pick(PACKS[k % 2].e), rnd(130, 380), rnd(380, 900)); x.drawImage(big, 0, 0, DW / 4, DH / 4); designs.push(new THREE.MeshPhysicalMaterial({ map: ctex(c), roughness: .3, clearcoat: 1 })); }
+  const cg = new THREE.ExtrudeGeometry(rrShape(.16, .32, .03), { depth: .015, bevelEnabled: true, bevelThickness: .004, bevelSize: .004, bevelSegments: 2 }); { const pos = cg.attributes.position, uv = cg.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + .08) / .16, (pos.getY(i) + .16) / .32); }
+  const hook = new THREE.CylinderGeometry(.008, .008, .12, 6); hook.rotateX(Math.PI / 2); const hm = std('#c8c8d4', { metalness: .8, roughness: .3 });
+  for (const [px, pw] of panels) for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) { const x = px - pw / 2 + .18 + k * (pw - .36) / 6, y = 1.08 + r * .78, z = -3.1; const m = new THREE.Mesh(cg, designs[(r * 7 + k + (px > 0 ? 3 : 0)) % designs.length]); m.position.set(x, y - .2, z); m.rotation.z = rnd(-.04, .04); g.add(m); const hk = new THREE.Mesh(hook, hm); hk.position.set(x, y, z - .02); g.add(hk); }
+  // glowing arch behind the customer + neon sign
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(1.15, .045, 10, 48, Math.PI), new THREE.MeshBasicMaterial({ color: C('#ff9ad8').multiplyScalar(2.2) })); arch.position.set(0, 2.0, -3.18); g.add(arch);
+  for (const sx of [-1, 1]) box(.09, 2.0, .09, new THREE.MeshBasicMaterial({ color: C('#ff9ad8').multiplyScalar(2.2) }), sx * 1.15, 1.0, -3.18);
+  const inner = shopTex(256, 256, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h * .7, 10, w / 2, h * .7, w * .7); gr.addColorStop(0, '#f8d0ea'); gr.addColorStop(1, '#d98cc4'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+  const archFill = new THREE.Mesh(new THREE.CircleGeometry(1.12, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ map: inner })); archFill.position.set(0, 2.0, -3.19); g.add(archFill); box(2.24, 2.0, .02, new THREE.MeshBasicMaterial({ map: inner }), 0, 1.0, -3.19);
+  const neon = shopTex(1024, 256, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = 'italic 900 150px "Arial Rounded MT Bold","Arial Black",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ff4ab4'; x.shadowBlur = 30; x.strokeStyle = '#ff8ad0'; x.lineWidth = 14; x.strokeText('Case Craft', w / 2, h / 2 + 8); x.shadowBlur = 0; x.fillStyle = '#fff0fa'; x.fillText('Case Craft', w / 2, h / 2 + 8); });
+  const nm = new THREE.MeshBasicMaterial({ map: neon, transparent: true, depthWrite: false }); nm.color.setScalar(1.8); const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), nm); sign.position.set(0, 3.55, -3.15); g.add(sign);
+  // counter: white marble top, pastel fluted front, LED strip
+  const marble = shopTex(512, 256, (x, w, h) => { x.fillStyle = '#fbf9fc'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(160,150,180,.35)'; for (let k = 0; k < 14; k++) { x.lineWidth = rnd(.6, 2.2); x.beginPath(); let px = rnd(0, w), py = rnd(0, h); x.moveTo(px, py); for (let j = 0; j < 6; j++) { px += rnd(20, 70); py += rnd(-30, 30); x.lineTo(px, py); } x.stroke(); } });
+  const flute = shopTex(512, 256, (x, w, h) => { x.fillStyle = '#ff9fd0'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 22) { const gr = x.createLinearGradient(i, 0, i + 22, 0); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(170,60,120,.22)'); x.fillStyle = gr; x.fillRect(i, 0, 22, h); } });
+  const cz = .95; box(3.4, .9, .6, new THREE.MeshStandardMaterial({ map: flute, roughness: .5 }), 0, .45, cz); box(3.56, .06, .74, new THREE.MeshStandardMaterial({ map: marble, roughness: .45, color: C('#f2ecf6') }), 0, .93, cz);
+  box(3.4, .025, .02, new THREE.MeshBasicMaterial({ color: C('#ffe6f6').multiplyScalar(2.4) }), 0, .87, cz + .305);
+  // on the counter: tablet till, a cup of colored pens, a mini display stand (the demo phone spins on it), boxes
+  const tab = box(.34, .24, .02, std('#22232c', { roughness: .3 }), -.5, 1.08, cz - .05); tab.rotation.x = -.35; box(.3, .2, .005, new THREE.MeshBasicMaterial({ color: C('#b88aff').multiplyScalar(1.1) }), -.5, 1.08, cz - .038).rotation.x = -.35;
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(.06, .05, .13, 20), std('#8a5aff', { roughness: .4 })); cup.position.set(1.25, 1.03, cz); g.add(cup); for (let i = 0; i < 6; i++) { const pn = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .2, 6), std(PAL[2 + i * 2], { roughness: .4 })); pn.position.set(1.25 + rnd(-.03, .03), 1.12, cz + rnd(-.03, .03)); pn.rotation.set(rnd(-.25, .25), 0, rnd(-.25, .25)); g.add(pn); }
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, .06, 32), new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: .1, clearcoat: 1 })); ped.position.set(.27, .99, cz + .05); g.add(ped);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.13, .008, 8, 40), new THREE.MeshBasicMaterial({ color: C('#ff9ad8').multiplyScalar(2) })); ring.rotation.x = Math.PI / 2; ring.position.set(.27, 1.02, cz + .05); g.add(ring);
+  for (const [bx, bc] of [[-.55, '#ffd23a'], [-.72, '#8ad0ff']]) { const b2 = box(.16, .1, .12, std(bc, { roughness: .5 }), bx, 1.01, cz + .1); b2.rotation.y = rnd(-.4, .4); }
+  // side shelves with stacked boxes + plants
+  for (const sx of [-1, 1]) { for (let r = 0; r < 3; r++) { box(1.4, .05, .4, std('#ffffff', { roughness: .5 }), sx * 4.3, .9 + r * .8, -2.9); for (let k = 0; k < 4; k++) box(.24, .32, .26, std(pick(['#ffc8e6', '#c8b8ff', '#b8f0d8', '#fff0a8', '#a8d8ff']), { roughness: .6 }), sx * 4.3 - .5 + k * .33, 1.09 + r * .8, -2.85); } }
+  for (const sx of [-1, 1]) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.22, .17, .4, 20), std('#ffffff', { roughness: .4 })); pot.position.set(sx * 2.0, .2, -2.6); g.add(pot); for (let k = 0; k < 9; k++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), std(pick(['#5ac87a', '#3aa860', '#7ad890']), { roughness: .7 })); lf.scale.set(.7, 1.6, .4); lf.position.set(sx * 2.0 + rnd(-.18, .18), .6 + rnd(0, .5), -2.6 + rnd(-.15, .15)); lf.rotation.set(rnd(-.5, .5), rnd(0, 3), rnd(-.6, .6)); g.add(lf); } }
+  // pendant lamps + lights
+  for (const lx of [-1.6, 0, 1.6]) { box(.01, 1.1, .01, std('#333'), lx, 4.05, .4); const sh = new THREE.Mesh(new THREE.SphereGeometry(.18, 20, 12, 0, TAU, 0, Math.PI / 2), std('#ffffff', { roughness: .3, side: THREE.DoubleSide })); sh.position.set(lx, 3.5, .4); g.add(sh); const bl = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshBasicMaterial({ color: C('#fff2d8').multiplyScalar(3) })); bl.position.set(lx, 3.46, .4); g.add(bl); }
+  const pl = new THREE.PointLight('#ffe8f4', 3, 9, 1.4); pl.position.set(0, 3.2, .8); g.add(pl); const pl2 = new THREE.PointLight('#ffb8e8', 2.5, 6, 1.6); pl2.position.set(0, 1.6, -2.6); g.add(pl2);
+  const sp = new THREE.SpotLight('#ffffff', 5, 10, .55, .6, 1.2); sp.position.set(.4, 3.6, 2.6); sp.target.position.set(0, 1.1, 0); g.add(sp, sp.target); }
+function custPose(m) { const t = custT, dir = (x, y, z) => V3(x, y, z).normalize();
+  m.hips(V3(Math.sin(t * .9) * .012, Math.sin(t * 1.8) * .004, 0));
+  const LA = window.__la || [.2, -.85, .45, -.25, .85, .45]; m.aim('LeftArm', 'LeftForeArm', dir(LA[0], LA[1], LA[2])); { const fd = dir(LA[3], LA[4], LA[5]); m.aim('LeftForeArm', 'LeftHand', fd, new THREE.Quaternion().setFromAxisAngle(fd, window.__tw ?? 1.6)); }
+  m.aim('RightArm', 'RightForeArm', dir(-.16, -1, .06)); m.aim('RightForeArm', 'RightHand', dir(-.08, -.96, .22));
+  waveT -= 1 / 60; const wv = waveT < 0 && waveT > -2.6 ? Math.min(1, -waveT * 3, (2.6 + waveT) * 3) : 0; if (waveT < -2.6) waveT = rnd(6, 9);
+  if (wv > 0) clipLayer(m, 'wave', clipU('wave', -waveT), wv, { rel: 1, only: ['RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'] }); }
+function loadCustomer() { const k = (S.cust || 0) % CUSTS.length, cd = CUSTS[k]; wish = WISHES[(S.cust || 0) % WISHES.length].concat([cd.n]);
+  $('bubble').textContent = wish[0]; $('bubName').textContent = '👧 ' + cd.n;
+  if (cust && cust.k === k) return; loadMix(cd.f).then(src => { if (!src || !shop) return; if (custMx) shop.remove(custMx.holder); const mx = new MixRig(src, cd.h); mx.pre = custPose; mx.holder.position.set(0, 0, 0); shop.add(mx.holder); custMx = mx; cust = { k };
+    if (!custPhone) { custPhone = new THREE.Group(); const pb = new THREE.Mesh(new THREE.BoxGeometry(.075, .155, .012), new THREE.MeshPhysicalMaterial({ color: '#2a2c34', roughness: .3, clearcoat: 1 })); custPhone.add(pb); const pc = new THREE.Mesh(new THREE.BoxGeometry(.081, .161, .008), new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: .5, transparent: true, opacity: .35 })); pc.position.z = -.008; custPhone.add(pc); const sc = new THREE.Mesh(new THREE.PlaneGeometry(.068, .146), new THREE.MeshBasicMaterial({ map: screenTex })); sc.position.z = .0065; custPhone.add(sc); shop.add(custPhone); } }); }
+const _hp = V3(), _hq = new THREE.Quaternion(), _sp = V3();
+const _pm = V3(), _pi = V3(), _pk = V3(), _fx = V3(), _fy = V3(), _fz = V3(), _mt = new THREE.Matrix4();
+function gripPhone() { const B = custMx.B, h = B.LeftHand, m = B.LeftHandMiddle1, ix = B.LeftHandIndex1, pk = B.LeftHandPinky1; if (!h || !m || !ix || !pk) return;
+  h.getWorldPosition(_hp); m.getWorldPosition(_pm); ix.getWorldPosition(_pi); pk.getWorldPosition(_pk);
+  const G = window.__grip || [.045, .014, 0, -1];   // along fingers, out of the palm, across, flip (phone stands along the fingers, its back in the palm)
+  _fx.subVectors(_pm, _hp).normalize(); _fy.subVectors(_pi, _pk); _fy.addScaledVector(_fx, -_fy.dot(_fx)).normalize(); _fz.crossVectors(_fx, _fy).normalize();
+  if (G[3] < 0) { _fz.negate(); _fy.negate(); }
+  _mt.makeBasis(_fx, _fy, _fz); custPhone.quaternion.setFromRotationMatrix(_mt);
+  custPhone.position.copy(_hp).addScaledVector(_fx, G[0]).addScaledVector(_fz, G[1]).addScaledVector(_fy, G[2]).sub(SHOP); }
+function shopTick(dt, t) { custT += dt; if (custMx) { custMx.fist = window.__fist ?? .7; custMx.apply(); if (custPhone) gripPhone();
+    const hd = custMx.B.Head; if (hd) { hd.getWorldPosition(_sp); _sp.y += .28; _sp.x += .18; _sp.project(camera); const b = $('bubW'), bw = b.offsetWidth || 200, bh = b.offsetHeight || 80; const hx = (_sp.x * .5 + .5) * innerWidth, lf = innerWidth > innerHeight; b.classList.toggle('lf', lf); b.style.left = clamp(lf ? hx - bw + bw * .12 : hx - bw * .1, 8, innerWidth - bw - 8) + 'px'; b.style.top = clamp((-_sp.y * .5 + .5) * innerHeight - bh, 8, innerHeight - bh - 8) + 'px'; } }
+  if (window.__shopCam) { const q = window.__shopCam; camera.position.set(SHOP.x + q[0], SHOP.y + q[1], SHOP.z + q[2]); camera.lookAt(SHOP.x + q[3], SHOP.y + q[4], SHOP.z + q[5]); return; }
+  const land = innerWidth > innerHeight, d = land ? 2.75 : 3.7, ox = land ? .62 : 0; camera.position.set(SHOP.x + ox + Math.sin(t * .2) * .06, SHOP.y + (land ? 1.4 : 1.5), SHOP.z + d); camera.lookAt(SHOP.x + ox, SHOP.y + (land ? 1.3 : 1.18), SHOP.z); }
+function worldHome() { E.bloom.threshold = .92; hemi.intensity = .55; key.intensity = 1.6; world.scale.setScalar(1); world.position.set(0, world.position.y, 0); }
 
 /* ================= DESIGN STATE ================= */
 let P = PHONES[S.ph] || PHONES[0], pcol = S.pc || 0;
@@ -310,20 +394,20 @@ function demoDesign() { const d = newDesign(); d.base = { t: pick(['grad', 'tied
   d.items.push({ k: 'glit', sh: pick(['fine', 'star', 'heart']), c: pick(['holo', '#ffd23a', '#e8eef8']), fl: [].concat(...Array.from({ length: 8 }, () => makeFlakes(rnd(60, 450), rnd(450, 1000), 60, 30, 'fine'))) });
   for (let i = 0; i < 4; i++) d.items.push({ k: 'stk', e: pick(PACKS[0].e), x: rnd(120, 400), y: rnd(470, 960), s: rnd(90, 150), r: rnd(-.4, .4) });
   for (let i = 0; i < 9; i++) d.items.push({ k: 'gem', t: 'pearl', c: '#ffffff', s: 26, x: 90 + i * 42, y: 1000, r: 0 }); return d; }
-function title() { state = 'title'; A.allOff(); A.stopMusic(); for (const id of ['hud', 'panel', 'pick', 'oven', 'rev', 'album', 'rotHint']) show(id, false); ed.hidden = true; show('title', true); document.body.classList.remove('dark'); paintBg(false);
-  P = PHONES[S.ph] || PHONES[0]; pcol = S.pc || 0; buildPhone(P, PCOL[pcol][0]); const dd = D; D = demoDesign(); const ft = finalTextures(); buildCase(P, D, ft.tex, ft.tw, 2); D = dd; caseG.position.set(0, 0, 0); tYaw = Math.PI; zoom = 7.2; world.position.y = -.2; updCoins(); }
+function title() { state = 'title'; A.allOff(); MUS.play('shop', 1); for (const id of ['hud', 'panel', 'pick', 'oven', 'rev', 'album', 'rotHint']) show(id, false); ed.hidden = true; show('title', true); document.body.classList.remove('dark'); paintBg(false);
+  P = PHONES[S.ph] || PHONES[0]; pcol = S.pc || 0; buildPhone(P, PCOL[pcol][0]); const dd = D; D = demoDesign(); const ft = finalTextures(); buildCase(P, D, ft.tex, ft.tw, 2); D = dd; caseG.position.set(0, 0, 0); tYaw = Math.PI; zoom = 7.2; if (!shop) buildShop(); E.bloom.threshold = 1.25; hemi.intensity = .3; key.intensity = .9; world.scale.setScalar(.15); world.position.set(SHOP.x + .27, SHOP.y + 1.14, SHOP.z + 1.0); loadCustomer(); $('bubW').hidden = false; updCoins(); }
 function clearRev() { for (const id of ['rev', 'rotHint', 'oven', 'album']) show(id, false); if (document.body.classList.contains('dark')) { document.body.classList.remove('dark'); paintBg(false); hemi.intensity = .55; key.intensity = 1.6; } }
-function pickPhone() { state = 'pick'; clearRev(); show('title', false); show('pick', true); show('hud', true); $('stepT').textContent = T('בוחרים טלפון', 'Pick a phone'); updUndo(); if (caseG) { spin.remove(caseG); caseG = null; } tYaw = Math.PI; zoom = 6.6; world.position.y = .62; renderPick(); }
+function pickPhone() { state = 'pick'; MUS.play('design', 1); worldHome(); $('bubW').hidden = true; if (wish) $('stepT').textContent = ''; clearRev(); show('title', false); show('pick', true); show('hud', true); $('stepT').textContent = T('בוחרים טלפון', 'Pick a phone'); updUndo(); if (caseG) { spin.remove(caseG); caseG = null; } tYaw = Math.PI; zoom = 6.6; world.position.y = .62; renderPick(); }
 function renderPick() { P = PHONES[S.ph] || PHONES[0]; pcol = S.pc || 0; buildPhone(P, PCOL[pcol][0]);
   $('pickIn').innerHTML = `<p class="lbl">${T('דגם', 'Model')}</p><div class="row2">${PHONES.map((p, i) => btn('ch' + (S.ph === i ? ' on' : ''), `data-ph="${i}"`, `📱<small>${p.n}</small>`)).join('')}</div><p class="lbl">${T('צבע הטלפון', 'Phone color')}</p><div class="row2">${PCOL.map(([c], i) => btn('sw' + (pcol === i ? ' on' : ''), `data-pcl="${i}" style="background:${c}"`, '')).join('')}</div><div class="go"><button class="btn pri ready" id="toDesign">${T('לעיצוב המגן! 🎨', 'Design the case! 🎨')}</button></div>`; }
 $('pickIn').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.tone(800, .04, 'triangle', .04); if (b.dataset.ph) { S.ph = +b.dataset.ph; S.save(); tYaw += TAU; } if (b.dataset.pcl) { S.pc = +b.dataset.pcl; S.save(); } if (b.id === 'toDesign') { startDesign(); return; } renderPick(); };
-function startDesign() { state = 'design'; clearRev(); show('pick', false); show('hud', true); show('panel', true); ed.hidden = false; D = newDesign(); hReset(); sel = null; tab = 'base'; $('stepT').textContent = T('מעצבים!', 'Design it!'); $('bakeBtn').textContent = T('🔥 לתנור!', '🔥 Into the oven!'); maskFor = null; rebuildUnder(); renderTabs(); renderOpts(); updUndo(); layoutEd(); A.startMusic({ bpm: 100, chords: [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]], lead: true, vol: .6 });
+function startDesign() { state = 'design'; worldHome(); MUS.play('design', 2); clearRev(); show('pick', false); show('hud', true); show('panel', true); ed.hidden = false; D = newDesign(); hReset(); sel = null; tab = 'base'; $('stepT').textContent = wish ? '👧 ' + wish[2] + ': ' + wish[1] : T('מעצבים!', 'Design it!'); $('bakeBtn').textContent = T('🔥 לתנור!', '🔥 Into the oven!'); maskFor = null; rebuildUnder(); renderTabs(); renderOpts(); updUndo(); layoutEd(); A.startMusic({ bpm: 100, chords: [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]], lead: true, vol: .6 });
   if (!S.tut) toast(T('בוחרים בסיס, מציירים, מפזרים נצנצים ומדביקים – ואז לתנור!', 'Pick a base, paint, sprinkle glitter and add stickers – then bake it!'), 3600); }
 $('bakeBtn').onclick = () => { if (!D.items.length && D.base.t === 'solid' && D.base.c1 === '#ffd0e8') { toast(T('קודם מעצבים משהו 🎨', 'Design something first 🎨')); return; } sel = null; rebuildUnder(); oven(); };
 
 /* ---------- oven ---------- */
 let ov = null;
-function oven() { state = 'oven'; S.tut = 1; S.save(); show('panel', false); ed.hidden = true; show('hud', false); show('oven', true); A.stopMusic();
+function oven() { state = 'oven'; S.tut = 1; S.save(); show('panel', false); ed.hidden = true; show('hud', false); show('oven', true); MUS.play('oven', 2);
   compose(wx, null); $('oimg').src = work.toDataURL('image/png'); $('oimg').style.filter = 'brightness(.8)'; $('heat').style.opacity = 0; $('gauge').hidden = false; $('ovBtn').hidden = false; $('ovBtn').textContent = T('🔥 עצור!', '🔥 STOP!'); $('ovHint').textContent = T('עצרו את המחוג באזור הירוק לאפייה מושלמת!', 'Stop the needle in the green for a perfect bake!'); $('odisp').textContent = '---°';
   ov = { t: 0, phase: 'gauge', ang: -80, dir: 1, sp: 150, luck: 0 }; A.loopTone('hum', 'sine', 110, .03); }
 $('ovBtn').onclick = () => { if (!ov || ov.phase !== 'gauge') return; const off = Math.abs(ov.ang); ov.luck = off < 9 ? 2 : off < 22 ? 1 : 0; A.ac();
@@ -332,7 +416,7 @@ $('ovBtn').onclick = () => { if (!ov || ov.phase !== 'gauge') return; const off 
   $('ovBtn').hidden = true; ov.phase = 'bake'; ov.t = 0; $('ovBox').classList.add('shake'); A.loopOn('fire', 'lowpass', 600, 1, .08, 3); };
 function stepOven(dt) { if (!ov) return; ov.t += dt;
   if (ov.phase === 'gauge') { ov.ang += ov.dir * ov.sp * dt; if (ov.ang > 85) { ov.ang = 85; ov.dir = -1; } if (ov.ang < -85) { ov.ang = -85; ov.dir = 1; } $('needle').style.transform = `rotate(${ov.ang}deg)`; return; }
-  if (ov.phase === 'bake') { const p = clamp(ov.t / 4.2, 0, 1); $('heat').style.opacity = (.35 + .55 * p + .1 * Math.sin(ov.t * 9)).toFixed(2); $('oimg').style.filter = `brightness(${(.8 + p * .7).toFixed(2)}) saturate(${(1 + p).toFixed(2)}) hue-rotate(${Math.round(p * p * 200 * Math.sin(ov.t * 2))}deg)`; $('odisp').textContent = '00:0' + Math.max(0, Math.ceil(4.2 - ov.t));
+  if (ov.phase === 'bake') { const p = clamp(ov.t / 4.2, 0, 1); MUS.level(3); $('heat').style.opacity = (.35 + .55 * p + .1 * Math.sin(ov.t * 9)).toFixed(2); $('oimg').style.filter = `brightness(${(.8 + p * .7).toFixed(2)}) saturate(${(1 + p).toFixed(2)}) hue-rotate(${Math.round(p * p * 200 * Math.sin(ov.t * 2))}deg)`; $('odisp').textContent = '00:0' + Math.max(0, Math.ceil(4.2 - ov.t));
     if (Math.floor(ov.t * 2) !== Math.floor((ov.t - dt) * 2)) A.tone(1200, .03, 'square', .03); if (ov.t > 4.2) { ov.phase = 'ding'; ov.t = 0; A.loopOff('fire'); A.loopOff('hum'); $('ovBox').classList.remove('shake'); [1568, 2093].forEach((f, i) => A.tone(f, .5, 'sine', .08, i * .12)); $('odisp').textContent = 'DING!'; $('gauge').hidden = true; $('ovHint').textContent = T('מה יצא לנו?…', 'What did we get?…'); } return; }
   if (ov.phase === 'ding' && ov.t > 1.1) { ov.phase = 'done'; rollTier(ov.luck); } }
 function rollTier(luck) { const w = TIERS.map((t, i) => t.w * (i >= 2 ? 1 + luck * .6 : 1) * (i === 0 ? 1 - luck * .25 : 1)); S.pity = (S.pity || 0) + 1; let tier;
@@ -342,19 +426,19 @@ function rollTier(luck) { const w = TIERS.map((t, i) => t.w * (i >= 2 ? 1 + luck
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = tier >= 3 ? 1 : .8; requestAnimationFrame(() => { fl.style.transition = 'opacity .8s'; fl.style.opacity = 0; });
   setTimeout(() => tb.classList.add('on'), 60); [523, 659, 784, 1047, 1319].slice(0, 2 + tier).forEach((f, i) => A.tone(f, .18, 'square', .05, i * .09)); if (tier >= 3) { A.voice('wow', 1.4); buzz([30, 40, 30]); } else A.voice('yay', 1.2);
   setTimeout(() => { tb.classList.remove('on'); reveal(tier); }, 1900); }
-function reveal(tier, rec) { state = 'reveal'; ov = null; show('oven', false); show('panel', false); show('pick', false); show('title', false); ed.hidden = true; show('hud', true); updUndo(); $('stepT').textContent = rec ? T('מהאוסף', 'From the collection') : T('המגן מוכן! 🎉', 'Your case is ready! 🎉'); updCoins();
+function reveal(tier, rec) { state = 'reveal'; worldHome(); $('bubW').hidden = true; ov = null; show('oven', false); show('panel', false); show('pick', false); show('title', false); ed.hidden = true; show('hud', true); updUndo(); $('stepT').textContent = rec ? T('מהאוסף', 'From the collection') : T('המגן מוכן! 🎉', 'Your case is ready! 🎉'); updCoins();
   P = PHONES[rec ? rec.ph : S.ph] || PHONES[0]; pcol = rec ? rec.pc : S.pc; buildPhone(P, PCOL[pcol][0]);
   const go = (tex, tw, spec) => { buildCase(P, spec, tex, tw, tier); if (!rec) { caseG.position.set(0, -2.6, -.4); caseG.rotation.set(-1.2, 0, .6); snap = { t: 0 }; } else { caseG.position.set(0, 0, 0); snap = null; } tYaw = Math.PI + .5; yaw = Math.PI - .6; tPitch = .12; zoom = 5.6; world.position.y = .42; idle = 0;
     const dark = tier >= 3; document.body.classList.toggle('dark', dark); paintBg(dark); hemi.intensity = dark ? .18 : .55; key.intensity = dark ? .5 : 1.6;
     renderRev(tier, rec); show('rev', true); show('rotHint', true); $('rotHint').textContent = T('👆 גוררים כדי לסובב 360°', '👆 Drag to spin 360°'); $('rotHint').style.animation = 'none'; void $('rotHint').offsetWidth; $('rotHint').style.animation = '';
-    if (!rec) setTimeout(() => saveRec(tier, tex, spec), 1600); };
+    if (!rec) { setTimeout(() => saveRec(tier, tex, spec), 1600); if (wish) { const w = wish; setTimeout(() => toast('👧 ' + w[2] + ': ' + pick([T('וואו! זה מושלם! 😍', 'Wow! It’s perfect! 😍'), T('אני מתה על זה! 💖', 'I love it! 💖'), T('הכי יפה שראיתי! ✨', 'The prettiest ever! ✨'), T('כל החברות יקנאו! 🤩', 'All my friends will be jealous! 🤩')]), 2600), 1400); S.cust = (S.cust || 0) + 1; S.save(); } } };
   if (rec) { const im = new Image(); im.onload = () => { const tex = cnv(DW, DH); tex.getContext('2d').drawImage(im, 0, 0, DW, DH); const tw = splitTw(rec); go(tex, tw, rec.spec); }; im.src = rec.d; }
-  else { const ft = finalTextures(); go(ft.tex, ft.tw, D); A.startMusic({ bpm: 112, chords: [[60, 64, 67], [65, 69, 72], [57, 60, 64], [67, 71, 74]], lead: true, vol: .55 }); } }
+  else { const ft = finalTextures(); go(ft.tex, ft.tw, D); MUS.sting('win'); MUS.play('reveal', tier >= 3 ? 3 : 2); } }
 function renderRev(tier, rec) { $('revInfo').innerHTML = `<span style="color:${TIERS[tier].c}">● ${TIERS[tier].n}</span> · ${TIERS[tier].fx}${rec ? '' : `<small>🪙 +${cur ? cur.coins : 0}</small>`}`;
   $('revBtns').innerHTML = `${btn('btn wh', 'id="lightB"', tier >= 3 ? '💡 ' + T('אורות', 'Lights') : '🌙 ' + T('חושך', 'Dark'))}${btn('btn wh', 'id="photoB"', '📸 ' + T('שמירת תמונה', 'Save picture'))}${btn('btn wh', 'id="albB2"', '📖 ' + T('אוסף', 'Collection'))}${btn('btn pri', 'id="againB"', '✨ ' + T('מגן חדש', 'New case'))}`; }
 $('revBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.tone(800, .04, 'triangle', .04);
   if (b.id === 'lightB') { const dark = !document.body.classList.contains('dark'); document.body.classList.toggle('dark', dark); paintBg(dark); hemi.intensity = dark ? .18 : .55; key.intensity = dark ? .5 : 1.6; b.innerHTML = dark ? '💡 ' + T('אורות', 'Lights') : '🌙 ' + T('חושך', 'Dark'); }
-  if (b.id === 'photoB') savePic(); if (b.id === 'albB2') openAlbum(); if (b.id === 'againB') { A.stopMusic(); pickPhone(); } };
+  if (b.id === 'photoB') savePic(); if (b.id === 'albB2') openAlbum(); if (b.id === 'againB') { pickPhone(); } };
 function savePic() { E.render(); try { const a = document.createElement('a'); a.download = 'case-craft.png'; a.href = renderer.domElement.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); toast(T('נשמר! 📸', 'Saved! 📸')); } catch (e) { toast(T('לא הצלחנו לשמור', 'Could not save')); } }
 function splitTw(rec) { const tw = [0, 1, 2].map(() => cnv(DW / 2, DH / 2)); if (!rec.twI) return tw; const src = rec.twI; const s = cnv(DW / 2, DH / 2), sx = s.getContext('2d'); sx.drawImage(src, 0, 0, DW / 2, DH / 2); const id = sx.getImageData(0, 0, DW / 2, DH / 2).data;
   tw.forEach((c, k) => { const x = c.getContext('2d'), o = x.createImageData(DW / 2, DH / 2), od = o.data; for (let i = 0; i < id.length; i += 4) { const v = id[i + k]; od[i] = od[i + 1] = od[i + 2] = 255; od[i + 3] = v; } x.putImageData(o, 0, 0); }); return tw; }
@@ -385,7 +469,7 @@ function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now 
   if (state === 'oven') { stepOven(dt); return; }
   idle += dt; if ((state === 'title' || state === 'pick') && dp.size === 0) tYaw += dt * .45; if (state === 'reveal' && idle > 3.5 && dp.size === 0) tYaw += dt * .35;
   yaw = lerp(yaw, tYaw, Math.min(1, dt * 8)); pitch = lerp(pitch, tPitch, Math.min(1, dt * 8)); spin.rotation.set(pitch, yaw, 0); spin.position.y = Math.sin(t * 1.3) * .03;
-  const land = innerWidth > innerHeight && innerHeight < 560, lz = land ? .62 : 1, lx = land ? (state === 'pick' || state === 'reveal' ? .55 : state === 'title' ? .75 : 0) : 0; camera.position.set(lx, land ? world.position.y * .9 : 0, lerp(camera.position.z, zoom * lz, Math.min(1, dt * 5))); camera.lookAt(lx, land ? world.position.y * .9 : 0, 0);
+  if (state === 'title') shopTick(dt, t); else { const land = innerWidth > innerHeight && innerHeight < 560, lz = land ? .62 : 1, lx = land ? (state === 'pick' || state === 'reveal' ? .55 : state === 'title' ? .75 : 0) : 0; camera.position.set(lx, land ? world.position.y * .9 : 0, lerp(camera.position.z, zoom * lz, Math.min(1, dt * 5))); camera.lookAt(lx, land ? world.position.y * .9 : 0, 0); }
   if (snap && caseG) { snap.t += dt; const p = clamp(snap.t / 1.1, 0, 1), e2 = 1 - Math.pow(1 - p, 3); caseG.position.set(0, lerp(-2.6, 0, e2), lerp(-.4, 0, e2)); caseG.rotation.set(lerp(-1.2, 0, e2), 0, lerp(.6, 0, e2));
     if (p >= 1) { snap = null; caseG.position.set(0, 0, 0); caseG.rotation.set(0, 0, 0); A.noise(.08, 'bandpass', 2600, 2, .25); A.tone(180, .08, 'square', .08); buzz(25); E.grade.uniforms.uFlash.value = .22;
       const cols = cur && cur.tier >= 3 ? [[3, 2.4, .6], [3, 1.2, 2.4], [1.2, 2.4, 3]] : CONFETTI; FX.burst(V3(0, 0, 0), 90, cols, 2.4, .05, 1.3, 1.5); } }
@@ -403,6 +487,6 @@ $('backBtn').innerHTML = ICO.home('#8a2a9a'); $('backBtn').onclick = () => { A.t
 let backArm = 0; function confirmBack() { const n = performance.now(); if (n - backArm < 2500) return true; backArm = n; toast(T('לחצו שוב כדי לצאת (העיצוב יימחק)', 'Tap again to leave (the design will be lost)')); return false; }
 $('homeT').innerHTML = ICO.home('#8a2a9a'); soundButton('sndBtn', S, A, '#8a2a9a'); hubButtons(['homeT'], A);
 E.onResize.push(() => { if (state === 'design') layoutEd(); }); addEventListener('resize', () => { if (state === 'design') layoutEd(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { A.stopMusic(); A.allOff(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { A.stopMusic(); A.allOff(); } else if (MUS.kind && !S.mute) MUS.play(MUS.kind, 1); });
 setTimeout(() => { E.resize(); title(); $('loading').hidden = true; requestAnimationFrame(loop); window.__caseOK = true; }, 30);
-window.__cs = { world, spin, get D() { return D; }, set D(v) { D = v; }, get state() { return state; }, S, E, camera, startDesign, pickPhone, oven, rollTier, reveal, finalTextures, rebuildUnder, renderOpts, select, PHONES, get ov() { return ov; }, makeFlakes, title, openAlbum, set tYaw(v) { tYaw = v; }, set tPitch(v) { tPitch = v; }, set zoom(v) { zoom = v; }, layoutEd, get view() { return view; } };
+window.__cs = { get custMx() { return custMx; }, loadCustomer, world, spin, get D() { return D; }, set D(v) { D = v; }, get state() { return state; }, S, E, camera, startDesign, pickPhone, oven, rollTier, reveal, finalTextures, rebuildUnder, renderOpts, select, PHONES, get ov() { return ov; }, makeFlakes, title, openAlbum, set tYaw(v) { tYaw = v; }, set tPitch(v) { tPitch = v; }, set zoom(v) { zoom = v; }, layoutEd, get view() { return view; } };

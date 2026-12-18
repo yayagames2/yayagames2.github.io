@@ -5,12 +5,31 @@ import { carMerged } from '../lib/carkit.js';
 import { glbCar, preloadGlbCars } from '../lib/glbcar.js';
 preloadGlbCars();
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeMusic2 } from '../lib/music2.js';
+import { CHASE as CHASE_TH } from '../lib/music-themes.js';
 
 const S = store('chase-save', { stars: {}, side: 'rob', lvl: { rob: 0, cop: 0 }, car: { rob: 0, cop: 0 }, tut: 0, cash: 0, owned: null });
 if (!Array.isArray(S.owned)) { S.owned = [0, 1]; if (S.car && S.car.rob > 1) S.owned.push(S.car.rob); }   // keep whatever car the player already drove
 const E = engine(S, { fov: 62, far: 560, bloom: [.62, .55, .78], exposure: 1.25, vignette: .38, sat: 1.18 });
 const { scene, camera, renderer } = E; studioEnv(E, '#4a5aa8', '#06070e', .35);
-const A = audio(S); const FX = particles(E, 2600), FXA = particles(E, 1600, true);
+const A = audio(S); const FX = particles(E, 2600), FXA = particles(E, 1600, true); const MUS = makeMusic2(A, S, CHASE_TH);
+addEventListener('pointerdown', () => { if (G.state === 'title' && !A.music.on) MUS.play('title', 1); });
+/* ---- sound effects: coin bling, cash-register drawer, police radio voice ---- */
+function sfxRaw(fn) { if (S.mute) return; const AC = A.ac && A.ac(); if (!AC) return; fn(AC, AC.currentTime + .01); }
+function tn(AC, t, f, d, ty, v, f2) { const o = AC.createOscillator(), g = AC.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .05); }
+function nzb(AC, t, d, type, f, q, v) { const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(fl).connect(g).connect(AC.destination); s.start(t); }
+const sfxBling = () => sfxRaw((AC, t) => { [2093, 2637, 3136, 4186].forEach((f, i) => { tn(AC, t + i * .055, f * (1 + (Math.random() - .5) * .01), .5, 'sine', .07); tn(AC, t + i * .055, f * 2.4, .14, 'sine', .02); }); nzb(AC, t, .25, 'highpass', 9000, 1, .04); });
+const sfxCoin = () => sfxRaw((AC, t) => { tn(AC, t, 2637, .28, 'sine', .05); tn(AC, t + .04, 3520, .3, 'sine', .04); nzb(AC, t, .08, 'bandpass', 6500, 3, .05); });
+const sfxRegister = () => sfxRaw((AC, t) => { // keys clack, drawer slides out with a thump, the bell rings, coins jingle
+  [0, .06, .12].forEach(k => nzb(AC, t + k, .03, 'bandpass', 2200, 4, .12)); nzb(AC, t + .2, .28, 'lowpass', 900, .8, .18); tn(AC, t + .2, 140, .18, 'triangle', .1, 70); nzb(AC, t + .46, .06, 'lowpass', 400, 1, .22);
+  [[2793, .5], [4186, .5]].forEach(([f, v], i) => { tn(AC, t + .24 + i * .1, f, 1.1, 'sine', .09 * v * 2); tn(AC, t + .24 + i * .1, f * 2.76, .35, 'sine', .025); });
+  for (let k = 0; k < 7; k++) { const tt = t + .5 + k * .045 + Math.random() * .02; tn(AC, tt, 2400 + Math.random() * 2600, .12, 'sine', .03); nzb(AC, tt, .03, 'highpass', 7000, 1, .03); } });
+let voices = []; const loadVoices = () => { try { voices = speechSynthesis.getVoices() || []; } catch (e) { } }; if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function radioVoice(txt) { if (S.mute || !('speechSynthesis' in window)) return; const lang = EN ? 'en' : 'he'; if (!voices.length) loadVoices(); const v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith(lang)); if (!v) return;
+  const st = A.loop('radio'); sfxRaw((AC, t) => { tn(AC, t, 1400, .09, 'square', .03); nzb(AC, t, .12, 'bandpass', 2000, 2, .09); }); if (!st) A.loopOn('radio', 'bandpass', 1900, 1.4, 0); const L = A.loop('radio'); if (L) L.g.gain.value = .045;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt.replace(/[^\p{L}\p{N}\s,.!?'’״-]/gu, ' ')); u.voice = v; u.lang = v.lang; u.rate = 1.12; u.pitch = .72; u.volume = 1;
+    u.onend = u.onerror = () => { const l2 = A.loop('radio'); if (l2) l2.g.gain.value = 0; sfxRaw((AC, t) => { nzb(AC, t, .16, 'bandpass', 2200, 2, .1); tn(AC, t + .05, 1000, .08, 'square', .025); }); }; setTimeout(() => speechSynthesis.speak(u), 180); } catch (e) { } }
+function radioQuiet() { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { } const l = A.loop('radio'); if (l) l.g.gain.value = 0; }
 const TAU = Math.PI * 2; const wrapPi = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const LOW = S.q === 'low';
 
@@ -507,10 +526,10 @@ function sim(dt) { const me = G.me; gt += dt; const play = G.state === 'play';
   // pickups
   for (const p of [...G.bags, ...G.picks]) { p.t += dt; const it = p.g.children[0]; it.rotation.y = p.t * (p.kind === 'bag' ? 1.2 : 2); it.position.y = (p.kind === 'bag' ? .1 : 1.2) + Math.sin(p.t * 3) * .2; if (p.kind === 'bag') for (const ch of it.children) if (ch.userData.coin != null) { ch.rotation.z = p.t * 4 + ch.userData.coin; ch.position.y = 2.3 + ch.userData.coin * .25 + Math.sin(p.t * 3 + ch.userData.coin) * .2; } }
   if (play) { for (let i = G.bags.length - 1; i >= 0; i--) { const p = G.bags[i]; if (Math.hypot(p.x - me.x, p.z - me.z) < 4.2) { scene.remove(p.g); G.bags.splice(i, 1); G.got++; FXA.burst(V3(p.x, 1.2, p.z), 40, [[.6, 3, 1], [3, 2.6, .6]], 6, .25, .9, 8); [0, 4, 7, 12].forEach((k2, j) => A.tone(880 * Math.pow(2, k2 / 12), .15, 'triangle', .07, j * .05)); A.noise(.25, 'highpass', 6000, 1, .08);
-        G.carry++; G.cashCarry += G.bagV; pop('+' + fmtM(G.bagV) + ' 💰', 'gold'); if (!S.bankTip) { S.bankTip = 1; S.save(); setTimeout(() => toast(T('💡 הכסף עוד לא שלכם – הביאו אותו לבנק 🏦 (הסימן הזהוב במפה). אם נתפסים, מה שבידיים הולך!', '💡 The cash isn’t yours yet – bring it to the bank 🏦 (gold mark on the map). Get busted and you lose what you carry!'), 6500), 900); } } }
+        G.carry++; G.cashCarry += G.bagV; sfxBling(); pop('+' + fmtM(G.bagV) + ' 💰', 'gold'); if (!S.bankTip) { S.bankTip = 1; S.save(); setTimeout(() => toast(T('💡 הכסף עוד לא שלכם – הביאו אותו לבנק 🏦 (הסימן הזהוב במפה). אם נתפסים, מה שבידיים הולך!', '💡 The cash isn’t yours yet – bring it to the bank 🏦 (gold mark on the map). Get busted and you lose what you carry!'), 6500), 900); } } }
     for (let i = G.picks.length - 1; i >= 0; i--) { const p = G.picks[i]; if (Math.hypot(p.x - me.x, p.z - me.z) < 3.8) { scene.remove(p.g); G.picks.splice(i, 1); if (p.kind === 'nit') { me.nitro = Math.min(1, me.nitro + .6); pop(T('⚡ ניטרו!', '⚡ NITRO!'), 'blue sm'); A.noise(.5, 'bandpass', 800, 2, .12, 0, 3000); } else { me.hp = Math.min(me.maxHp, me.hp + me.maxHp * .45); pop(T('🔧 תוקן!', '🔧 Repaired!'), 'gold sm'); A.tone(660, .1, 'triangle', .07); A.tone(990, .15, 'triangle', .07, .1); }
         setTimeout(() => { if (G.state === 'play') { const [x, z] = randRoadSpot(60, [G.me.x, G.me.z]); G.picks.push(makePick(p.kind, x, z)); } }, 9000); } } }
-  updSignals(); updBills(dt); if (E.bankPad) { E.bankPad.rotation.z = gt * .6; E.bankCoin.rotation.y = gt * 1.4; E.bankCoin.position.y = 40 + Math.sin(gt * 1.6) * 1.2; E.bankGlow.position.y = E.bankCoin.position.y; E.bankGlow.quaternion.copy(camera.quaternion); E.bankBeam.material.opacity = .05 + Math.sin(gt * 3) * .025 + (G.carry > 0 ? .06 : 0); }
+  updSignals(); updBills(dt); if (MUS.kind && G.state === 'play') { MUS.level(G.side === 'rob' ? (G.heat > 0 ? (G.heat >= 3 || G.bust > .3 ? 3 : 2) : (G.carry > 0 ? 2 : 1)) : 2); if (!S.mute && !A.music.on && A.ctx && A.ctx.state === 'running') MUS.play(MUS.kind, 1); } if (E.bankPad) { E.bankPad.rotation.z = gt * .6; E.bankCoin.rotation.y = gt * 1.4; E.bankCoin.position.y = 40 + Math.sin(gt * 1.6) * 1.2; E.bankGlow.position.y = E.bankCoin.position.y; E.bankGlow.quaternion.copy(camera.quaternion); E.bankBeam.material.opacity = .05 + Math.sin(gt * 3) * .025 + (G.carry > 0 ? .06 : 0); }
   if (crimeT > 0) { crimeT -= dt; if (crimeT <= 0) $('crime').hidden = true; } if (radioT > 0) { radioT -= dt; if (radioT <= 0) $('radio').hidden = true; }
   // police logic
   if (G.side === 'rob' && play) robLogic(dt); if (G.side === 'cop' && play) copLogic(dt);
@@ -537,19 +556,19 @@ const CRIME = { red: [T('🚦 נסיעה באור אדום', '🚦 Ran a red lig
 const fmtM = v => '$' + Math.round(v).toLocaleString('en-US');
 function dirName(c) { const a = Math.atan2(c.vx, c.vz), s = Math.abs(c.vf) < 2 ? -1 : Math.round(((a + TAU) % TAU) / (Math.PI / 2)) % 4; return s < 0 ? T('עומד', 'stopped') : [T('צפונה', 'north'), T('מזרחה', 'east'), T('דרומה', 'south'), T('מערבה', 'west')][s]; }
 function streetName(x, z) { const [i, j] = nearNode(x, z), onX = Math.abs(z - (j * P - O)) < HW + 1; return onX ? T('בשדרה ' + (j + 1), 'on Avenue ' + (j + 1)) : T('ברחוב ' + (i + 1), 'on Street ' + (i + 1)); }
-let radioT = 0; function radio(txt) { const r = $('radio'); r.textContent = '📻 ' + txt; r.hidden = false; r.classList.remove('on'); void r.offsetWidth; r.classList.add('on'); radioT = 4.5; A.noise(.12, 'bandpass', 1800, 4, .05); A.noise(.1, 'bandpass', 1800, 4, .05, .35); }
+let radioT = 0; function radio(txt) { radioVoice(txt); const r = $('radio'); r.textContent = '📻 ' + txt; r.hidden = false; r.classList.remove('on'); void r.offsetWidth; r.classList.add('on'); radioT = 4.5; }
 let crimeT = 0; function showCrime(a, b) { $('crimeA').textContent = a; $('crimeB').textContent = b; const el = $('crime'); el.hidden = false; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); crimeT = 3.2; }
-function hideCrime() { $('crime').hidden = true; crimeT = 0; $('radio').hidden = true; radioT = 0; }
+function hideCrime() { $('crime').hidden = true; crimeT = 0; $('radio').hidden = true; radioT = 0; radioQuiet(); }
 function offense(type, extra) { if (G.state !== 'play' || G.side !== 'rob' || window.__noCrime) return; if (gt - (G.offT[type] || -99) < 4) return; G.offT[type] = gt; const me = G.me;
   G.crimes.push(type); G.bounty += CRIME[type][1]; const title = CRIME[type][0] + (extra ? ' – ' + extra : '');
   if (G.heat === 0) { showCrime(title, T('🚨 המשטרה בדרך!', '🚨 Police on the way!')); startPursuit(type); }
   else { showCrime(title, T('➕ עוד עבירה ברשימה', '➕ Added to your record')); G.spotT = 0; G.heatT += 12; }
   A.tone(1200, .08, 'square', .05); A.tone(900, .08, 'square', .05, .1); }
-function startPursuit(type) { const me = G.me, L = G.cfg; G.heat = L.heat; G.pursuits++; G.spotT = 0; G.heatT = 0; G.spikeT = 12; G.blockT = 26; G.maxHeat = Math.max(G.maxHeat, G.heat);
+function startPursuit(type) { const me = G.me, L = G.cfg; MUS.play('pursuit', 2); G.heat = L.heat; G.pursuits++; G.spotT = 0; G.heatT = 0; G.spikeT = 12; G.blockT = 26; G.maxHeat = Math.max(G.maxHeat, G.heat);
   for (const c of G.cops) { c.mode = 'chase'; setSiren(c, true); c.wp = null; c.st.max = COPCAR.max + G.heat * .6; }
   const car = CARS.rob[S.car.rob || 0].n; setTimeout(() => G.state === 'play' && radio(T(`מוקד לכל הניידות: ${car} ${streetName(me.x, me.z)}, נוסע ${dirName(me)}. לעצור אותו!`, `Dispatch to all units: ${car} ${streetName(me.x, me.z)}, heading ${dirName(me)}. Stop that car!`)), 700);
   A.tone(700, .25, 'triangle', .06); A.tone(1000, .25, 'triangle', .06, .25); }
-function endPursuit() { const me = G.me, L = G.cfg; G.heat = 0; G.bust = 0; G.spotT = 0; heliShow(false); pop(T('😎 התחמקתם! המרדף נגמר', '😎 You got away! Pursuit over'), 'gold'); A.voice('yay', .9);
+function endPursuit() { const me = G.me, L = G.cfg; MUS.play('cruise', 1); G.heat = 0; G.bust = 0; G.spotT = 0; heliShow(false); pop(T('😎 התחמקתם! המרדף נגמר', '😎 You got away! Pursuit over'), 'gold'); A.voice('yay', .9);
   radio(T('מוקד: איבדנו אותו. כל הניידות חוזרות לסיור.', 'Dispatch: we lost him. All units back to patrol.'));
   for (const c of G.cops) if (c.mode === 'block') { c.mode = 'gone'; } else { c.mode = 'patrol'; setSiren(c, false); c.st.max = COPCAR.max; c.want = rnd(11, 13.5); assignPath(c); }
   for (let i = G.cops.length - 1; i >= 0; i--) { const c = G.cops[i]; if (c.mode === 'gone' || (G.cops.length > L.patrol && Math.hypot(c.x - me.x, c.z - me.z) > 60)) { removeCar(c); G.cops.splice(i, 1); } } }
@@ -568,9 +587,9 @@ function flyBills(n, from) { const [tx, tz] = BANK.door; for (let k = 0; k < n; 
 function updBills(dt) { for (let i = G.bills.length - 1; i >= 0; i--) { const b = G.bills[i]; b.t += dt; const u = clamp(b.t / .85, 0, 1); if (b.t < 0) { b.m.visible = false; continue; } b.m.visible = true;
     b.m.position.set(lerp(b.x0, b.x1, u), lerp(1.4, b.y1, u) + Math.sin(u * Math.PI) * b.h, lerp(b.z0, b.z1, u)); b.m.rotation.set(b.t * b.sp, b.t * b.sp * .7, b.t * 3); b.m.scale.setScalar(1 - u * .5); if (u >= 1) { scene.remove(b.m); G.bills.splice(i, 1); } } }
 function bankTick(dt) { const me = G.me, d = Math.hypot(me.x - BANK.x, me.z - BANK.z);
-  if (d < BANK.r && G.carry > 0) { G.depT -= dt; if (G.depT <= 0) { G.depT = .32; G.carry--; G.banked++; G.cashCarry -= G.bagV; G.cashBank += G.bagV; S.cash = (S.cash || 0) + G.bagV; S.save(); flyBills(6, me);
-      [0, 7].forEach((k2, j) => A.tone(1320 * Math.pow(2, k2 / 12), .12, 'triangle', .07, j * .07)); A.noise(.15, 'highpass', 7000, 1, .06); pop(T('🏦 הופקד! ', '🏦 Banked! ') + '+' + fmtM(G.bagV), 'gold sm');
-      if (G.banked >= G.need) setTimeout(win, 500); } } else G.depT = .15; }
+  if (d < BANK.r && G.carry > 0) { if (!G.inBank) { G.inBank = 1; sfxRegister(); G.depT = .55; } G.depT -= dt; if (G.depT <= 0) { G.depT = .32; sfxCoin(); G.carry--; G.banked++; G.cashCarry -= G.bagV; G.cashBank += G.bagV; S.cash = (S.cash || 0) + G.bagV; S.save(); flyBills(6, me);
+      pop(T('🏦 הופקד! ', '🏦 Banked! ') + '+' + fmtM(G.bagV), 'gold sm');
+      if (G.banked >= G.need) setTimeout(win, 500); } } else { G.depT = .15; if (d > BANK.r + 2) G.inBank = 0; } }
 function robLogic(dt) { const me = G.me, L = G.cfg; crimeWatch(dt); bankTick(dt); if (G.state !== 'play') return;
   for (let i = G.cops.length - 1; i >= 0; i--) { const c = G.cops[i]; if (Math.hypot(c.x - me.x, c.z - me.z) > 210) { removeCar(c); G.cops.splice(i, 1); } }
   if (G.heat === 0) { // calm: police just patrol the streets
@@ -627,16 +646,16 @@ function slow(t) { G.slowT = t; } function flash(v) { const f = $('flash'); f.st
 function setStars(n) { [...$('eStars').children].forEach((e, k) => { e.classList.toggle('on', k < n); e.style.animationDelay = k * .25 + 's'; }); }
 function begin() { const side = S.side, lvl = S.lvl[side] || 0; startRound(side, lvl); $('title').hidden = true; ['hud', 'mini', 'spd', 'cL', 'cR', 'bNit'].forEach(id => $(id).hidden = false); $('carryP').hidden = $('bankC').hidden = S.side !== 'rob'; $('drift').hidden = true; G.driftT = 0; G.driftOn = 0; $('sigW').hidden = true; $('jail').hidden = true; $('endSheet').hidden = $('pauseSheet').hidden = true;
   G.state = 'count'; let n = 3; camPos.set(G.me.x, 14, G.me.z - 26); camYaw = G.me.a; A.loopTone('eng', 'sawtooth', 55, .035); A.loopTone('eng2', 'square', 28, .018); A.loopOn('skid', 'bandpass', 2400, 7, 0); A.loopTone('sir', 'triangle', 720, 0);
-  A.startMusic({ chords: [[45, 52, 57], [41, 48, 53], [43, 50, 55], [40, 47, 52]], bpm: 150, lead: false, kick: true, vol: .5 });
+  MUS.play(G.side === 'rob' ? 'cruise' : 'cop', 1); G.inBank = 0;
   pop(G.side === 'rob' ? T(`הביאו ${G.need} שקי כסף לבנק 🏦`, `Bring ${G.need} money bags to the bank 🏦`) : T(`עצרו ${G.need === 1 ? 'את הגנב' : G.need + ' גנבים'}! נגחו בהם עד שייעצרו`, (G.need > 1 ? `Bust ${G.need} robbers! Ram them until they stop` : 'Bust the robber! Ram them until they stop')), 'sm');
   if (G.side === 'rob') setTimeout(() => G.state === 'play' && radio(T('המשטרה בסיור. סעו לפי החוק – אדום עוצרים, עד 90 קמ״ש – ואף אחד לא ירדוף אחריכם.', 'Police are on patrol. Drive by the rules – stop on red, max 90 km/h – and nobody chases you.')), 2600);
   const tick = () => { if (G.state !== 'count') return; if (n > 0) { $('cd').innerHTML = `<b>${n}</b>`; A.tone(440, .15, 'square', .06); n--; setTimeout(tick, 800); } else { $('cd').innerHTML = `<b>GO!</b>`; A.tone(880, .4, 'square', .07); G.state = 'play'; setTimeout(() => $('cd').innerHTML = '', 800);
     if (!S.tut) { S.tut = 1; S.save(); setTimeout(() => toast(isTouch ? T('⏩ גז · ◀ ▶ היגוי · ⏪ בלם/רוורס · ⚡ ניטרו', '⏩ gas · ◀ ▶ steer · ⏪ brake/reverse · ⚡ nitro') : T('חיצים/WASD · רווח = ניטרו · Shift = החלקה' + (G.side === 'cop' ? ' · E = קוצים' : ''), 'Arrows/WASD · Space = nitro · Shift = drift' + (G.side === 'cop' ? ' · E = spikes' : '')), 4500), 600); } } }; setTimeout(tick, 600); }
-function win() { if (G.state !== 'play') return; G.state = 'end'; G.endOrbit = 1; slow(1.6); flash(.8); const tl = G.timeL / G.cfg.time, hp = G.me.hp / G.me.maxHp; const stars = tl > .33 && hp > .4 ? 3 : tl > .15 ? 2 : 1; const k = G.side + G.lvl; if ((S.stars[k] || 0) < stars) S.stars[k] = stars; if (G.lvl < 5 && (S.lvl[G.side] || 0) <= G.lvl) S.lvl[G.side] = G.lvl + 1; S.save();
+function win() { if (G.state !== 'play') return; G.state = 'end'; MUS.sting('win'); MUS.level(1); G.endOrbit = 1; slow(1.6); flash(.8); const tl = G.timeL / G.cfg.time, hp = G.me.hp / G.me.maxHp; const stars = tl > .33 && hp > .4 ? 3 : tl > .15 ? 2 : 1; const k = G.side + G.lvl; if ((S.stars[k] || 0) < stars) S.stars[k] = stars; if (G.lvl < 5 && (S.lvl[G.side] || 0) <= G.lvl) S.lvl[G.side] = G.lvl + 1; S.save();
   pop(G.side === 'rob' ? T('🏦 הכסף בבנק!', '🏦 THE CASH IS BANKED!') : T('🚔 העיר בטוחה!', '🚔 CITY SAFE!'), 'gold'); [0, 4, 7, 12, 16].forEach((k2, i) => A.tone(523 * Math.pow(2, k2 / 12), .3, 'triangle', .08, i * .1)); A.voice('yay', 1.2);
   setTimeout(() => endSheet(true, stars), 2200); }
-function lose(msg, busted) { if (G.state !== 'play') return; G.state = 'end'; G.endOrbit = 1; slow(1.6); flash(.5); pop(msg, busted ? '' : 'sm'); A.tone(300, .5, 'sawtooth', .08, 0, 120); A.voice('aww', .9); hideCrime(); if (busted) { for (const c of G.cops) { c.ctl.gas = 0; } }
-  G.lost = G.side === 'rob' && busted ? G.cashCarry : 0; if (G.side === 'rob' && busted) { setTimeout(jail, 1400); setTimeout(() => endSheet(false, 0), 5200); } else setTimeout(() => endSheet(false, 0), 2200); }
+function lose(msg, busted) { if (G.state !== 'play') return; G.state = 'end'; MUS.sting('lose'); MUS.level(1); G.endOrbit = 1; slow(1.6); flash(.5); pop(msg, busted ? '' : 'sm'); A.tone(300, .5, 'sawtooth', .08, 0, 120); A.voice('aww', .9); hideCrime(); if (busted) { for (const c of G.cops) { c.ctl.gas = 0; } }
+  G.lost = G.side === 'rob' && busted ? G.cashCarry : 0; if (G.side === 'rob' && busted) { setTimeout(() => radioVoice(T('ניידת שבע למוקד. החשוד בידינו. סוף.', 'Unit seven to dispatch. Suspect in custody. Over.')), 600); setTimeout(jail, 1400); setTimeout(() => endSheet(false, 0), 5200); } else setTimeout(() => endSheet(false, 0), 2200); }
 function jail() { if (G.state !== 'end') return; const j = $('jail'); $('jT').textContent = T('נתפסתם!', 'Busted!'); $('jL').textContent = G.lost > 0 ? T('💸 הכסף שבידיים הוחרם: ', '💸 Cash you carried was taken: ') + fmtM(G.lost) : T('לא היה כסף בידיים – יופי!', 'You carried no cash – nice!');
   $('jB').textContent = T('🏦 בבנק שלכם נשאר: ', '🏦 Still safe in your bank: ') + fmtM(S.cash || 0); j.hidden = false; j.classList.remove('on'); void j.offsetWidth; j.classList.add('on'); [0, 3, 7].forEach((k, i) => A.tone(392 * Math.pow(2, -k / 12), .35, 'triangle', .06, i * .22)); A.noise(.4, 'lowpass', 500, 1, .12, .55); }
 function endSheet(ok, stars) { if (G.state !== 'end') return; A.loopOff('sir'); A.loopOff('skid'); $('jail').hidden = true; $('eT').textContent = ok ? (G.side === 'rob' ? T('הכסף בבנק! 🏦', 'Cash banked! 🏦') : T('כל הגנבים נתפסו! 🚔', 'All robbers caught! 🚔')) : (G.side === 'rob' ? (G.timeL <= 0 ? T('נגמר הזמן ⏰', 'Time’s up ⏰') : T('נתפסתם… 🚔', 'Busted… 🚔')) : T('הגנבים ברחו… ⏰', 'They got away… ⏰')); setStars(stars);
@@ -663,7 +682,7 @@ function attract() { clearRound(); G.side = 'cop'; G.cfg = LV.cop[1]; G.heat = 2
   if (side === 'rob') { const r = G.me; r.role = 'rob'; G.robs = [r]; r.st.max = 26; assignPath(r); for (let i = 0; i < 2; i++) { const c = spawnCop([r.x, r.z], [16, 40]); c.st.max = 25; } }
   else { const r = makeCar('g:ember', '#ff3a2a', 'rob', { max: 26, acc: 13, grip: 7, turn: 2.3, mass: 1.1, hp: 999 }); place(r, sx - LANE, sz + 26, 0); assignPath(r); G.robs = [r]; G.cops = [hero]; hero.mode = 'chase'; hero.stuck = 0; }
   heliShow(true); heli.x = sx; heli.z = sz; }
-function showTitle() { G.state = 'title'; A.allOff(); A.stopMusic(); $('title').hidden = false; ['hud', 'mini', 'spd', 'cL', 'cR', 'bNit', 'bSpk', 'endSheet', 'pauseSheet', 'bustW', 'jail', 'crime', 'radio'].forEach(id => $(id).hidden = true); $('cd').innerHTML = ''; $('msg').innerHTML = ''; G.endOrbit = 0; renderTitle(); attract(); }
+function showTitle() { G.state = 'title'; A.allOff(); radioQuiet(); MUS.play('title', 1); $('title').hidden = false; ['hud', 'mini', 'spd', 'cL', 'cR', 'bNit', 'bSpk', 'endSheet', 'pauseSheet', 'bustW', 'jail', 'crime', 'radio'].forEach(id => $(id).hidden = true); $('cd').innerHTML = ''; $('msg').innerHTML = ''; G.endOrbit = 0; renderTitle(); attract(); }
 function titleSim(dt) { // attract mode: hero is AI too
   const me = G.me; const r = G.robs[0]; if (S.side === 'rob') { aiRob(me, dt, G.cops[0] || me); for (const c of G.cops) aiCop(c, dt, me); } else { aiRob(r, dt, me); aiCop(me, dt, r); }
   me.ctl.nit = 0; }
@@ -680,4 +699,4 @@ function simTitle(dt) { gt += dt; updSignals(); const me = G.me; for (const c of
   const cl = cars.filter(c => c.pol); copL.forEach((l, i) => { const c = cl[i]; if (c) { l.position.set(c.x, 2.4, c.z); l.color.set(ph < 2 ? '#ff2020' : '#2050ff'); l.intensity = 14; } else l.intensity = 0; });
   moonL.position.set(me.x - 40, 110, me.z - 55); moonL.target.position.set(me.x, 0, me.z); headL.position.set(me.x, 1, me.z); headL.target.position.set(me.x + Math.sin(me.a) * 20, 0, me.z + Math.cos(me.a) * 20); FX.update(dt); FXA.update(dt); updCam(dt); E.sky.position.copy(camera.position); E.stars.position.copy(camera.position); $('edge').style.opacity = 0; }
 setTimeout(() => { E.resize(); showTitle(); $('loading').hidden = true; requestAnimationFrame(loop); window.__chOK = true; }, 30);
-window.__ch = { G, inp, cars, begin, S, showTitle, lose, BANK, CAMS, sig, sim: (s) => { for (let i = 0; i < s * 60; i++) sim(1 / 60); } };
+window.__ch = { G, inp, cars, begin, S, showTitle, lose, BANK, CAMS, sig, offense, MUS, sim: (s) => { for (let i = 0; i < s * 60; i++) sim(1 / 60); } };

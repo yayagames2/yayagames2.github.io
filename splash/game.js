@@ -190,11 +190,11 @@ const MB = {
     // podium + confetti cannons
     for (const s of [-1, 1]) { const cn = new THREE.Group(); add(GEO.cyl, gloss('#2a2a3a', { metalness: .7 }), cn, 0, .45, 0).scale.set(.35, .9, .35); add(GEO.tor, gloss('#ffd02a'), cn, 0, .95, 0).scale.set(.38, .38, .9); cn.rotation.x = Math.PI / 2; cn.position.set(s * 5.2, TOPY, z - 1.2); par.add(cn); }
     return l; },
-  balls(par, z, o) { const n = o.n || 4, r = 1.55, gap = o.gap || 1.15, step = 2 * r + gap; let zz = z - gap - r + .25;
-    for (let i = 0; i < n; i++) { const x = (o.zig ? (i % 2 ? 1.3 : -1.3) : 0), cy = .42, b = { k: 'ball', c: V3(x, cy, zz), r, y0: cy, ph: i * 1.7 }; COL.push(b);
+  balls(par, z, o) { const n = o.n || 4, r = 1.6, gap = o.gap || .8, step = 2 * r + gap; let zz = z - gap - r + .25;
+    for (let i = 0; i < n; i++) { const x = (o.zig ? (i % 2 ? 1.0 : -1.0) : 0), cy = .42, b = { k: 'ball', c: V3(x, cy, zz), r, y0: cy, ph: i * 1.7 }; COL.push(b);
       const m = new THREE.Mesh(GEO.sph, new THREE.MeshPhysicalMaterial({ color: C(i % 2 ? '#ff2a3a' : '#ff4a2a'), roughness: .25, clearcoat: LOW ? 0 : 1, clearcoatRoughness: .08, sheen: LOW ? 0 : .3, sheenColor: C('#ffb0b0') })); m.scale.setScalar(r); m.castShadow = true; m.receiveShadow = true; par.add(m); b.mesh = m; b.foam = foamRing(par, x, zz, Math.sqrt(Math.max(.1, r * r - cy * cy)));
       const band = new THREE.Mesh(GEO.tor, gloss('#ffffff')); band.scale.set(r * 1.005, r * 1.005, .35); band.rotation.x = Math.PI / 2; m.add(band); band.scale.set(1.005, 1.005, .22);
-      MODS.push(dt => { b.c.y = b.y0 + Math.sin(tNow * 1.3 + b.ph) * .1; m.position.copy(b.c); b.foam.scale.setScalar(1 + Math.sin(tNow * 1.3 + b.ph) * .04); m.rotation.z = Math.sin(tNow * .9 + b.ph) * .06; });
+      MODS.push(dt => { b.c.y = b.y0 + Math.sin(tNow * 1.3 + b.ph) * .06; m.position.copy(b.c); b.foam.scale.setScalar(1 + Math.sin(tNow * 1.3 + b.ph) * .04); m.rotation.z = Math.sin(tNow * .9 + b.ph) * .04; });
       zz -= step; }
     return n * step + gap * .5; },
   sweeper(par, z, o) { const R0 = 6.6, cz = z - R0, w = o.w || 1.1, arms = o.arms || 1; const disc = { k: 'disc', cx: 0, cz, r: R0, top: TOPY, w: 0 }; COL.push(disc);
@@ -431,7 +431,7 @@ const _v = V3(), _w = V3();
 function ground(p, maxUp = .5) { let best = null; const px = p.x, pz = p.z;
   for (const c of COL) { let y = null, sx = 0, sz = 0, cx = 0, cz = 0, slip = 0;
     if (c.k === 'box') { if (c.solid || c.off) continue; if (px < c.x0 - .12 || px > c.x1 + .12 || pz < c.z0 - .12 || pz > c.z1 + .12) continue; y = c.top; if (c.px) sx = c.px; if (c.cvx || c.cvz) { cx = c.cvx || 0; cz = c.cvz || 0; } }
-    else if (c.k === 'ball') { const dx = px - c.c.x, dz = pz - c.c.z, d = Math.hypot(dx, dz); if (d > c.r * .8) continue; y = c.c.y + Math.sqrt(c.r * c.r - d * d); const k = G * .6 * d / c.r; if (d > 1e-3) { sx = dx / d * k; sz = dz / d * k; } slip = .8; }
+    else if (c.k === 'ball') { const dx = px - c.c.x, dz = pz - c.c.z, d = Math.hypot(dx, dz); if (d > c.r * .95) continue; y = c.c.y + Math.sqrt(c.r * c.r - d * d); const k = G * .2 * Math.pow(d / c.r, 2); if (d > 1e-3) { sx = dx / d * k; sz = dz / d * k; } slip = .35; }
     else if (c.k === 'log') { if (px < c.x0 || px > c.x1) continue; const dz = pz - c.z; if (Math.abs(dz) > c.r * .86) continue; y = c.y + Math.sqrt(c.r * c.r - dz * dz); sz = G * .42 * dz / c.r; cz = c.w * c.r; slip = .55; }
     else if (c.k === 'disc') { const dx = px - c.cx, dz = pz - c.cz; if (dx * dx + dz * dz > c.r * c.r) continue; y = c.top + (c.tx || 0) * dx + (c.tz || 0) * dz; if (c.tx || c.tz) { sx = -(c.tx || 0) * G * 2.2; sz = -(c.tz || 0) * G * 2.2; } if (c.w) { cx = -c.w * dz; cz = c.w * dx; } }
     else continue;

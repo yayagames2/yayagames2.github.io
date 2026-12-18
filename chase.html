@@ -94,6 +94,13 @@ body{color:#fff;background:#070a1a}
 .drift{position:fixed;z-index:6;left:50%;transform:translateX(-50%) skewX(-10deg);bottom:max(112px,calc(env(safe-area-inset-bottom) + 106px));font-weight:900;font-style:italic;font-size:24px;color:#ffd23a;text-shadow:0 0 16px #ff6a1a,0 3px 0 #5a1a00;pointer-events:none;direction:ltr}.drift b{color:#fff}
 @media (orientation:portrait) and (max-width:520px){#hud{gap:4px}#hud .pill{padding:4px 7px;min-width:0}#hud .pill small{display:none}#hud .pill b{font-size:13px!important}#hud .hp{width:44px}#hud .rb{width:36px;height:36px}.bankc i{font-size:12px}}
 @media (orientation:portrait){.drift{bottom:max(236px,calc(env(safe-area-inset-bottom) + 228px))}}
+.crime{left:auto;right:auto;transform:none;inset-inline-start:12px;top:max(66px,calc(env(safe-area-inset-top) + 62px));min-width:0;width:min(330px,calc(100vw - 166px));padding:7px 10px}
+.crime b{font-size:16px}.crime span{font-size:13px}
+.crime.on{animation:cr2 .35s ease-out,crb .4s steps(1) 4}@keyframes cr2{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.radio{top:max(146px,calc(env(safe-area-inset-top) + 142px));max-width:min(300px,calc(100vw - 166px))}
+.bust{top:auto;bottom:max(108px,calc(env(safe-area-inset-bottom) + 100px))}
+body #toast{top:auto;bottom:max(100px,calc(env(safe-area-inset-bottom) + 94px));max-width:min(520px,calc(100vw - 300px));font-size:13px}
+@media (orientation:portrait){.bust{bottom:max(262px,calc(env(safe-area-inset-bottom) + 254px))}body #toast{bottom:max(300px,calc(env(safe-area-inset-bottom) + 292px))}.drift{bottom:max(320px,calc(env(safe-area-inset-bottom) + 312px))}.msg{top:36%}}
 </style>
 </head>
 <body>
