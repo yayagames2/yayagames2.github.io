@@ -570,7 +570,7 @@ function cpReached(i) { const cp = CPS[i]; if (cp && cp.flags) cp.flags.forEach(
 function finishRacer(r) { r.done = true; r.finT = raceT; r.place = ++finOrder; r.celeb = CLIPS.hiphop ? (r.place === 1 ? rp(['cheer', 'cart', 'brk', 'hiphop']) : rp(['dance', 'dance2', 'hiphop', 'rumba', 'cheer'])) : null; setAnim(r, r.celeb || 'cheer'); if (r.me) { CROWD_H.value = 2.2; SFX.win(); SFX.crowd(1.2, 2.4); for (let i = 0; i < 120; i++) FX.emit(V3(rnd(-5, 5), TOPY + rnd(3, 6), r.p.z + rnd(-1, 1)), V3(rnd(-3, 3), rnd(2, 7), rnd(-3, 3)), pick(CONFETTI), .14, rnd(1.6, 2.6), 6); setTimeout(endRace, 1800); } }
 function endRace() { if (state !== 'race') return; state = 'end'; MUS.stop(); MUS.muffle(false); const r = ME; const place = r.place || placeOf(r);
   $('hud').hidden = true; $('joy').hidden = true; $('btns').hidden = true; $('prog').hidden = true;
-  const es = $('endSheet'); es.hidden = false;
+  const es = $('endSheet'); es.classList.toggle('low', MODE !== 'endless'); es.hidden = MODE !== 'endless'; if (MODE !== 'endless') setTimeout(() => { if (state === 'end') es.hidden = false; }, 1400);
   if (MODE === 'endless') { const m = Math.floor(ME.prog); S.bestE = Math.max(S.bestE || 0, m); S.save(); $('eIc').textContent = '🌊'; $('eT').textContent = T('ההרפתקה נגמרה!', 'Splashed out!'); $('eStars').style.display = 'none';
     $('eRes').innerHTML = `<span>📏 ${m} ${T('מ׳', 'm')}</span><span>👑 ${S.bestE} ${T('מ׳', 'm')}</span>`; $('eNext').hidden = true; BRD.offer(es.querySelector('.card'), m); return; }
   const st = place === 1 ? 3 : place <= 3 ? 2 : 1; S.stars[LI] = Math.max(S.stars[LI] || 0, st); const bt = S.best[LI]; if (!bt || r.finT < bt) S.best[LI] = +r.finT.toFixed(1); S.save();
@@ -639,6 +639,7 @@ function camTick(dt) { if (window.__sdCam) { const q = window.__sdCam; camera.po
   let tp, tl; if (state === 'title') { const a = tNow * .18; tp = V3(Math.sin(a) * 9, TOPY + 4.2, -5 + Math.cos(a) * 9); tl = V3(0, TOPY + 1.2, -5.5); }
   else if (state === 'intro') { const L = MODE === 'endless' ? 60 : COURSE.len, k = clamp(introT / 3.2, 0, 1), e = k * k * (3 - 2 * k); const z = lerp(-L - 6, 6, e); tp = V3(Math.sin(k * 2.4) * 10, TOPY + lerp(26, 5.5, e), z + lerp(-4, 7, e)); tl = V3(0, TOPY, z - lerp(14, 5, e)); }
   else if (!ME) { tp = camP.clone(); tl = camL.clone(); }
+  else if (state === 'end' && MODE !== 'endless' && ME.done) { const p = ME.p; camY0 = lerp(camY0, Math.max(TOPY, p.y), Math.min(1, dt * 3)); const sw = Math.sin(tNow * .35) * 1.6; tp = V3(p.x * .5 + sw, camY0 + (port ? 3.4 : 2.4), p.z - (port ? 9.4 : 7.2)); tl = V3(p.x * .5, camY0 + (port ? -1.9 : -.2), p.z + 1); }
   else { const p = ME.p, back = port ? 8.4 : 7.4, up = port ? 4.6 : 3.8; camY0 = lerp(camY0, Math.max(TOPY, p.y), Math.min(1, dt * 3)); tp = V3(p.x * .72, camY0 + up, p.z + back); tl = V3(p.x * .88, camY0 + .9, p.z - 5.5); }
   const k = state === 'intro' || state === 'title' ? 1 : Math.min(1, dt * (state === 'count' ? 3 : 6)); camP.lerp(tp, k); camL.lerp(tl, k); let sx = 0, sy = 0; if (shake > 0) { shake -= dt; sx = rnd(-1, 1) * shake * .5; sy = rnd(-1, 1) * shake * .5; }
   camera.position.set(camP.x + sx, camP.y + sy, camP.z); camera.lookAt(camL);

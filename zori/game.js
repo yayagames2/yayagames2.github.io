@@ -8,8 +8,8 @@ import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
 loadClips(); loadClips('lib/anim/zori.json');
 const ZCL = { t: 0, w: 0, last: 0, id: null, d: 0 };
 function zoriPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (ZCL.last || now)); ZCL.last = now; ZCL.t += dt;
-  if (state === 'title' || state === 'done') { let id = state === 'done' ? 'cheer' : ['dance2', 'wave', 'dance1'][ZCL.d % 3]; if (id !== ZCL.id) ZCL.t = 0; ZCL.id = id; if (state === 'title' && ZCL.t > (id === 'wave' ? 3 : 8)) ZCL.d++; ZCL.w += (1 - ZCL.w) * Math.min(1, dt * 5); clipLayer(m, id, clipU(id, ZCL.t), ZCL.w); return; }
-  if (state !== 'play') return; ZCL.id = null; const UP = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'], ARMS = UP.slice(5);
+  if (state === 'title' || state === 'done') { let id = state === 'done' ? (ZCL.cel || (ZCL.cel = ['cheer', 'hiphop', 'cheer', 'rumba'][Math.floor(Math.random() * 4)])) : ['dance2', 'wave', 'hiphop', 'dance1', 'rumba'][ZCL.d % 5]; if (id !== ZCL.id) ZCL.t = 0; ZCL.id = id; if (state === 'title' && ZCL.t > (id === 'wave' ? 3 : 8)) ZCL.d++; ZCL.w += (1 - ZCL.w) * Math.min(1, dt * 5); clipLayer(m, id, clipU(id, ZCL.t), ZCL.w); return; }
+  if (state !== 'play') return; ZCL.id = null; ZCL.cel = null; const UP = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'], ARMS = UP.slice(5);
   // landing detection
   if (P.ground && !ZCL.g && ZCL.vy < -7 && !P.vine && !P.zip) ZCL.landT = .42; ZCL.g = P.ground && !P.vine && !P.zip; ZCL.vy = P.vel.y; ZCL.landT = Math.max(0, (ZCL.landT || 0) - dt);
   ZCL.airT = ZCL.g || P.vine || P.zip ? 0 : (ZCL.airT || 0) + dt; ZCL.hangT = P.vine || P.zip ? (ZCL.hangT || 0) + dt : 0;
@@ -18,6 +18,7 @@ function zoriPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, n
   else if (!P.ground && !P.dead) { if (P.vel.y > 0 && ZCL.airT < .7) clipLayer(m, 'jump', Math.min(1, .46 + ZCL.airT * .9), .85); else clipLayer(m, 'fallidle', clipU('fallidle', ZCL.airT), Math.min(.85, Math.max(0, ZCL.airT - .25) * 3)); }
   else if (ZCL.landT > 0 && sp < 3) clipLayer(m, 'land', .34 + (.42 - ZCL.landT) / .42 * .5, Math.min(1, ZCL.landT * 5), { hips: 1 });
   else if (ZRUN.a > .05) clipLayer(m, 'run', ((P.phase / (Math.PI * 2)) % 1 + 1) % 1, Math.min(1, ZRUN.a * 1.2));
+  ZCL.idleT = P.ground && !P.vine && !P.zip && sp < .3 && ZRUN.a < .05 ? (ZCL.idleT || 0) + dt : 0; if (ZCL.idleT > 3) clipLayer(m, 'look', clipU('look', ZCL.idleT - 3), Math.min(.9, (ZCL.idleT - 3) * 2), { only: UP });
   ZCL.thrT = Math.max(0, (ZCL.thrT || 0) - dt); if (ZCL.thrT > 0) clipLayer(m, 'throw', .18 + (.55 - ZCL.thrT) / .55 * .4, Math.min(1, ZCL.thrT * 8), { rel: 1, only: UP });
   ZCL.hitT = Math.max(0, (ZCL.hitT || 0) - dt); if (ZCL.hitT > 0) clipLayer(m, 'hit', .1 + (.6 - ZCL.hitT) / .6 * .55, Math.min(1, ZCL.hitT * 6), { rel: 1, only: UP }); }
 
@@ -374,12 +375,12 @@ function buildVisuals() {
     }
   }
   /* --- vines --- */
-  const vineM = new THREE.MeshStandardMaterial({ color: C(T.night ? '#3f7a4a' : '#5a7a2a'), roughness: .8 });
+  const vineM = new THREE.MeshStandardMaterial({ color: C(T.night ? '#5aa060' : '#86a83a'), roughness: .75, emissive: C('#3a5a10'), emissiveIntensity: .35 });
   const vleafM = new THREE.MeshStandardMaterial({ map: leafCardTex(), transparent: true, alphaTest: .4, side: THREE.DoubleSide, roughness: .7 });
   for (const v of W.vines) {
     v.pts = []; for (let i = 0; i <= 10; i++) v.pts.push(new THREE.Vector3());
     v.curve = new THREE.CatmullRomCurve3(v.pts);
-    v.mesh = new THREE.Mesh(new THREE.TubeGeometry(v.curve, 20, .085, 6), vineM); v.mesh.castShadow = true; G.add(v.mesh);
+    v.mesh = new THREE.Mesh(new THREE.TubeGeometry(v.curve, 20, .12, 7), vineM); v.mesh.castShadow = true; G.add(v.mesh);
     // canopy blob the vine hangs from
     const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6, 1), leafM.clone()); blob.material.color.set(T.leaf[0]); blob.position.copy(v.A).add(V1.set(0, 1.4, 0)); blob.scale.set(1.4, .8, 1.2); blob.castShadow = true; G.add(blob);
     v.leaves = []; for (let i = 0; i < 5; i++) { const lf = new THREE.Mesh(new THREE.PlaneGeometry(.7, .7), vleafM); G.add(lf); v.leaves.push(lf); }
@@ -615,7 +616,7 @@ function updateVineShape(v, t) {
     v.tip.x += ((A.x + sx) - v.tip.x) * .08; v.tip.z += ((A.z + sz) - v.tip.z) * .08; v.tip.y += ((A.y - v.len) - v.tip.y) * .08; }
   for (let i = 0; i <= 10; i++) { const k = i / 10; v.pts[i].set(lerp(A.x, v.tip.x, k), lerp(A.y, v.tip.y, k), lerp(A.z, v.tip.z, k));
     const sag = Math.sin(k * Math.PI) * (v === P.vine ? .15 : .35); v.pts[i].x += sag * .4; v.pts[i].z -= sag * .2; }
-  v.mesh.geometry.dispose(); v.mesh.geometry = new THREE.TubeGeometry(v.curve, 16, .085, 6);
+  v.curve.needsUpdate = true; v.mesh.geometry.dispose(); v.mesh.geometry = new THREE.TubeGeometry(v.curve, 16, .12, 7);
   v.leaves.forEach((lf, i) => { const p = v.pts[2 + i * 1.6 | 0]; lf.position.copy(p); lf.rotation.set(.4, i * 1.3 + t * .2, .2); });
 }
 
@@ -690,7 +691,8 @@ function driveZori() { if (!ZMX) return; const sp = Math.hypot(P.vel.x, P.vel.z)
   HERO.root.getWorldQuaternion(_zq).invert(); for (const [j, b] of ZMAP) ZMX.from(b, HERO[j], _zq); ZMX.hips(_z0); ZMX.apply(); }
 const heroLight = new THREE.PointLight(0xbfe8ff, 0, 14, 1.6); scene.add(heroLight);
 const pose = { al: 0, ar: 0, alz: .15, arz: .15, el: -.3, er: -.3, ll: 0, lr: 0, sl: 0, sr: 0, lean: 0 };
-function handPos(out) { HERO.root.updateMatrixWorld(true); HERO.handL.getWorldPosition(V1); HERO.handR.getWorldPosition(V2); return out.copy(V1).add(V2).multiplyScalar(.5); }
+function handPos(out) { HERO.root.updateMatrixWorld(true); if (ZMX && ZMX.B && ZMX.B.LeftHand && HERO.root.visible !== undefined) { ZMX.B.LeftHand.getWorldPosition(V1); ZMX.B.RightHand.getWorldPosition(V2); return out.copy(V1).add(V2).multiplyScalar(.5).add(_hUp.set(0, .07, 0)); } HERO.handL.getWorldPosition(V1); HERO.handR.getWorldPosition(V2); return out.copy(V1).add(V2).multiplyScalar(.5); }
+const _hUp = new THREE.Vector3();
 
 /* ================= player state ================= */
 const P = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), prevY: 0, ground: false, plat: null, coyote: 0, buf: 0, face: 0, vine: null, ropeL: 0, zip: null, zipT: 0, zipV: 0,
@@ -1108,4 +1110,4 @@ state = 'title'; showScreens();
 requestAnimationFrame(frame);
 setTimeout(() => { $('loading').hidden = true; }, 300);
 window.__zoriOK = true;
-window.__z = { startLevel, respawn, P, get W() { return W; }, get state() { return state; }, keys, inp, releaseVine };
+window.__z = { startLevel, respawn, grabVine, P, get W() { return W; }, get state() { return state; }, keys, inp, releaseVine };
