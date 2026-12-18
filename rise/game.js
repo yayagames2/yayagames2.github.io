@@ -215,7 +215,7 @@ function zipStep(dt) { const P = PL, z = P.zip; z.sp = Math.min(11, z.sp + dt * 
   if (z.u >= 1) { P.st = 'air'; P.zip = null; P.v.set(z.dir.x * 3.5, 1, z.dir.z * 3.5); P.airT = 0; P.peak = P.p.y; P.noGrab = 0; setTimeout(() => { z.hd.position.copy(z.a); }, 1500); } }
 // wind gusts from the rooftops up to the islands – the flags show where they come from
 const WIND = { t: 6, on: 0, k: 0, d: V3(1, 0, 0), a: 0 }; if ($('wnd')) $('wnd').textContent = T('💨 רוח', '💨 Wind');
-function windTick(dt) { const y = PL.p.y, zone = y > 30 && y < 120; WIND.t -= dt; if (WIND.t <= 0) { if (WIND.on) { WIND.on = 0; WIND.t = rnd(6, 10); } else if (zone) { WIND.on = 1; WIND.t = rnd(2, 3); WIND.a = rnd(0, TAU); WIND.d.set(Math.cos(WIND.a), 0, Math.sin(WIND.a)); A.noise(2.6, 'bandpass', 500, .6, .07, 0, 900); tip(T('💨 משב רוח! תיזהרו', '💨 Gust of wind! Careful'), 2); } else WIND.t = 3; }
+function windTick(dt) { const y = PL.p.y, zone = y > 30 && y < 120; WIND.t -= dt; if (WIND.t <= 0) { if (WIND.on) { WIND.on = 0; WIND.t = rnd(6, 10); } else if (zone) { WIND.on = 1; WIND.t = rnd(2, 3); WIND.a = rnd(0, TAU); WIND.d.set(Math.cos(WIND.a), 0, Math.sin(WIND.a)); A.noise(2.6, 'bandpass', 500, .6, .07, 0, 900); tip(T('💨 משב רוח – הוא רק מזיז קצת בקפיצה', '💨 Gust of wind – it only nudges you a little mid-jump'), 2); } else WIND.t = 3; }
   WIND.k = lerp(WIND.k, WIND.on && zone ? 1 : 0, Math.min(1, dt * 2.5)); $('wnd') && ($('wnd').style.opacity = WIND.k.toFixed(2)); }
 // rescue balloon: once per climb it catches a big fall and carries you back up
 const BAL = { used: 0, t: 0, from: V3(), to: V3(), g: null };
@@ -271,7 +271,11 @@ const HU = makeHuman(); scene.add(HU.root); const J = HU.J; const JN = Object.ke
 // Mixamo character (Remy) driven by the procedural rig; the procedural body stays as a fallback until it loads
 let MX = null; const MXMAP = [['hips', 'Hips'], ['spine', 'Spine'], ['chest', 'Spine2'], ['neck', 'Neck'], ['head', 'Head'], ['shL', 'RightArm'], ['elL', 'RightForeArm'], ['haL', 'RightHand'], ['shR', 'LeftArm'], ['elR', 'LeftForeArm'], ['haR', 'LeftHand'], ['thL', 'RightUpLeg'], ['knL', 'RightLeg'], ['anL', 'RightFoot'], ['thR', 'LeftUpLeg'], ['knR', 'LeftLeg'], ['anR', 'LeftFoot']];
 const _mxQ = new THREE.Quaternion(), _mxD = V3(), HIP0 = J.hips.userData.base.clone();
-loadMix().then(src => { if (!src) return; MX = new MixRig(src, 1.78); HU.root.add(MX.holder); HU.root.traverse(o => { if (o.isMesh && !MX.meshes.includes(o)) o.visible = false; }); });
+const RCH = [['remy', 'Remy'], ['kai', 'Kai'], ['leo', 'Leo'], ['zoe', 'Zoe'], ['max', 'Max'], ['nia', 'Nia'], ['rio', 'Rio'], ['luna', 'Luna']];
+let rci = 0; try { rci = Math.max(0, RCH.findIndex(c => c[0] === localStorage.getItem('rise-char'))); } catch (e) { }
+function setChar(i) { rci = (i + RCH.length) % RCH.length; const k = RCH[rci][0]; try { localStorage.setItem('rise-char', k); } catch (e) { } if ($('cName')) $('cName').textContent = RCH[rci][1];
+  loadMix('lib/chars/' + k + '.glb').then(src => { if (!src || RCH[rci][0] !== k) return; if (MX) HU.root.remove(MX.holder); MX = new MixRig(src, 1.78); HU.root.add(MX.holder); HU.root.traverse(o => { if (o.isMesh && !MX.meshes.includes(o)) o.visible = false; }); }); }
+setChar(rci); if ($('cPrev')) { $('cPrev').onclick = () => { A.ac && A.ac(); setChar(rci - 1); }; $('cNext').onclick = () => { A.ac && A.ac(); setChar(rci + 1); }; }
 /* ---- Mixamo motion clips (jump / fall / land / hang / climb / cheer) layered over the procedural rig ---- */
 const ANIM = { C: null, cur: null, prev: null, fade: 1, w: 0, dt: 0 };
 const ACL = { hang: { k: 'Hanging Idle', loop: 1, dur: 4.7 }, climb: { k: 'Climbing Up Wall' }, jump: { k: 'Jumping Up', from: .46, sp: 1.15 }, wall: { k: 'Jump From Wall', from: .3, sp: 1.1 },
@@ -328,7 +332,7 @@ function stepPlayer(dt) { const P = PL, mi = moveIntent(); if (P.st === 'zip') {
   let spd = 0; if (mi.L > 0 && !P.stun) spd = mi.L < .75 ? 2.3 * mi.L / .75 : 5.4; const tv = mi.d.clone().multiplyScalar(spd); const k = Math.min(1, (P.onG ? 14 : 3.2) * dt); P.v.x = lerp(P.v.x, tv.x, k); P.v.z = lerp(P.v.z, tv.z, k);
   if (mi.L > .1 && !P.stun) { const tf = Math.atan2(mi.d.x, mi.d.z); let d = tf - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * (P.onG ? 12 : 5)); }
   if (P.jb > 0 && (P.onG || P.coy > 0) && !P.stun) { P.v.y = 7.7; P.jumped = 1; P.jk = Math.random() < .5 ? 'jump' : 'jump2'; P.fromHang = 0; P.onG = 0; P.coy = 0; P.jb = 0; P.st = 'air'; P.airT = 0; P.peak = P.p.y; A.noise(.08, 'lowpass', 600, 1, .05); A.voice && Math.random() < .3 && A.tone(260, .08, 'sine', .03); }
-  if (WIND.k > .01) { const wf = WIND.k * (P.onG ? .9 : 2.3); P.p.x += WIND.d.x * wf * dt; P.p.z += WIND.d.z * wf * dt; } P.p.x += P.v.x * dt; P.p.z += P.v.z * dt; collideH();
+  if (WIND.k > .01 && !P.onG) { const wf = WIND.k * .7; P.p.x += WIND.d.x * wf * dt; P.p.z += WIND.d.z * wf * dt; } P.p.x += P.v.x * dt; P.p.z += P.v.z * dt; collideH();
   const y0 = P.p.y; const GRV = P.p.y > 118 ? 11.5 : 20; P.v.y = Math.max(-40, P.v.y - GRV * dt); P.p.y += P.v.y * dt; if (P.v.y > 0) ceiling();
   const g = groundAt(P.p.x, P.p.z, Math.max(y0, P.p.y)); P.gH = g.h; P.gCol = g.col;
   if (P.onG) { if (g.h >= P.p.y - .45 && P.v.y <= 0) { P.p.y = g.h; P.v.y = 0; } else { P.onG = 0; P.coy = .17; P.st = 'air'; P.airT = 0; P.peak = P.p.y; } }
@@ -374,6 +378,20 @@ function guideYaw() { // camera sits behind the player, looking at the next obst
   if (bd > 12) for (let i = 0; i < ROUTE.length; i++) { const r = ROUTE[i]; const dd = Math.hypot(r.x - P.x, r.z - P.z) + Math.abs(r.y - P.y) * 2; if (dd < bd) { bd = dd; best = i; } }
   routeI = best; let j = Math.min(ROUTE.length - 1, best + 1); while (j < ROUTE.length - 1 && Math.hypot(ROUTE[j].x - P.x, ROUTE[j].z - P.z) < 2.5) j++;
   const t = ROUTE[Math.min(ROUTE.length - 1, j + 1)], t1 = ROUTE[j]; const tx = (t1.x * 2 + t.x) / 3 - P.x, tz = (t1.z * 2 + t.z) / 3 - P.z; return Math.atan2(-tx, -tz); }
+// "where next?" guide: after a moment without progress, a glowing golden marker bobs over the next landing spot (+ an edge arrow when it's off-screen)
+const GUIDE = { g: new THREE.Group(), last: 0, still: 0, k: 0, best: 0 };
+{ const gm = new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: .95, depthTest: false }); const cone = new THREE.Mesh(new THREE.ConeGeometry(.42, .8, 4), gm); cone.rotation.x = Math.PI; cone.renderOrder = 9; GUIDE.g.add(cone); GUIDE.cone = cone;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.75, .07, 8, 36), new THREE.MeshBasicMaterial({ color: '#ffe46a', transparent: true, opacity: .8, depthTest: false })); ring.rotation.x = Math.PI / 2; ring.renderOrder = 9; GUIDE.g.add(ring); GUIDE.ring = ring;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.4, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#fff2a0', transparent: true, opacity: .35, depthWrite: false })); beam.position.y = 1.2; GUIDE.g.add(beam); GUIDE.beam = beam; GUIDE.g.visible = false; scene.add(GUIDE.g); }
+function guideTarget() { const P = PL.p; let j = routeI; while (j < ROUTE.length - 1 && Math.hypot(ROUTE[j].x - P.x, ROUTE[j].z - P.z) < 1.8 && Math.abs(ROUTE[j].y - P.y) < 1.3) j++; if (j === routeI && ROUTE[j].y < P.y - 1.5) j = Math.min(ROUTE.length - 1, j + 1); return ROUTE[j]; }
+function guideTick(dt, t) { if (state !== 'play' || !ROUTE.length) { GUIDE.g.visible = false; $('gArr') && ($('gArr').hidden = true); return; } const P = PL;
+  if (routeI > GUIDE.best) { GUIDE.best = routeI; GUIDE.still = 0; } else GUIDE.still += dt; if (routeI < GUIDE.best - 3) GUIDE.best = routeI;
+  const want = GUIDE.still > 4.5 || (P.onG && P.v.lengthSq() < .05 && GUIDE.still > 2) ? 1 : 0; GUIDE.k = lerp(GUIDE.k, want, Math.min(1, dt * 3));
+  const tg = guideTarget(); if (!tg || GUIDE.k < .02) { GUIDE.g.visible = false; $('gArr') && ($('gArr').hidden = true); return; }
+  GUIDE.g.visible = true; GUIDE.g.position.set(tg.x, tg.y + .05, tg.z); const b = Math.abs(Math.sin(t * 3.2)); GUIDE.cone.position.y = 2.0 + b * .45; GUIDE.cone.rotation.y = t * 2; GUIDE.ring.scale.setScalar(1 + (t * 1.2 % 1) * .5); GUIDE.ring.material.opacity = (1 - (t * 1.2 % 1)) * .8 * GUIDE.k; GUIDE.cone.material.opacity = .95 * GUIDE.k; GUIDE.beam.material.opacity = .3 * GUIDE.k;
+  const a = $('gArr'); if (!a) return; const v = V3(tg.x, tg.y + 1.5, tg.z).project(camera); const off = v.z > 1 || Math.abs(v.x) > .9 || Math.abs(v.y) > .9;
+  if (!off) { a.hidden = true; return; } let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -y; } const m = Math.max(Math.abs(x), Math.abs(y)) || 1; x /= m; y /= m; a.hidden = false; a.style.opacity = GUIDE.k.toFixed(2);
+  a.style.left = ((x * .86 + 1) / 2 * innerWidth) + 'px'; a.style.top = ((1 - (y * .8 + 1) / 2) * innerHeight) + 'px'; a.style.transform = `translate(-50%,-50%) rotate(${Math.atan2(-y, x)}rad)`; }
 function updCam(dt, snap) { const P = PL.p, port = innerWidth < innerHeight; const want = port ? 6.4 : 5.2; const tgt = V3(P.x, P.y + (PL.st === 'hang' ? 2.0 : 1.55) + (state === 'play' ? camLift : 0), P.z); if (snap) camT.copy(tgt); else camT.lerp(tgt, Math.min(1, dt * 10));
   lookT -= dt; if (lookT <= 0 && state === 'play') { const g = guideYaw(); { let dh = 0; for (let i = routeI + 1; i <= Math.min(ROUTE.length - 1, routeI + 3); i++) dh = Math.max(dh, ROUTE[i].y - P.y); const tp = .3 + clamp(dh * .085, 0, .42); camPitch = lerp(camPitch, tp, Math.min(1, dt * 1.6)); camLift = lerp(camLift, clamp(dh * .22, 0, 1.1), Math.min(1, dt * 2)); } let d = g - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); PL.landBoost = Math.max(0, (PL.landBoost || 0) - dt); if (PL.onG && PL.prevAir) PL.landBoost = .9; PL.prevAir = !PL.onG; camYaw += d * Math.min(1, dt * (PL.onG ? (PL.landBoost > 0 ? 6 : 3.4) : 1.0)); }
   if (state === 'title') camYaw += dt * .12;
@@ -390,7 +408,7 @@ let bigTo = 0; function bigTxt(a, b = '', d = 1500) { $('big').innerHTML = a + (
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function updHud() { const h = Math.max(0, PL.p.y); curH = h; $('nH').textContent = Math.round(h); if (h > S.best + .5) { S.best = Math.round(h); if (Math.random() < .05) S.save(); } $('nB').textContent = S.best; $('nT').textContent = fmt(playT); $('mF').style.height = clamp(h / TOPY * 100, 0, 100) + '%'; $('mB').style.bottom = clamp(S.best / TOPY * 100, 0, 100) + '%'; }
 function cpMark() { CPV.forEach((v, i) => { const on = S.mode === 'easy' && i <= S.cp; v.ring.material.color.set(on ? '#5aff9a' : '#ffb21a'); v.bm.visible = !on; v.g.visible = S.mode === 'easy'; }); }
-function spawnAt(i) { if (i >= 0 && CPS[i]) { PL.p.copy(CPS[i]); } else PL.p.set(0, 0, 1.5); PL.v.set(0, 0, 0); PL.st = 'idle'; PL.onG = 1; PL.hang = null; PL.gH = PL.p.y; PL.face = Math.PI; routeI = 0; camYaw = ROUTE.length ? guideYaw() : 0; updCam(0, true); }
+function spawnAt(i) { if (i >= 0 && CPS[i]) { PL.p.copy(CPS[i]); } else PL.p.set(0, 0, 1.5); PL.v.set(0, 0, 0); PL.st = 'idle'; PL.onG = 1; PL.hang = null; PL.gH = PL.p.y; PL.face = Math.PI; routeI = 0; GUIDE.best = 0; GUIDE.still = 0; camYaw = ROUTE.length ? guideYaw() : 0; updCam(0, true); }
 function start() { A.ac(); state = 'play'; BAL.used = 0; curW = -1; PL.safe = null; if (BAL.g) BAL.g.visible = false; $('title').hidden = true; $('hud').hidden = false; $('meter').hidden = false; $('ctl').hidden = false; $('joy').hidden = $('bJ').hidden = !isTouch; $('cpBtn').hidden = S.mode !== 'easy'; ['endS', 'pauseS'].forEach(i => $(i).hidden = true);
   if (S.mode !== 'easy') S.cp = -1; spawnAt(S.mode === 'easy' ? S.cp : -1); playT = S.mode === 'easy' && S.cp >= 0 ? (S.t || 0) : 0; cpMark(); updHud();
   if (!S.tut) { tip(T('🕹️ ג׳ויסטיק לריצה · גררו את המסך כדי להסתובב · ⤒ קפיצה', '🕹️ Joystick to run · drag the screen to look · ⤒ jump'), 6); setTimeout(() => state === 'play' && tip(T('🧗 קפצו אל קיר גבוה – הדמות תיתפס בקצה. לחצו ⤒ כדי לטפס!', '🧗 Jump at a tall wall – you’ll grab the edge. Press ⤒ to climb up!'), 6), 7000); S.tut = 1; S.save(); }
@@ -437,7 +455,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { S.t
 /* ================= LOOP ================= */
 let last = performance.now(), hudT = 0;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.033, (now - last) / 1000); last = now; A.tick && A.tick(); const t = now / 1000;
-  movTick(dt, t); if (state === 'play') { windTick(dt); playT += dt; stepPlayer(dt / 2); stepPlayer(dt / 2); worldTick();
+  movTick(dt, t); if (state === 'play') { windTick(dt); guideTick(dt, t); playT += dt; stepPlayer(dt / 2); stepPlayer(dt / 2); worldTick();
     if (S.mode === 'easy' && PL.onG) CPS.forEach((c, i) => { if (i > S.cp && Math.hypot(PL.p.x - c.x, PL.p.z - c.z) < 1.8 && Math.abs(PL.p.y - c.y) < .6) { S.cp = i; S.t = playT; S.save(); cpMark(); A.tone(660, .12, 'sine', .08); A.tone(990, .2, 'sine', .08, .1); toast(T('✔ נקודת שמירה ', '✔ Checkpoint ') + (i + 1) + '/' + CPS.length); GL.burst(c.clone().add(V3(0, 1, 0)), 40, [[.6, 2, 1.2]], 3, .1, 1, 1); } });
     if (Math.hypot(PL.p.x - SUMMIT.x, PL.p.z - SUMMIT.z) < 2.4 && Math.abs(PL.p.y - SUMMIT.y) < 1.5) win();
     hudT -= dt; if (hudT <= 0) { hudT = .1; updHud(); } }
@@ -450,4 +468,4 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.033, (n
 hubButtons(['homeT'], A); $('homeT').innerHTML = ICO.home('#ffffff'); qualityButton('qBtn', S);
 if (EN) { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 E.resize(); toTitle(); setTimeout(() => { $('loading').hidden = true; requestAnimationFrame(frame); window.__rsOK = true; }, 30);
-window.__rs = { HU, PL, inp, COL, CPS, MOV, ZIPS, ROUTE, WIND, BAL, PLACE, get SUMMIT() { return SUMMIT; }, TOPY, stepPlayer, start, toTitle, updCam, animHuman, set yaw(v) { camYaw = v; }, get state() { return state; }, set state(v) { state = v; }, spawnAt };
+window.__rs = { GUIDE, get routeI() { return routeI; }, HU, PL, inp, COL, CPS, MOV, ZIPS, ROUTE, WIND, BAL, PLACE, get SUMMIT() { return SUMMIT; }, TOPY, stepPlayer, start, toTitle, updCam, animHuman, set yaw(v) { camYaw = v; }, get state() { return state; }, set state(v) { state = v; }, spawnAt };

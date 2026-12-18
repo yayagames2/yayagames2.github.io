@@ -69,7 +69,7 @@ body{background:#ffe6f4;color:#5a2a4a}
 #sEmpty .bigE{font-size:76px;line-height:1;filter:drop-shadow(0 8px 14px rgba(200,64,122,.25))}#sEmpty p{color:#8a4a72;font-weight:700;margin:0}
 #sload{position:absolute;inset:0;z-index:9;background:rgba(255,230,244,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;backdrop-filter:blur(4px)}
 #sload b{color:#c8407a;font-size:20px}
-.spn{width:56px;height:56px;border-radius:50%;border:6px solid #ffd2ea;border-top-color:#ff5aa8;animation:spn 1s linear infinite}@keyframes spn{to{transform:rotate(360deg)}}
+.spn{position:relative;width:190px;max-width:60vw;height:10px;border-radius:8px;background:#ffd2ea;overflow:hidden;margin:0 auto 14px;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)}.spn::after{content:'';position:absolute;left:0;top:0;bottom:0;width:0;border-radius:8px;background:linear-gradient(90deg,#ff5aa8,#ffe066);box-shadow:0 0 10px #ff5aa8;animation:ldBar 1.5s cubic-bezier(.12,.75,.25,1) forwards}@keyframes ldBar{60%{width:80%}100%{width:96%}}@keyframes spn{to{transform:rotate(360deg)}}
 .selfBtn{width:min(640px,100%);margin:12px auto 0;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:start;padding:12px 16px;border-radius:22px;background:linear-gradient(120deg,#fff,#ffe0f2 55%,#efd8ff);box-shadow:0 8px 22px rgba(200,64,122,.18);border:3px solid #fff}
 .selfBtn span{grid-row:1/3;font-size:40px}.selfBtn b{font-size:19px;color:#c8407a}.selfBtn small{font-size:13px;color:#8a4a72;font-weight:700}
 .selfBtn:active{transform:scale(.98)}

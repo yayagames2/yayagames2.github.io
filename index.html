@@ -219,7 +219,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .gl-in img{width:min(88vw,540px);aspect-ratio:16/10;object-fit:cover;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.12),0 20px 60px rgba(0,0,0,.7),0 0 80px rgba(120,90,255,.35);animation:glPop .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes glPop{from{transform:scale(.85);opacity:0}}
 .gl-in b{color:#fff;font-size:18px;font-weight:800;opacity:.85;direction:ltr}
-.gl-sp{width:46px;height:46px;border-radius:50%;border:5px solid rgba(255,255,255,.18);border-top-color:#ff7a1f;animation:glS 0.9s linear infinite}@keyframes glS{to{transform:rotate(360deg)}}
+.gl-sp{position:relative;width:240px;max-width:60vw;height:10px;border-radius:8px;background:rgba(255,255,255,.18);overflow:hidden;margin:0 auto;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)}.gl-sp::after{content:'';position:absolute;left:0;top:0;bottom:0;width:0;border-radius:8px;background:linear-gradient(90deg,#ff7a1f,#ffe066);box-shadow:0 0 10px #ff7a1f;animation:ldBar 1.5s cubic-bezier(.12,.75,.25,1) forwards}@keyframes ldBar{60%{width:80%}100%{width:96%}}
 .nf-c.post b,.post b{opacity:0}.nf-c.post .sh{background:linear-gradient(0deg,rgba(0,0,0,.35),rgba(0,0,0,0) 40%)}
 #jetiWrap iframe{width:100%;height:100%;border:0;display:block}
 #jetiBack{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2;height:32px;padding:0 12px;border-radius:999px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3);font-size:13px;font-weight:700;color:#fff;white-space:nowrap}

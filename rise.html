@@ -52,6 +52,7 @@ body{background:#1a2230;color:#fff;overflow:hidden}
 .wmap .w.cur::after{content:"📍";position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:15px}
 .wmap .w i{position:absolute;top:4px;right:4px;font-size:9px;font-style:normal}
 .wmtl{width:min(440px,94vw);margin:8px auto 0;font-size:11.5px;font-weight:800;opacity:.85;text-align:center}
+.cpick{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:6px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.2)}.cpick b{min-width:84px;text-align:center;color:#fff;font-weight:900;font-size:17px}.cpick button{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.3);color:#fff;font-size:16px}
 </style>
 </head>
 <body>
@@ -59,6 +60,7 @@ body{background:#1a2230;color:#fff;overflow:hidden}
 <div id="ctl" hidden><div id="look"></div><div class="joy" id="joy"><i></i></div><button id="bJ">⤒<small></small></button></div>
 <div id="hud" hidden><button class="ib" id="pBtn" aria-label="pause">⏸</button><div class="hp" id="hH">📏 <span id="nH">0</span><small>m</small></div><div class="hp"><small>🏆</small><span id="nB">0</span><small>m</small></div><div class="sp"></div><div class="hp" id="hT">⏱ <span id="nT">0:00</span></div><button class="ib" id="cpBtn" aria-label="checkpoint">↩</button></div>
 <div id="meter" hidden><i id="mF"></i><b id="mB"></b></div>
+<div id="gArr" hidden style="position:fixed;z-index:6;width:54px;height:54px;pointer-events:none;filter:drop-shadow(0 0 8px #ffd23a)"><svg viewBox="0 0 54 54" width="54" height="54"><circle cx="27" cy="27" r="24" fill="rgba(30,30,60,.55)" stroke="#ffd23a" stroke-width="3"/><path d="M17 17 L40 27 L17 37 L23 27 Z" fill="#ffd23a"/></svg></div>
 <div id="wnd" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);font:900 15px/1 inherit;color:#fff;background:rgba(40,60,110,.55);padding:7px 14px;border-radius:99px;opacity:0;pointer-events:none;z-index:6;transition:opacity .2s">💨 רוח</div>
 <div id="tip"><span></span></div>
 <div id="big"></div>
@@ -69,6 +71,7 @@ body{background:#1a2230;color:#fff;overflow:hidden}
   <p class="sub" id="tSub"></p>
   <div class="wmap" id="wmap"></div>
   <div class="spc"></div>
+  <div class="cpick"><button id="cPrev" aria-label="prev">◀</button><b id="cName">Remy</b><button id="cNext" aria-label="next">▶</button></div>
   <div class="modes" id="modes"><button data-m="easy"></button><button data-m="hard"></button></div>
   <div class="rec" id="rec"></div>
   <button class="big" id="goBtn"></button>

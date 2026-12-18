@@ -47,6 +47,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .btn{height:50px;padding:0 20px;border-radius:999px;background:#eef2fb;color:#1c2240;font-weight:800;font-size:16px}
 .btn.pri{background:var(--btn,linear-gradient(180deg,#46a8ff,#1466d8));color:#fff;box-shadow:0 5px 0 var(--btnsh,#0c4699)}
 #loading{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:var(--bg,#1b1f3a);font-weight:800;color:#fff;font-size:18px}
-#loading .sp{width:54px;height:54px;border-radius:50%;border:6px solid rgba(255,255,255,.25);border-top-color:var(--accent,#ff8a1f);margin:0 auto 12px;animation:spin 1s linear infinite}
+#loading .sp{position:relative;width:190px;max-width:60vw;height:10px;border-radius:8px;background:rgba(255,255,255,.18);overflow:hidden;margin:0 auto 14px;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)}#loading .sp::after{content:'';position:absolute;left:0;top:0;bottom:0;width:0;border-radius:8px;background:linear-gradient(90deg,var(--accent,#ff8a1f),#ffe066);box-shadow:0 0 10px var(--accent,#ff8a1f);animation:ldBar 1.5s cubic-bezier(.12,.75,.25,1) forwards}@keyframes ldBar{60%{width:80%}100%{width:96%}}
 @keyframes spin{to{transform:rotate(360deg)}}
 .coins{display:flex;align-items:center;gap:6px;font-weight:900}
