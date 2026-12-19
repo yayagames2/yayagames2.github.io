@@ -4,11 +4,11 @@ import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, FX
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
-import { loadClips, clipLayer, clipU } from '../lib/mixclips.js';
-loadClips(); loadClips('lib/anim/zori.json');
+import { loadClips, clipLayer, clipU, CLIPS } from '../lib/mixclips.js';
+loadClips(); loadClips('lib/anim/zori.json'); loadClips('lib/anim/gest.json');
 const ZCL = { t: 0, w: 0, last: 0, id: null, d: 0 };
 function zoriPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (ZCL.last || now)); ZCL.last = now; ZCL.t += dt;
-  if (state === 'title' || state === 'done') { let id = state === 'done' ? 'cheer' : ['dance2', 'wave', 'dance1'][ZCL.d % 3]; if (id !== ZCL.id) ZCL.t = 0; ZCL.id = id; if (state === 'title' && ZCL.t > (id === 'wave' ? 3 : 8)) ZCL.d++; ZCL.w += (1 - ZCL.w) * Math.min(1, dt * 5); clipLayer(m, id, clipU(id, ZCL.t), ZCL.w); return; }
+  if (state === 'title' || state === 'done') { let id = state === 'done' ? 'cheer' : ['dance2', 'wave', 'dance1'][ZCL.d % 3]; if (id !== ZCL.id) ZCL.t = 0; ZCL.id = id; if (state === 'title' && (ZCL.t > (id === 'wave' || id === 'g_cocky' ? 3 : 8) || !CLIPS[id])) ZCL.d++; ZCL.w += (1 - ZCL.w) * Math.min(1, dt * 5); clipLayer(m, id, clipU(id, ZCL.t), ZCL.w); return; }
   if (state !== 'play') return; ZCL.id = null; const UP = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'], ARMS = UP.slice(5);
   // landing detection
   if (P.ground && !ZCL.g && ZCL.vy < -7 && !P.vine && !P.zip) ZCL.landT = .42; ZCL.g = P.ground && !P.vine && !P.zip; ZCL.vy = P.vel.y; ZCL.landT = Math.max(0, (ZCL.landT || 0) - dt);

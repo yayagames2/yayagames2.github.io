@@ -2,13 +2,13 @@ import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, std, cnv,
 import { cloudUniforms, CLOUD_GLSL, setClouds } from '../lib/clouds.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
-import { loadClips, clipLayer, clipU, clipLen, UPPER } from '../lib/mixclips.js';
-loadClips();
+import { loadClips, clipLayer, clipU, clipLen, UPPER, CLIPS } from '../lib/mixclips.js';
+loadClips(); loadClips('lib/anim/gest.json');
 const SCL = { t: 0, w: 0, last: 0, id: null };
 function skiPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (SCL.last || now)); SCL.last = now; SCL.t += dt; let id = null, u = 0;
   if (state === 'title') { const L = clipLen('wave'), per = L + 4.5, k = SCL.t % per; if (k < L) { id = 'wave'; u = k / L; } }
-  else if (state === 'done') { id = 'cheer'; u = clipU('cheer', SCL.t); }
-  SCL.w += ((id ? 1 : 0) - SCL.w) * Math.min(1, dt * 5); if (id) SCL.id = id; if (SCL.id && SCL.w > .01) clipLayer(m, SCL.id, SCL.id === 'wave' && !id ? 1 : u, SCL.w, { rel: 1, only: UPPER }); }
+  else if (state === 'done') { const r = SCL.res == null ? 3 : SCL.res; id = r >= 3 || !CLIPS.g_happy ? 'cheer' : r === 2 ? 'g_happy' : r === 1 ? 'g_ack' : (SCL.sad || (SCL.sad = Math.random() < .5 ? 'g_sigh' : 'g_no')); u = id === 'cheer' ? clipU('cheer', SCL.t) : clipU(id, Math.min(SCL.t, clipLen(id) * .98), false); } else { SCL.res = null; SCL.sad = null; }
+  SCL.w += ((id ? 1 : 0) - SCL.w) * Math.min(1, dt * 5); if (id) SCL.id = id; if (SCL.id && SCL.w > .01) clipLayer(m, SCL.id, SCL.id === 'wave' && !id ? 1 : u, SCL.w, SCL.id.startsWith('g_') ? { only: UPPER } : { rel: 1, only: UPPER }); }
 import { openChest } from '../lib/chest.js';
 
 const TAU = Math.PI * 2;
@@ -502,7 +502,7 @@ function step(dt) { touchTick(dt); const s = RS; if (EV.cine > 0) { EV.cine -= d
     let onR = null; for (const o of obs) { const sc = o.sc || 1; if (o.kind === 'ramp' && s.z > o.z - .2 && s.z < o.z + 7.6 * sc && Math.abs(s.x - o.x) < 2.8 * (o.sw || 1)) { onR = o; break; } }
     if (onR) { const sc = onR.sc || 1, t = clamp((s.z - onR.z) / (7 * sc), 0, 1); gy = onR.ramp.g.position.y + 1.7 * (onR.sh || 1) * t * t; s.onRamp = onR; if (t >= .999) { s.y = gy; launch((5.5 + s.v * .33) * (onR.mega ? 1.2 : 1)); A.voice('wow', 1.4); return; } }
     else if (s.onRamp) { const o = s.onRamp; s.onRamp = null; if (s.z >= o.z + 6.5 * (o.sc || 1)) { launch((5.5 + s.v * .33) * (o.mega ? 1.2 : 1)); return; } }
-    const ngv = (gy - s.y) / Math.max(dt, .001); if (!onR && ngv < s.gv - G * dt * 3.4 && s.v > 16 && s.gv > -s.v) { launch(s.gv * .9); return; } s.gv = ngv; s.y = gy;
+    const ngv = (gy - s.y) / Math.max(dt, .001); s.landT = (s.landT == null ? 9 : s.landT) + dt; if (s.landT > .8) s.bn = 0; if (!onR && ngv < s.gv - G * dt * 3.4 && s.v > 16 && s.gv > -s.v && !(s.landT < .8 && (s.bn || 0) >= 1)) { if (s.landT < .8) s.bn = (s.bn || 0) + 1; launch(s.gv * .9); return; } s.gv = ngv; s.y = gy;
     s.lean = lerp(s.lean, st * (.35 + s.v * .012), dt * 6); s.crouch = lerp(s.crouch, Math.abs(st) * .4 + Math.min(1, s.v / 30) * .3, dt * 4);
     s.spin = lerp(s.spin, nearest(s.spin, S.gear === 'board' ? Math.PI : TAU), dt * 10); s.flip = lerp(s.flip, 0, dt * 10);
     // spray + tracks
@@ -548,7 +548,7 @@ function avalTick(dt) { const a = EV.aval, s = RS; if (!a) return; a.t += dt; a.
 function evTick(dt) { if (mode === 'race' || mode === 'slalom') return; yetiTick(dt); avalTick(dt); if (EV.yeti || EV.aval) return; EV.t -= dt; if (EV.t > 0 || RS.z < 150) return; EV.t = rnd(20, 34); const f = typeof forcedEv === 'function' ? forcedEv() : null; if (f === 'yeti' || (!f && (EV.avDone || Math.random() < .55))) startYeti(); else startAval(); }
 function scoreTrick(parts, pts) { const s = RS; chalEv('tland', 1); BAT.me(pts * (s.comboT > 0 ? Math.min(5, s.combo + 1) : 1)); s.combo = s.comboT > 0 ? Math.min(5, s.combo + 1) : 1; chalEv('combo', s.combo); s.comboT = 4; pts *= s.combo; s.score += pts; s.tricks++; if (pts > s.bestP) { s.bestP = pts; s.best = parts.join(' + '); }
   const nm = parts.join(' '); if (!S.book) S.book = {}; const fresh = !S.book[nm]; if (fresh) { S.book[nm] = 1; S.save(); } trickTxt(`${fresh ? '📖 ' + T('טריק חדש!', 'NEW TRICK!') + '<br>' : ''}${nm}<small>+${pts}${s.combo > 1 ? '  ×' + s.combo : ''}</small>`); A.tone(880, .1, 'triangle', .07); A.tone(1320, .14, 'triangle', .06, .08); return nm; }
-function land(gy) { const s = RS; s.air = false; s.y = gy; s.gv = 0; document.body.classList.remove('air'); const spinStep = S.gear === 'board' ? Math.PI : TAU;
+function land(gy) { const s = RS; s.air = false; s.y = gy; s.gv = 0; s.landT = 0; document.body.classList.remove('air'); const spinStep = S.gear === 'board' ? Math.PI : TAU;
   const es = Math.abs(s.spin - nearest(s.spin, spinStep)), ef = Math.abs(s.flip - nearest(s.flip, TAU));
   for (let q = 0; q < 18; q++) FX.emit(V3(s.x + rnd(-.8, .8), gy + .15, s.z + rnd(-.8, .8)), V3(rnd(-3, 3), rnd(1.5, 4.5), rnd(-3, 3)), [.95, .97, 1], .17, .7, 9, .7);
   if (es > 1.15 || ef > 1.05) { crash(T('נחיתה עקומה!', 'Bad landing!')); return; }
@@ -760,6 +760,7 @@ function endRun() { if (state === 'done') return; state = 'done'; A.loopOff('win
   else { const sc = s.score; if (sc > (S.best[key] || 0)) S.best[key] = sc; st = sc > 4000 ? 3 : sc > 1800 ? 2 : sc > 500 ? 1 : 0; title = T('איזו גלישה!', 'What a ride!'); emo = '🏂'; rows = [[T('נקודות', 'Points'), sc], [T('מרחק', 'Distance'), Math.floor(s.z) + 'm'], [T('קריסטלים', 'Crystals'), s.gems], [T('הטריק הכי טוב', 'Best trick'), s.best || '—']]; }
   if (RUN.kind === 'career') { const g = RUN.g; let ok = !!RUN.ok; if (g[2] === 'miss') ok = s.fin && s.missed <= g[3]; if (ok) { st = 3; title = T('השלב הושלם! 🎉', 'Stage clear! 🎉'); emo = '🏅'; S.stage = Math.min(STAGES.length - 1, Math.max(S.stage || 0, RUN.i + 1)); if (!S.cdone) S.cdone = {}; S.cdone[RUN.i] = 1; if (RUN.i === STAGES.length - 1) title = T('אלופי ההר! 🏆', 'Mountain champion! 🏆'); } else { st = 0; title = T('כמעט! נסו שוב', 'Almost! Try again'); emo = '💪'; } rows.unshift([T('שלב', 'Stage') + ' ' + (RUN.i + 1), goalTxt(g) + (ok ? ' ✅' : ' ❌')]); }
   if (RUN.kind === 'daily') { const sc = s.score, d = today(); if (!S.daily || S.daily.d !== d) S.daily = { d, best: 0 }; const nb = sc > S.daily.best; if (nb) S.daily.best = sc; st = sc >= RUN.goal * 1.5 ? 3 : sc >= RUN.goal ? 2 : sc >= RUN.goal * .5 ? 1 : 0; title = sc >= RUN.goal ? T('אתגר היום הושלם! 🎉', 'Daily challenge done! 🎉') : T('המסלול היומי', 'Daily slope'); emo = '📅'; rows = [[T('נקודות', 'Points'), sc], [T('יעד', 'Goal'), RUN.goal], [T('שיא היום', 'Today’s best'), S.daily.best + (nb ? ' 🆕' : '')], [T('הטריק הכי טוב', 'Best trick'), s.best || '—']]; }
+  SCL.res = st; SCL.t = 0;
   S.save(); $('eE').textContent = emo; $('eT').textContent = title; $('eStars').querySelectorAll('i').forEach((e, i) => { e.className = i < st ? 'on' : ''; e.style.animationDelay = i * .2 + 's'; });
   $('eRes').innerHTML = rows.map(r => `<li><span>${r[0]}</span><b>${r[1]}</b></li>`).join(''); { let cb = $('eChest'); if (!cb) { cb = document.createElement('button'); cb.id = 'eChest'; cb.className = 'btn pri'; cb.style.cssText = 'width:100%;margin:4px 0 8px;height:56px;font-size:20px;background:linear-gradient(180deg,#ffd23a,#ff8a1a);color:#3a1a00;box-shadow:0 5px 0 #8a4a00'; $('eRes').after(cb); } const kind = st >= 3 ? 'gold' : st >= 1 ? 'silver' : 'wood'; cb.hidden = false; cb.textContent = '🎁 ' + T('פתחו את התיבה!', 'Open the chest!'); cb.onclick = () => { cb.hidden = true; openChest({ kind, prizes: makePrizes(kind), A, onDone: () => { previewRider && 0; } }); }; } setTimeout(() => { $('endSheet').hidden = false; if (st >= 2) { A.voice('yay', (CHARS[S.who] || {}).girl ? 1.5 : 1.1); FX.burst(V3(RS.x, RS.y + 2, RS.z + 3), 60, [[2.4, .6, 1], [.4, 1.6, 2.6], [2.6, 2.2, .4]], 6, .14, 2, 5); } }, 600); }
 function pause() { if (state !== 'play' && state !== 'count') return; state = 'pause'; $('pauseSheet').hidden = false; A.loopOff('wind'); A.loopOff('carve'); A.stopMusic(); }
@@ -829,7 +830,7 @@ $('bJump').querySelector('small').textContent = T('קפיצה', 'jump');
 /* ================= LOOP ================= */
 let last = performance.now(), flT = 0;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.04, (now - last) / 1000); last = now; A.tick(); skyU.t.value = now / 1000; aurora.children.forEach(p => p.material.uniforms.t.value = now / 1000); aurora.position.set(camera.position.x, 0, camera.position.z);
-  if (state === 'title') { if (rider && rider.mx) poseWorld(dt); tAng += dt * .25; const s = RS; const r = innerWidth < innerHeight ? 5.6 : 4.4, ph = Math.sin(tAng) * .5 + (S.gear === 'board' ? .8 : .35); if (!camLock) { camera.position.set(s.x + Math.sin(ph) * r, s.y + 1.7, s.z + Math.cos(ph) * r); camera.lookAt(s.x, s.y + (innerWidth < innerHeight ? -.12 : .7), s.z); } camera.fov = 50; camera.updateProjectionMatrix();
+  if (state === 'title') { if (rider && rider.mx) poseWorld(dt); tAng += dt * .25; const s = RS; const r = innerWidth < innerHeight ? 7.0 : 4.4, ph = Math.sin(tAng) * .5 + (S.gear === 'board' ? .8 : .35); if (!camLock) { camera.position.set(s.x + Math.sin(ph) * r, s.y + 1.7, s.z + Math.cos(ph) * r); camera.lookAt(s.x, s.y + (innerWidth < innerHeight ? -.1 : .7), s.z); } camera.fov = 50; camera.updateProjectionMatrix();
     sky.position.copy(camera.position); peaks.position.set(camera.position.x, camera.position.y * .9, camera.position.z); sun.position.set(s.x + M.sunDir[0] * 40, s.y + 40, s.z + M.sunDir[2] * 40); sun.target.position.set(s.x, s.y, s.z); poseRider(rider, { lean: Math.sin(now / 900) * .15, crouch: .25, t: now / 1000 }, dt); }
   else if (RS) { if (state === 'count') { cdTick(dt); RS.lean = 0; }
     if (state === 'lift') liftTick(dt); if (state === 'replay') replayTick(dt);

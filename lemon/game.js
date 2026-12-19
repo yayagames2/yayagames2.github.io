@@ -2,7 +2,9 @@
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, store, engine, studioEnv, std, cnv, ctex, particles, CONFETTI, audio, toast, ICO, hubButtons, soundButton } from '../lib/kit.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
-import { loadClips, clipLayer, clipU, CLIPS, UPPER } from '../lib/mixclips.js'; loadClips();
+import { loadClips, clipLayer, clipU, CLIPS, UPPER } from '../lib/mixclips.js'; loadClips(); loadClips('lemon/anim.json');
+const UPPER_L = UPPER.filter(b => !b.startsWith('Right')), LOWER = ['Hips', 'Spine', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+function gest(w, k) { if (CLIPS[k]) { w.gk = k; w.gt = 0; } }
 import { makeMusic2 } from '../lib/music2.js';
 import { LEMON as LEMON_TH } from '../lib/music-themes.js';
 
@@ -396,6 +398,9 @@ function poseWalker(w, dist, dt) { const m = w.mx, sc = m.hipsH / .95; w.ph += d
   else { m.aim('RightArm', 'RightForeArm', dir(-.14, -1, s * .42 * amp)); m.aim('RightForeArm', 'RightHand', dir(-.05, -1, .25 + s * .35 * amp)); }
   if (w.phoneLow) m.aim('Neck', 'Head', dir(0, .7, .7)); else if (w.st === 'wait' || w.st === 'crowd') m.aim('Neck', 'Head', dir(Math.sin(t * .7) * .14, 1, .1));
   if (w.st === 'wait' && !w.cup) { const fz = G.fever > 0 && CLIPS.hiphop, lk = !fz && CLIPS.look && w.pat / w.pat0 > .45 && (t % 13) < 5; w.cw = lerp(w.cw || 0, fz || lk ? 1 : 0, Math.min(1, dt * 4)); if (w.cw > .02) { w.ck = fz ? (w.ck2 || (w.ck2 = pick(['hiphop', 'rumba', 'dance1']))) : 'look'; clipLayer(m, w.ck, clipU(w.ck, t), w.cw * (fz ? .9 : .75), { only: UPPER }); } } else w.cw = 0;
+  if (CLIPS.walk && amp > .02) { const run = w.spd > 1.85 && CLIPS.jog, ck = run ? 'jog' : 'walk'; w.wph = ((w.wph || 0) + dist / ((run ? 3.28 : 1.53) * m.hipsH)) % 1; const busy = w.phone || w.phoneLow || w.cup || (w.st === 'wait' && w.pat / w.pat0 < .3); clipLayer(m, ck, w.wph, amp, busy ? { only: LOWER, hips: true } : { hips: true }); }
+  if (CLIPS.shift && amp < .98 && (w.st === 'wait' || w.st === 'crowd' || w.st === 'watch' || w.st === 'film')) clipLayer(m, 'shift', clipU('shift', t), (1 - amp) * .8, { only: LOWER, hips: true });
+  if (w.gk && CLIPS[w.gk]) { w.gt += dt; const u = w.gt / CLIPS[w.gk].len; if (u >= 1) w.gk = null; else clipLayer(m, w.gk, u, Math.min(1, w.gt * 4, (1 - u) * 5), { only: w.cup || w.phone ? UPPER_L.concat(['Neck', 'Head']) : UPPER }); }
   m.apply();
   const hb = m.B.RightHand; if (w.cup) { hb.getWorldPosition(_v); w.cup.position.copy(_v).add(V3(0, -.03, 0)); w.cup.rotation.y = w.yaw; }
   if (w.phone) { hb.getWorldPosition(_v); if (w.phoneLow) { w.phone.position.copy(_v).add(V3(Math.sin(w.yaw) * .05, .04, Math.cos(w.yaw) * .05)); w.phone.rotation.set(0, w.yaw, 0); w.phone.rotateX(-1.1); } else { w.phone.position.copy(_v).add(V3(0, .06, 0)); w.phone.rotation.set(0, w.yaw + Math.PI, 0); } } }
@@ -418,7 +423,8 @@ function extrasTick(dt, t) { const xs = deco.userData.xs; if (xs && !deco.userDa
     if (e.k === 'sit') { d = V3(0, .5 - m.hipsH, -.06 * sc); m.hips(d); for (const sd of ['Left', 'Right']) { const hip = m.restP[sd + 'UpLeg'].clone().add(d); m.legIK(sd, hip, V3(m.restP[sd + 'Foot'].x * 1.1, m.ankleH, .4 * sc), FWD); m.set(sd + 'Foot', m.restW[sd + 'Foot']); }
       m.aim('Spine', 'Spine1', dir(0, 1, .12)); const sip = (tt % 7) < 1.3 && e.cup; m.aim('LeftArm', 'LeftForeArm', dir(.2, -.7, .65)); m.aim('LeftForeArm', 'LeftHand', dir(-.35, -.1, .93));
       if (sip) { m.aim('RightArm', 'RightForeArm', dir(-.25, -.55, .6)); m.aim('RightForeArm', 'RightHand', dir(.3, .9, .2)); } else { m.aim('RightArm', 'RightForeArm', dir(-.2, -.7, .65)); m.aim('RightForeArm', 'RightHand', dir(.35, -.1, .93)); }
-      m.aim('Neck', 'Head', dir(Math.sin(tt * .5) * .45, 1, .12 + (Math.sin(tt * 1.7) > .6 ? .15 : 0))); m.apply(); if (e.cup) { m.B.RightHand.getWorldPosition(_v); e.cup.position.copy(_v).add(V3(0, -.03, 0)); } }
+      m.aim('Neck', 'Head', dir(Math.sin(tt * .5) * .45, 1, .12 + (Math.sin(tt * 1.7) > .6 ? .15 : 0)));
+      const sk = e.sk || (e.sk = e.cup ? pick(['sitTalk', 'sitIdle', 'sitTalk']) : pick(['texting', 'sitTalk'])); if (CLIPS[sk]) clipLayer(m, sk, clipU(sk, tt), .9, { only: sip ? UPPER_L.concat(['Neck', 'Head']) : UPPER }); m.apply(); if (e.cup) { m.B.RightHand.getWorldPosition(_v); e.cup.position.copy(_v).add(V3(0, -.03, 0)); } }
     else if (e.k === 'ball') { const mine = e.side ? bk > .85 : bk < .15; d = V3(0, -.03 + (mine ? Math.abs(Math.sin(tt * 9)) * .04 : 0), 0); m.hips(d); legs(m, 0, 0, d); m.aim('Spine', 'Spine1', dir(0, 1, mine ? -.08 : .05));
       if (mine) { m.aim('RightArm', 'RightForeArm', dir(-.25, .75, .6)); m.aim('RightForeArm', 'RightHand', dir(-.1, .9, .4)); m.aim('LeftArm', 'LeftForeArm', dir(.25, .75, .6)); m.aim('LeftForeArm', 'LeftHand', dir(.1, .9, .4)); } else { const w = Math.sin(tt * 3) * .2; m.aim('RightArm', 'RightForeArm', dir(-.3, -.8, .35 + w)); m.aim('RightForeArm', 'RightHand', dir(0, -.6, .8)); m.aim('LeftArm', 'LeftForeArm', dir(.3, -.8, .35 - w)); m.aim('LeftForeArm', 'LeftHand', dir(0, -.6, .8)); }
       m.aim('Neck', 'Head', dir(0, 1, .2)); m.apply(); m.B.Head.getWorldPosition(_v); if (!e.side) bp = [_v.clone()]; else if (bp) bp.push(_v.clone()); else bp = [null, _v.clone()]; }
@@ -449,7 +455,7 @@ function spawnWalker(shopper, inf = false, key = null) { const ks = PEOPLE.filte
 function bubble(w, e, t = 2) { if (!w.bub) { w.bub = new THREE.Sprite(emo(e)); w.bub.scale.set(.5, .5, 1); world.add(w.bub); } w.bub.material = emo(e); w.bub.visible = true; w.bubT = t; }
 function removeWalker(w) { freeRig(w.mx); for (const o of [w.bub, w.cup, w.phone, w.star]) if (o) world.remove(o); if (w.el) w.el.remove(); walkers.splice(walkers.indexOf(w), 1); }
 const freeSlot = () => { const n = nSlots(), c = []; for (let i = 0; i < n; i++) if (!G.slots[i]) c.push(i); return c.length ? pick(c) : -1; };
-function claim(w) { const i = freeSlot(); if (i < 0) { w.shopper = false; return; } w.st = 'go'; w.slot = i; G.slots[i] = w; w.ord = makeOrder(w.inf); w.pat0 = w.pat = G.cfg.pat * (w.inf ? .55 : 1) * rnd(.92, 1.08); }
+function claim(w) { const i = freeSlot(); if (i < 0) { w.shopper = false; return; } gest(w, 'ack'); w.st = 'go'; w.slot = i; G.slots[i] = w; w.ord = makeOrder(w.inf); w.pat0 = w.pat = G.cfg.pat * (w.inf ? .55 : 1) * rnd(.92, 1.08); }
 function makeOrder(inf) { const o = { lem: 1, fruit: null, ice: 0, boba: 0, soda: 0 }, temp = G.fc.at; const fr = FRUITS.filter(unl);
   if (fr.length && Math.random() < (inf ? 1 : .6)) o.fruit = pick(fr); if (Math.random() < (inf ? .8 : iceChance(temp))) o.ice = 1;
   if (unl('boba') && Math.random() < (inf ? .7 : .38)) o.boba = 1; if (unl('soda') && Math.random() < (inf ? .6 : .32)) o.soda = 1; return o; }
@@ -457,7 +463,7 @@ const same = (a, b) => !!a && !!b && !!a.lem === !!b.lem && (a.fruit || null) ==
 function stepWalkers(dt) { const fz = G.fever > 0; for (const w of [...walkers]) { const m = w.mx; let tx = w.x + w.dx * 5, tz = w.z, want = w.spd;
     if (w.bubT > 0) { w.bubT -= dt; if (w.bubT <= 0 && w.bub) w.bub.visible = false; }
     if (w.sip > 0) w.sip -= dt; else if (w.cup && Math.random() < dt * .25) w.sip = .9;
-    if (w.st === 'walk') { if (Math.abs(w.x) > EDGE + 1 && Math.sign(w.x) === w.dx) { removeWalker(w); continue; } if (w.pricey === 1 && Math.abs(w.x) < 1.8) { w.pricey = 2; if (curLoc === 'mall') { bubble(w, '🥤', 2.2); popAt(w, T('הולך לשייקים של המתחרים!', 'Off to the rival smoothies!'), 'bad'); } else { bubble(w, '💸', 2.2); popAt(w, T('יקר מדי!', 'Too pricey!'), 'bad'); } A.tone(300, .1, 'triangle', .03); A.tone(220, .14, 'triangle', .03, .1); } }
+    if (w.st === 'walk') { if (Math.abs(w.x) > EDGE + 1 && Math.sign(w.x) === w.dx) { removeWalker(w); continue; } if (w.pricey === 1 && Math.abs(w.x) < 1.8) { w.pricey = 2; gest(w, pick(['shake', 'annoyed', 'think'])); if (curLoc === 'mall') { bubble(w, '🥤', 2.2); popAt(w, T('הולך לשייקים של המתחרים!', 'Off to the rival smoothies!'), 'bad'); } else { bubble(w, '💸', 2.2); popAt(w, T('יקר מדי!', 'Too pricey!'), 'bad'); } A.tone(300, .1, 'triangle', .03); A.tone(220, .14, 'triangle', .03, .1); } }
     else if (w.st === 'watch' || w.st === 'film') { tx = w.x; tz = w.z; want = 0; }
     else if (w.st === 'crowd') { tx = w.cx; tz = w.cz; const dd = Math.hypot(tx - w.x, tz - w.z); want = dd > .05 ? Math.min(w.spd, dd * 2.5 + .3) : 0; }
     else if (w.st === 'go' || w.st === 'wait') { const q = slotPos(w.slot); tx = q.x; tz = q.z; const dd = Math.hypot(tx - w.x, tz - w.z); want = dd > .05 ? Math.min(w.spd, dd * 2.5 + .3) : 0; if (dd < .06 && w.st === 'go') { w.st = 'wait'; orderEl(w); }
@@ -474,7 +480,7 @@ function ordHTML(w) { const o = w.ord; const ks = ORDER_K.filter(k => k === 'lem
 function orderEl(w) { const el = document.createElement('div'); el.className = 'ord' + (w.inf ? ' inf' : ''); el.innerHTML = ordHTML(w);
   w.pi = el.querySelector('.pt i'); el.onclick = () => serveTo(w); $('orders').appendChild(el); w.el = el; markOrders(); if (!S.tut) tutStep(); }
 function dropOrder(w) { if (w.el) { w.el.remove(); w.el = null; } if (w.slot >= 0 && G.slots[w.slot] === w) G.slots[w.slot] = null; w.slot = -1; }
-function leaveAngry(w) { dropOrder(w); w.st = 'leave'; w.z0 = LANE[w.dx > 0 ? 0 : 1]; bubble(w, '😤', 2); G.day.left++; G.combo = 0; showCombo(); S.fol = Math.max(0, S.fol - (w.inf ? 10 : 1)); addFever(-.25);
+function leaveAngry(w) { gest(w, 'angry'); dropOrder(w); w.st = 'leave'; w.z0 = LANE[w.dx > 0 ? 0 : 1]; bubble(w, '😤', 2); G.day.left++; G.combo = 0; showCombo(); S.fol = Math.max(0, S.fol - (w.inf ? 10 : 1)); addFever(-.25);
   G.day.revs.push({ s: 1, inf: w.inf }); popAt(w, '😤', 'bad'); A.tone(220, .2, 'sawtooth', .04); A.tone(165, .3, 'sawtooth', .04, .12); hud(); }
 
 /* ---------- hands-on mixing ---------- */
@@ -506,7 +512,7 @@ function serveTo(w) { if (G.state !== 'day' || w.st !== 'wait') return; A.ac(); 
   const cc = costOf(o); G.money += price + tip - cc; S.money += price + tip - cc; d.rev += price; d.tips += tip; d.cost += cc; d.served++; S.stats.sold++; if (o.perfect) { d.perfect++; S.stats.perfect++; }
   const stars = f > .66 || G.fever > 0 ? 5 : f > .4 ? 4 : 3; d.revs.push({ s: stars, inf: w.inf }); let fol = stars >= 4 ? (has('selfie') ? 2 : 1) : 0; if (w.inf) fol = Math.round(20 + S.fol * .1); S.fol += fol;
   addFever((fast ? .12 : .04) + (o.perfect ? .05 : 0) + (w.inf ? .3 : 0));
-  dropOrder(w); w.st = 'leave'; w.z0 = LANE[w.dx > 0 ? 0 : 1]; w.cup = cupMesh(); tintCup(w.cup, o); world.add(w.cup); bubble(w, stars === 5 ? pick(['😍', '🤩', '😋']) : stars === 4 ? '😋' : '🙂', 2.2);
+  dropOrder(w); w.st = 'leave'; w.z0 = LANE[w.dx > 0 ? 0 : 1]; w.cup = cupMesh(); tintCup(w.cup, o); world.add(w.cup); bubble(w, stars === 5 ? pick(['😍', '🤩', '😋']) : stars === 4 ? '😋' : '🙂', 2.2); gest(w, stars === 5 ? 'happy' : stars === 4 ? 'nod' : 'ack');
   G.cup = has('robot') ? newCup() : null; G.serveA = .45; if (stars === 5) G.happyV = .6;
   popAt(w, '+' + fm(price), G.fever > 0 ? 'fev' : ''); if (tip > .005) setTimeout(() => popAt(w, '+' + fm(tip) + ' 💛', 'tip', .25), 200);
   if (w.inf) { msg('⭐ VIP ' + T('מרוצה! +', 'happy! +') + fol + ' ❤️', 2000); FX.burst(V3(w.x, 2, w.z), 60, CONFETTI, 3, .05, 1.4, 4); A.voice('yay', 1.3); }
@@ -595,12 +601,12 @@ function locsHTML() { return `<div class="ph"><h2>📍 ${T('מקומות לדו�
 function renderCard() { const el = $('prep'), cfg = lvlCfg(), L = loc(), wx = WX[G.fc.k], nw = newAt(S.level);
   if (locView) { el.innerHTML = locsHTML(); return; }
   if (upView) { el.innerHTML = `<div class="ph"><h2>⚡ ${T('שדרוגים', 'Upgrades')}</h2><span class="mny">${fm(S.money)}</span></div><div class="pbody">${UPS.filter(u => !u.req || has(u.req)).map(u => `<div class="it"><span class="e">${u.e}</span><span class="n">${u.n}<small>${u.d}</small></span>${has(u.k) ? '<button class="bb own" disabled>✅</button>' : `<button class="bb" data-up="${u.k}" ${S.money < u.p ? 'disabled' : ''}>${fm0(u.p)}</button>`}</div>`).join('')}</div><div class="pfoot"><button class="btn" id="backB">↩ ${T('חזרה', 'Back')}</button></div>`; return; }
-  el.innerHTML = `<div class="lvh"><div class="lvn">${T('שלב', 'Level')} ${S.level}</div><div class="lvs">${[0, 1, 2].map(i => `<span class="${i < starsOf(S.level) ? 'on' : ''}">★</span>`).join('')}</div><small>${L.e} ${L.n} · ${L.indoor ? '❄️ ' + T('ממוזג', 'A/C') : wx.e + ' ' + G.fc.temp + '°'} · 🏠 ${T('שכירות', 'rent')} ${fm0(L.rent)}</small></div>
+  el.innerHTML = `<div class="lvh"><div class="lvn">${T('שלב', 'Level')} ${S.level}</div><div class="lvs">${[0, 1, 2].map(i => `<span class="${i < starsOf(S.level) ? 'on' : ''}">★</span>`).join('')}</div><small>${L.e} ${L.n} · ${L.indoor ? '❄️ ' + T('ממוזג', 'A/C') : wx.e + ' ' + G.fc.temp + '°'} · 🏠 ${T('שכירות', 'rent')} ${fm0(L.rent)}</small></div><div class="pbody">
     ${G.mk && G.mk.e ? `<div class="mkt"><b>${G.mk.e}</b>${G.mk.n}</div>` : ''}
     ${nw.length ? `<div class="nw">${nw.map(n => `<div><b>${n.e}</b>${T('חדש!', 'New!')} ${n.n}</div>`).join('')}</div>` : ''}
     ${priceHTML()}<div class="glt">${T('יעד רווח נקי (אחרי עלויות ושכירות):', 'Net profit goal (after costs & rent):')}</div><div class="gl">${cfg.goal.map((g, i) => `<div><span>${'★'.repeat(i + 1)}</span><b>${fm0(g)}</b></div>`).join('')}</div>${dreamHTML()}
     <button class="promo${G.promo ? ' on' : ''}" id="promoB" ${!G.promo && S.money < promoCost() ? 'disabled' : ''}><b>📱</b><span>${G.promo ? T('הקידום הוזמן! ✅', 'Promotion booked! ✅') : T('קידום אצל משפיענית', 'Influencer promotion')}<small>${T('סטורי ויראלי → המון לקוחות, משקאות ×1.5 למשך 25 שניות + עוקבים', 'Viral story → crowds, drinks ×1.5 for 25s + followers')}</small></span>${G.promo ? '' : `<em>${fm0(promoCost())}</em>`}</button>
-    <div class="hint">⏱️ ${T('60 שניות. מגישים מהר = קומבו ו-FEVER פי 2!', '60 seconds. Serve fast = combo & FEVER ×2!')}</div>
+    <div class="hint">⏱️ ${T('60 שניות. מגישים מהר = קומבו ו-FEVER פי 2!', '60 seconds. Serve fast = combo & FEVER ×2!')}</div></div>
     <div class="pfoot"><button class="btn" id="upB">⚡ ${T('שדרוגים', 'Upgrades')}</button><button class="btn pri" id="openB">▶ ${T('יאללה!', 'Go!')}</button></div>`; }
 $('prep').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; A.ac();
   if (b.id === 'upB') { upView = 1; A.tone(700, .04, 'triangle', .04); renderCard(); return; } if (b.id === 'backB') { upView = 0; locView = 0; renderCard(); return; }
@@ -655,7 +661,7 @@ $('rep').addEventListener('click', e => { if (e.target.closest('#nextB')) { A.to
 $('playB').onclick = () => { A.ac(); startPrep(); };
 let newArm = 0; $('newB').onclick = () => { const n = performance.now(); if (n - newArm > 2500) { newArm = n; toast(T('לחצו שוב כדי להתחיל מחדש (ההתקדמות תימחק)', 'Tap again to start over (progress will be lost)')); return; }
   const keep = { q: S.q, mute: S.mute }; for (const k of Object.keys(S)) if (k !== 'save') delete S[k]; Object.assign(S, S0(), keep); S.save(); buildLoc(); buildUpgrades(); updProps(); startPrep(); };
-$('homeB').innerHTML = ICO.home('#fff'); $('homeB').onclick = () => { if (G.state === 'day') { toast(T('עוד רגע נגמר השלב ⏱️', 'The level is almost over ⏱️')); return; } showTitle(); };
+$('homeB').innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M10 5 3 12l7 7M4 12h11a5 5 0 0 1 0 10h-2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; $('homeB').setAttribute('aria-label', 'back'); $('homeB').onclick = () => { if (G.state === 'day') { toast(T('עוד רגע נגמר השלב ⏱️', 'The level is almost over ⏱️')); return; } showTitle(); };
 $('homeT').innerHTML = ICO.home('#fff'); hubButtons(['homeT'], A); soundButton('sndB', S, A, '#fff');
 /* ---------- weather + time of day ---------- */
 let wxK = 'sun', rainOn = 0;

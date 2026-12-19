@@ -1,13 +1,13 @@
 import { loadMix, MixRig } from '../lib/mixchar.js';
-import { loadClips, clipLayer, clipU, clipLen, UPPER } from '../lib/mixclips.js';
-loadClips();
+import { loadClips, clipLayer, clipU, clipLen, UPPER, CLIPS } from '../lib/mixclips.js';
+loadClips(); loadClips('lib/anim/gest.json');
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 let RAMPM = null; try { const gr = await new GLTFLoader().loadAsync('wave/m/ramp.glb'); RAMPM = gr.scene.getObjectByName('RAMP'); } catch (e) { RAMPM = null; }
 let SKIM = null; try { const gl = await new GLTFLoader().loadAsync('wave/m/ski.glb'); SKIM = gl.scene.getObjectByName('Wave_Ski'); } catch (e) { SKIM = null; }
 const WCL = { t: 0, w: 0, last: 0, id: null };
 function wavePre(m) { if (m !== (racers[0] && racers[0].mx)) return; const now = performance.now() / 1000, dt = Math.min(.05, now - (WCL.last || now)); WCL.last = now; WCL.t += dt; let id = null, u = 0;
-  if (state === 'title') { const L = clipLen('wave'), k = WCL.t % (L + 3.5); if (k < L) { id = 'wave'; u = k / L; } } else if (state === 'done') { id = 'cheer'; u = clipU('cheer', WCL.t); }
-  if (id) WCL.id = id; WCL.w += ((id ? 1 : 0) - WCL.w) * Math.min(1, dt * 5); if (WCL.id && WCL.w > .01) clipLayer(m, WCL.id, id ? u : 1, WCL.w, { rel: 1, only: UPPER }); }
+  if (state === 'title') { const L = clipLen('wave'), k = WCL.t % (L + 3.5); if (k < L) { id = 'wave'; u = k / L; } } else if (state === 'done') { const pl = (me && me.fin) || 4; if (WCL.pl !== pl) { WCL.pl = pl; WCL.t = 0; } id = pl === 1 || !CLIPS.g_happy ? 'cheer' : pl === 2 ? 'g_happy' : pl === 3 ? 'g_ack' : 'g_annoyed'; u = id === 'cheer' ? clipU('cheer', WCL.t) : clipU(id, Math.min(WCL.t, clipLen(id) * .98), false); } else WCL.pl = 0;
+  if (id) WCL.id = id; WCL.w += ((id ? 1 : 0) - WCL.w) * Math.min(1, dt * 5); if (WCL.id && WCL.w > .01) clipLayer(m, WCL.id, id ? u : 1, WCL.w, WCL.id.startsWith('g_') ? { only: UPPER } : { rel: 1, only: UPPER }); }
 import { openChest } from '../lib/chest.js';
 import { THREE, $, V3, C, clamp, lerp, rnd, rng, T, EN, store, engine, studioEnv, std, particles, audio, toast, ICO, hubButtons, qualityButton, isTouch } from '../lib/kit.js';
 const S = store('wave-save', { stars: {}, best: {}, track: 0, tut: 0, q: 'high' });

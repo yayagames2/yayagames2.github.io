@@ -6,7 +6,7 @@ import { SPLASH as SPLASH_TH } from '../lib/music-themes.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU, CLIPS } from '../lib/mixclips.js';
-loadClips(); loadClips('lib/anim/zori.json');
+loadClips(); loadClips('lib/anim/zori.json'); loadClips('splash/anim.json');
 
 const TAU = Math.PI * 2, TOPY = 1.0, G = 24, JV = 8.6, SPD = 6.6;
 const S = store('splash-save', { stars: {}, best: {}, bestE: 0, char: 0, tut: 0 });
@@ -422,10 +422,10 @@ function makeRacer(ci, isMe, slot) { const ch = CHARS[ci]; const r = { ci, me: i
 const rp = a => a[Math.floor(Math.random() * a.length)];
 function setSt(r, st) { if (r.st !== st) { r.st = st; r.stT = 0; if (st === 'getup') r.gk = Math.random() < .4 && CLIPS.kip ? 'kip' : 'getup'; } }
 function setAnim(r, id) { const a = r.an; if (a.cur === id) return; a.prev = a.cur; a.tp = a.t; a.cur = id; a.t = 0; a.x = 0; }
-const CLIPMAP = { run: 'run', jump: 'jump', air: 'fallidle', fall: 'fallidle', swim: 'swim', getup: 'getup', cheer: 'cheer', dance: 'dance1', dance2: 'dance2', land: 'land', idle: 'land', hit: 'hit', hiphop: 'hiphop', rumba: 'rumba', brk: 'brk', cart: 'cart', kip: 'kip' };
-function sampleU(id, t, r) { const c = CLIPMAP[id] || id; if (id === 'idle') return .999; if (id === 'jump') return clamp(.38 + (r.v.y < 0 ? .25 : 0) + t * .2, 0, .75); if (id === 'kip') return clipU(c, t * 3.2, false); if (id === 'getup' || id === 'land' || id === 'hit') return clipU(c, t, false); return clipU(c, t * (id === 'run' ? clamp(Math.hypot(r.v.x, r.v.z) / 5.2, .6, 1.5) : 1)); }
+const CLIPMAP = { run: 'run', jump: 'jump', air: 'fallidle', fall: 'fallidle', swim: 'swim', getup: 'getup', cheer: 'cheer', dance: 'dance1', dance2: 'dance2', land: 'land', idle: 'land', hit: 'hit', hiphop: 'hiphop', rumba: 'rumba', brk: 'brk', cart: 'cart', kip: 'kip', hard: 'sd_hard', roll: 'sd_roll', stop: 'sd_stop', stand: 'sd_idle' };
+function sampleU(id, t, r) { const c = CLIPMAP[id] || id; if (id === 'idle') return .999; if (id === 'jump') return clamp(.38 + (r.v.y < 0 ? .25 : 0) + t * .2, 0, .75); if (id === 'kip') return clipU(c, t * 3.2, false); if (id === 'getup' || id === 'land' || id === 'hit') return clipU(c, t, false); if (id === 'hard') return clipU(c, t * 1.45, false); if (id === 'roll') return clipU(c, t * 1.25, false); if (id === 'stop') return clipU(c, t * 1.1, false); if (id === 'stand') return clipU(c, t); return clipU(c, t * (id === 'run' ? clamp(Math.hypot(r.v.x, r.v.z) / 5.2, .6, 1.5) : 1)); }
 function animPre(r, m) { const a = r.an; if (a.prev && a.x < 1) clipLayer(m, CLIPMAP[a.prev] || a.prev, sampleU(a.prev, a.tp, r), 1, LYING[a.prev] ? { hips: 1 } : {}); clipLayer(m, CLIPMAP[a.cur] || a.cur, sampleU(a.cur, a.t, r), a.prev && a.x < 1 ? a.x : 1, LYING[a.cur] ? { hips: 1 } : {}); }
-const LYING = { fall: 0, swim: 1, getup: 1, kip: 1, brk: 1, cart: 1, hiphop: 1, rumba: 1, cheer: 1, dance: 1, dance2: 1 };
+const LYING = { hard: 1, roll: 1, stop: 1, fall: 0, swim: 1, getup: 1, kip: 1, brk: 1, cart: 1, hiphop: 1, rumba: 1, cheer: 1, dance: 1, dance2: 1 };
 
 /* ================= physics ================= */
 const _v = V3(), _w = V3();
@@ -479,7 +479,7 @@ function stepRacer(r, dt, inX, inZ, jump, dive) {
   // land
   const g2 = ground(r.p, .6); if (g2 && g2.c.bounce && r.v.y <= 0 && r.p.y <= g2.y + .02 && g2.y - r.p.y < .7) { r.p.y = g2.y + .01; r.v.y = g2.c.bounce; r.onG = false; r.dived = false; r.coy = 0; if (r.st !== 'air') setSt(r, 'air'); g2.c.sq = 1; SFX.boing(r.me ? 1 : .25); if (r.me) for (let i = 0; i < 6; i++) SPR.emit(V3(r.p.x, r.p.y + .05, r.p.z), V3(rnd(-1.4, 1.4), rnd(.3, 1.2), rnd(-1.4, 1.4)), [2.4, 2.4, 2.4], .25, .4, 3); }
   else if (g2 && r.v.y <= 0 && r.p.y <= g2.y + .02 && g2.y - r.p.y < .7) { r.p.y = g2.y; if (!r.onG) { if (r.st === 'dive') setSt(r, 'belly'); else if (r.st === 'flung') { setSt(r, 'getup'); r.v.multiplyScalar(.3); } else if (r.v.y < -4) { SFX.land(r.me ? .8 : .2); if (r.me) for (let i = 0; i < 6; i++) SPR.emit(V3(r.p.x, r.p.y + .05, r.p.z), V3(rnd(-1.4, 1.4), rnd(.3, 1.2), rnd(-1.4, 1.4)), [2.4, 2.4, 2.4], .3, .5, 3); } r.dived = false; }
-    r.v.y = 0; r.onG = true; if (r.st === 'air') setSt(r, 'idle'); if (g2.c.cp !== undefined && g2.c.cp > r.cp) { r.cp = g2.c.cp; if (r.me) { cpReached(g2.c.cp); } } }
+    if (!r.onG && r.v.y < -11 && CLIPS.sd_hard && r.st === 'air') { const hs0 = Math.hypot(r.v.x, r.v.z); if (hs0 > 4.2) r.rollT = .95; else r.hardT = .62; } r.v.y = 0; r.onG = true; if (r.st === 'air') setSt(r, 'idle'); if (g2.c.cp !== undefined && g2.c.cp > r.cp) { r.cp = g2.c.cp; if (r.me) { cpReached(g2.c.cp); } } }
   else { r.onG = false; if (r.st === 'idle') setSt(r, 'air'); }
   solids(r); hazards(r);
   if (r.p.y < -.15) splash(r);
@@ -508,8 +508,15 @@ function aiInput(r, dt) { const ai = r.ai; let ix = 0, iz = -1, jump = false, di
   if (!r.onG && r.v.y < -1 && !r.dived && !COURSE.aiHint.some(h => h.air && z <= h.z0 + 1 && z >= h.z1 - 1) && !ground(V3(r.p.x, r.p.y, r.p.z - 1.5), 3) && Math.random() < ai.skill * .08) dive = true;
   // stuck guard
   ai.stuck += dt; if (r.prog > ai.lastProg + .6) { ai.lastProg = r.prog; ai.stuck = 0; } if (ai.stuck > 7) { ai.stuck = 0; r.cp = Math.min(CPS.length - 1, r.cp + 1); splash(r); }
+  // stepping stones: aim at the next stone, take off from the edge of the current one and steer the jump onto its centre
+  for (const h of COURSE.aiHint) { if (h.kind !== 'stones' || z > h.z0 + 3 || z < h.z1 - 1.5) continue;
+    if (r.onG) ai.st = h.st.find(d => d.cz < z - .6 && d.top > TOPY - .6) || h.st.find(d => d.cz < z - .6) || null;
+    const tg = ai.st; if (!tg) { if (r.onG) { ix = clamp(-r.p.x * .5, -1, 1); iz = -1; } break; } const dx = tg.cx - r.p.x, dz = tg.cz - z, d = Math.hypot(dx, dz) || 1;
+    ai.hopT = (ai.hopT || 0) - dt; if (r.onG) { ix = dx / d; iz = dz / d; jump = d < 3.9 && d > 1.5 && ai.hopT <= 0; if (jump) ai.hopT = .3; }
+    else { const fall = Math.max(.05, r.p.y - tg.top), tl = (r.v.y + Math.sqrt(Math.max(0, r.v.y * r.v.y + 2 * G * fall))) / G; const k = 1 / Math.max(.18, tl) / SPD; ix = clamp(dx * k, -1, 1); iz = clamp(dz * k, -1, 1); jump = false; }
+    return [ix, iz, jump, false]; }
   // rubber band (keeps races close and exciting)
-  if (ME && MODE !== 'endless') { const gap = r.prog - ME.prog; const k = gap > 12 ? .78 : gap > 5 ? .9 : gap < -14 ? 1.08 : 1; ix *= k; iz *= k * (.88 + ai.skill * .12); }
+  if (ME && MODE !== 'endless') { const gap = r.prog - ME.prog; const k = gap > 16 ? .86 : gap > 9 ? .95 : gap < -14 ? 1.3 : gap < -7 ? 1.22 : gap < -2 ? 1.12 : 1.04; ix *= Math.min(k, 1.1); iz *= k * (.9 + ai.skill * .1); }
   return [ix, iz, jump, dive]; }
 
 /* ================= input ================= */
@@ -559,7 +566,7 @@ function startRace(mode, li) { if (mode === 'level') { try { var _P = parent !==
   else buildCourse(LEVELS[LI].mods);
   buildScenery(mode === 'endless' ? 4000 : COURSE.len);
   const me = S.char % CHARS.length; ME = makeRacer(me, true, 0); RACERS.push(ME);
-  if (mode !== 'endless') { const others = CHARS.map((c, i) => i).filter(i => i !== me); for (let k = 0; k < (LOW ? 3 : 5); k++) { const r = makeRacer(others[k % others.length], false, k + 1); r.ai.skill = clamp(LEVELS[LI].ai + rnd(-.12, .1), .35, .97); RACERS.push(r); } }
+  if (mode !== 'endless') { const others = CHARS.map((c, i) => i).filter(i => i !== me); for (let k = 0; k < (LOW ? 3 : 5); k++) { const r = makeRacer(others[k % others.length], false, k + 1); r.ai.skill = clamp(LEVELS[LI].ai + .14 + rnd(-.1, .08), .55, .97); RACERS.push(r); } }
   RACERS.forEach((r, i) => { r.onG = true; r.p.set(((i % 3) - 1) * 2.4, TOPY, -3.2 - Math.floor(i / 3) * 2.2); r.face = Math.PI; r.cp = 0; r.ai.tx = rnd(-1.5, 1.5); });
   $('title').hidden = true; $('lvSheet').hidden = true; $('endSheet').hidden = true; $('pauseSheet').hidden = true; $('hud').hidden = false; $('prog').hidden = mode === 'endless'; $('joy').hidden = false; $('btns').hidden = false;
   $('fallN').textContent = mode === 'endless' ? '' : '💦 0'; syncHearts(); buildProg();
@@ -623,12 +630,17 @@ function stepRace(dt) {
   // AI that already finished do not block; when everyone but me finished, keep going
   if (MODE !== 'endless' && ME.done) { /* end handled in finishRacer */ }
 }
+const _ft = V3();
 function animRacers(dt) { for (const r of RACERS) { const a = r.an; a.t += dt; a.tp += dt; a.x = Math.min(1, a.x + dt / .16);
     if (state === 'race' || state === 'end' || state === 'count' || state === 'intro') { const hs = Math.hypot(r.v.x, r.v.z);
-      const id = r.done ? (r.celeb || (r.place === 1 ? 'cheer' : 'dance')) : r.st === 'swim' ? 'swim' : r.st === 'flung' ? 'fall' : r.st === 'getup' ? (r.gk || 'getup') : r.st === 'belly' ? 'fall' : r.st === 'dive' ? 'jump' : !r.onG ? (r.v.y > 0 ? 'jump' : 'air') : hs > .8 ? 'run' : 'idle'; if (state !== 'title') setAnim(r, id); }
+      const id = r.done ? (r.celeb || (r.place === 1 ? 'cheer' : 'dance')) : r.st === 'swim' ? 'swim' : r.st === 'flung' ? 'fall' : r.st === 'getup' ? (r.gk || 'getup') : r.st === 'belly' ? 'fall' : r.st === 'dive' ? 'jump' : !r.onG ? (r.v.y > 0 ? 'jump' : 'air') : r.rollT > 0 ? 'roll' : r.hardT > 0 ? 'hard' : hs > .8 ? 'run' : r.stopT > 0 ? 'stop' : CLIPS.sd_idle ? 'stand' : 'idle'; if (state !== 'title') setAnim(r, id);
+      if (r.rollT > 0) r.rollT -= dt; if (r.hardT > 0) r.hardT -= dt; if (r.stopT > 0) r.stopT -= dt; if (r.onG && r.st === 'idle' && (r.hsP || 0) > 4 && hs < .8 && CLIPS.sd_stop) r.stopT = .55; if (!r.onG || r.st !== 'idle') { r.rollT = Math.min(r.rollT || 0, 0); r.hardT = r.st === 'idle' ? r.hardT : 0; } r.hsP = hs; }
     r.root.position.copy(r.p); r.root.rotation.y = r.face;
     const flip = r.st === 'flung' ? r.stT * r.spin : 0; r.body.rotation.set(r.st === 'dive' || r.st === 'belly' ? 1.25 : (r.st === 'flung' ? flip * .5 : 0), 0, r.st === 'flung' ? flip : 0); r.body.position.y = r.st === 'swim' ? -.95 : r.st === 'dive' || r.st === 'belly' ? .35 : 0;
     if (r.rig) r.rig.apply();
+    if (r.rig && r.rig.B.LeftToeBase) { const M = r.rig; const ok = r.onG && (r.st === 'idle' || r.st === 'air') && !r.done; let want = 0;
+      if (ok) { r.root.updateMatrixWorld(true); if (M.toe0 == null) M.toe0 = Math.min(M.restP.LeftToeBase.y, M.restP.RightToeBase.y, M.restP.LeftFoot.y * .6) * M.holder.scale.y; let lo = 1e9; for (const b of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) { M.B[b].getWorldPosition(_ft); lo = Math.min(lo, _ft.y - (b.endsWith('Foot') ? (M.restP[b].y - M.toe0) * M.holder.scale.y : 0)); } want = clamp(r.p.y + .04 - (lo - M.toe0), -.2, .25); }
+      r.footOff = lerp(r.footOff || 0, want, Math.min(1, dt * 12)); if (Math.abs(r.footOff) > .001) { r.body.position.y += r.footOff; } }
     const gy = ground(r.p, .2); r.shadow.visible = !!gy && r.st !== 'swim'; if (gy) { r.shadow.position.set(r.p.x, gy.y + .03, r.p.z); r.shadow.scale.setScalar(clamp(1 - (r.p.y - gy.y) * .25, .35, 1)); }
     if (r.arrow) { r.arrow.visible = state === 'race' || state === 'count'; r.arrow.position.y = 2.25 + Math.sin(tNow * 5) * .08; }
     if (r.tag) r.tag.visible = state !== 'title' && camera.position.distanceTo(r.p) > 5.5; if (!r.me) { const cd = camera.position.distanceTo(r.p); r.root.visible = state === 'title' || cd > 3.6; }
@@ -664,5 +676,5 @@ function frame(now) { requestAnimationFrame(frame); let rdt = Math.min(.05, (now
 let countT = 0;
 function showCd(n) { const el = $('cd'); el.hidden = false; el.innerHTML = `<span>${n > 0 ? n : T('צא!', 'GO!')}</span>`; SFX.beep(n > 0 ? 560 : 980); if (n <= 0) setTimeout(() => el.hidden = true, 700); }
 
-window.__sd = { get state() { return state; }, get ME() { return ME; }, get R() { return RACERS; }, get COL() { return COL; }, get HZ() { return HZ; }, get C() { return COURSE; }, start: startRace, go() { state = 'race'; $('cd').hidden = true; }, inp, step: stepRace };
+window.__sd = { trace(sec, k) { if (state !== 'race' && state !== 'end') state = 'race'; const out = []; const r = RACERS[k]; let last = ''; for (let i = 0; i < sec * 60; i++) { if (state === 'race') stepRace(1 / 60); tNow += 1 / 60; if (r.p.z < (window.__trZ0 || -43) && r.p.z > (window.__trZ1 || -64) && i % (window.__trN || 4) === 0) { const t = r.ai.st; out.push([r.p.x.toFixed(1), r.p.z.toFixed(1), r.p.y.toFixed(2), r.onG ? 'G' : 'A', r.st[0], t ? t.cx.toFixed(1) + ',' + t.cz.toFixed(1) + ',' + t.top.toFixed(2) : '-'].join(' ')); } } return out; }, simLog(sec) { const out = []; for (let i = 0; i < sec * 60; i++) { if (state === 'race') stepRace(1 / 60); tNow += 1 / 60; if (i % 60 === 0) out.push(RACERS.filter(r => !r.me).map(r => r.prog.toFixed(0) + r.st[0] + r.falls).join(' ')); } return out; }, sim(sec) { if (state !== 'race' && state !== 'end') { state = 'race'; } for (let i = 0; i < sec * 60; i++) { if (state === 'race') stepRace(1 / 60); else for (const r of RACERS) if (!r.me) { const [ix, iz, j, d] = aiInput(r, 1 / 60); stepRacer(r, 1 / 60, ix, iz, j, d); } tNow += 1 / 60; } return RACERS.map(r => (r.me ? 'ME' : '') + r.prog.toFixed(0) + '/f' + r.falls + (r.done ? '/P' + r.place : '')); }, get state() { return state; }, get ME() { return ME; }, get R() { return RACERS; }, get COL() { return COL; }, get HZ() { return HZ; }, get C() { return COURSE; }, start: startRace, go() { state = 'race'; $('cd').hidden = true; }, inp, step: stepRace };
 E.resize(); showTitle(); requestAnimationFrame(frame); $('loading').hidden = true;

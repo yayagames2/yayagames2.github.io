@@ -92,7 +92,7 @@ P[0].goalDir = -1; P[1].goalDir = 1;
 const GK = [0, 1].map(i => { const m = makePlayer(i ? '#2ad86a' : '#ffb21a', '#111111', i ? '#2ad86a' : '#ffb21a', i ? '#f2c3a0' : '#8a5a3a', '#2a1a10', 1); scene.add(m.g); m.g.visible = false; const gl = std('#ffffff', { roughness: .5 }); for (const a of m.arms) { const g2 = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), gl); g2.position.y = -.27; a.el.add(g2); }
   const ring = new THREE.Mesh(new THREE.RingGeometry(.45, .55, 24), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 })); return { i, m, ring, pos: V3(0, 0, (i ? -1 : 1) * (HL - .7)), vel: V3(), face: i ? 0 : Math.PI, phase: 0, kickT: -1, tackT: -1, charge: -1, stun: 0, dive: 0, diveDir: 0, hold: 0, saved: false, gk: true }; });
 /* ---------- Mixamo players & keepers ---------- */
-loadClips('goal/anim.json');
+loadClips('goal/anim.json'); loadClips();
 const GMIX = [{ f: 'remy', tint: { Top: '#e8282a', Bottom: '#ffffff', Shoes: '#e8282a' }, k: 2.6 }, { f: 'ty', tint: { Hoodie: '#2a62e8', Pants: '#12204a', Sneakers: '#ffffff' }, k: 1.15 }];
 const KMIX = [{ f: 'remy', tint: { Top: '#ffb21a', Bottom: '#111111', Shoes: '#ffb21a' }, k: 2.6 }, { f: 'ty', tint: { Hoodie: '#2ad86a', Pants: '#111111', Sneakers: '#2ad86a' }, k: 1.15 }];
 function attachG(p, spec) { loadMix('lib/chars/' + spec.f + '.glb').then(src => { if (!src) return; const M = new MixRig(src, 1.9);
@@ -100,19 +100,39 @@ function attachG(p, spec) { loadMix('lib/chars/' + spec.f + '.glb').then(src => 
   p.m.g.traverse(m => { if (m.isMesh) m.visible = false; }); M.holder.position.y = -.95; p.m.body.add(M.holder); p.M = M; p.ac = { id: null, u: 0, w: 0 }; p.gi = 0; p.lp = Math.random() * 4; }); }
 const GMAP = m => [['Hips', m.body], ['Spine', m.body], ['Spine1', m.body], ['Spine2', m.body], ['Neck', m.body], ['Head', m.body], ['RightArm', m.arms[0].sh], ['RightForeArm', m.arms[0].el], ['RightHand', m.arms[0].el], ['LeftArm', m.arms[1].sh], ['LeftForeArm', m.arms[1].el], ['LeftHand', m.arms[1].el], ['RightUpLeg', m.legs[0].hip], ['RightLeg', m.legs[0].kn], ['RightFoot', m.legs[0].kn], ['LeftUpLeg', m.legs[1].hip], ['LeftLeg', m.legs[1].kn], ['LeftFoot', m.legs[1].kn]];
 const _gq = new THREE.Quaternion(), _gz = V3(); const fr = (id, f) => CLIPS[id] ? Math.min(1, Math.max(0, f / (CLIPS[id].n - 1))) : 0;
+const LOCO = [['run_f', 0], ['run_fl', Math.PI / 4], ['run_l', Math.PI / 2], ['run_bl', Math.PI * 3 / 4], ['run_b', Math.PI], ['run_br', -Math.PI * 3 / 4], ['run_r', -Math.PI / 2], ['run_fr', -Math.PI / 4]];
+function loco(p, M, dt, w) { const sp = Math.hypot(p.vel.x, p.vel.z); if (w <= .01 || !CLIPS.run_f) return; const c = Math.cos(p.face), s = Math.sin(p.face);
+  const lx = p.vel.x * c - p.vel.z * s, lz = p.vel.x * s + p.vel.z * c; let a = Math.atan2(lx, lz); const seg = (a < 0 ? a + Math.PI * 2 : a) / (Math.PI / 4); const i0 = Math.floor(seg) % 8, i1 = (i0 + 1) % 8, k = seg - Math.floor(seg);
+  p.rph = ((p.rph || 0) + dt * clamp(sp / 2.3, .75, 2.1)) % 1; 
+  clipLayer(M, LOCO[i0][0], p.rph, w, { hips: true }); if (k > .03) clipLayer(M, LOCO[i1][0], p.rph, w * k, { hips: true }); }
 function driveG(p, dt) { const M = p.M; if (!M) return; const m = p.m; m.body.getWorldQuaternion(_gq).invert(); for (const [b, j] of GMAP(m)) { if (!M.B[b]) continue; if (j === m.body) M.set(b, M.restW[b]); else M.from(b, j, _gq); } M.hips(_gz.set(0, 0, 0)); p.lp += dt;
-  const sp = Math.hypot(p.vel.x, p.vel.z); let id = null, u = 0;
-  if (p.gk && p.dive > 0) { const loc = p.diveDir * (Math.cos(p.face) < 0 ? -1 : 1); id = loc > 0 ? 'diveB' : 'diveA'; u = fr(id, 4 + 44 * Math.min(1, (1 - p.dive / .55) * 1.1)); }
-  else if (p.gk && p.hold > 0) { id = 'catch'; u = fr('catch', 6 + Math.min(9, (.9 - p.hold) * 40)); }
-  else if (p.kickT >= 0) { const big = (p.kpow || 0) > .62; id = big ? 'strike' : 'pen'; const k = Math.min(1, p.kickT / .3); u = big ? fr(id, 12 + 16 * k) : fr(id, 21 + 15 * k); }
+  const sp = Math.hypot(p.vel.x, p.vel.z); let id = null, u = 0; const cel = G && G.cel > 0, ct = cel ? 3.2 - G.cel : 0;
+  if (cel && (p.gk ? p.i !== G.scorer : p.i !== G.scorer)) { id = 'gkmiss'; u = fr('gkmiss', Math.min(86, 4 + ct * 30)); }
+  else if (cel && !p.gk && p.i === G.scorer) { const c = CLIPS[p.celId] ? p.celId : 'cheer'; id = c; u = CLIPS[c] ? (ct / CLIPS[c].len) % 1 : 0; }
+  else if (p.gk && p.blk > 0) { id = 'gkblock'; u = fr('gkblock', 10 + 44 * (1 - p.blk / .9)); }
+  else if (p.gk && p.dive > 0) { const loc = p.diveDir * (Math.cos(p.face) < 0 ? -1 : 1); id = loc > 0 ? 'diveB' : 'diveA'; u = fr(id, 4 + 44 * Math.min(1, (1 - p.dive / .55) * 1.1)); }
+  else if (p.gk && p.hold > 0 && p.hold < .45 && CLIPS.gkthrow) { id = 'gkthrow'; u = fr('gkthrow', 12 + 30 * (1 - p.hold / .45)); }
+  else if (p.gk && p.hold > 0) { const c = CLIPS[p.catchId] ? p.catchId : 'catch'; id = c; const pk = c === 'gkhigh' ? 44 : c === 'scoop' ? 30 : 15; u = fr(c, Math.max(4, pk - 9) + Math.min(9, (.9 - p.hold) * 30)); }
+  else if (p.stun > 0 && p.trip) { const t = p.trip - p.stun; if (t < .5) { id = 'trip'; u = fr('trip', 3 + 26 * t / .5); } else { id = 'getup'; u = fr('getup', 8 + 42 * Math.min(1, (t - .5) / (p.trip - .5))); } }
+  else if (p.tackT >= 0 && CLIPS.tackle) { id = 'tackle'; u = fr('tackle', 6 + 32 * Math.min(1, p.tackT / .65)); }
+  else if (p.hdT >= 0 && p.hdT < .7) { id = 'header'; u = fr('header', 8 + 30 * p.hdT / .7); }
+  else if (p.kickT >= 0) { const k = Math.min(1, p.kickT / .3);
+    if (p.gk && CLIPS.gkthrow) { id = 'gkthrow'; u = fr(id, 42 + 24 * k); }
+    else if (p.jk === 'head') { id = 'header'; u = fr(id, 10 + 18 * k); } else if (p.jk === 'knee') { id = 'knee'; u = fr(id, 3 + 13 * k); } else if (p.jk === 'foot') { id = 'kickup'; u = fr(id, 12 + 16 * k); }
+    else { const big = (p.kpow || 0) > .62; id = big ? 'strike' : (CLIPS.kick ? 'kick' : 'pen'); u = big ? fr(id, 12 + 16 * k) : id === 'kick' ? fr(id, 3 + 12 * k) : fr(id, 21 + 15 * k); } }
   else if (p.charge >= 0) { id = 'pen'; u = fr('pen', 13 + 5 * p.charge); }
   const ac = p.ac; if (id) { if (ac.id !== id) { ac.id = id; ac.w = Math.max(.2, ac.w * .5); } ac.u = u; ac.w = Math.min(1, ac.w + dt * 14); } else ac.w = Math.max(0, ac.w - dt * 8);
-  const gIdle = p.gk && sp < .6 && !(ac.id && ac.w > .5) ? 1 : 0; p.gi = lerp(p.gi, gIdle, Math.min(1, dt * 8)); if (p.gi > .02) clipLayer(M, 'gkidle', (p.lp / (CLIPS.gkidle ? CLIPS.gkidle.len : 4)) % 1, p.gi, { hips: true });
-  const lat = Math.abs(p.vel.x * Math.cos(p.face) - p.vel.z * Math.sin(p.face)); const gSide = p.gk && sp >= .6 && sp < 4.2 && lat > sp * .6 && !(ac.id && ac.w > .5) && CLIPS.gkside ? 1 : 0; p.gsd = lerp(p.gsd || 0, gSide, Math.min(1, dt * 8)); if (p.gsd > .02) { p.sl = (p.sl || 0) + dt * clamp(sp / 2.2, .7, 1.6); clipLayer(M, 'gkside', (p.sl / CLIPS.gkside.len) % 1, p.gsd * .9, { hips: true }); }
+  const busy = ac.id && ac.w > .5;
+  const lat = Math.abs(p.vel.x * Math.cos(p.face) - p.vel.z * Math.sin(p.face)); const gSide = p.gk && sp >= .6 && sp < 4.2 && lat > sp * .6 && !busy && CLIPS.gkside ? 1 : 0; p.gsd = lerp(p.gsd || 0, gSide, Math.min(1, dt * 8));
+  const runW = clamp((sp - .35) / 1.1, 0, 1) * (1 - p.gsd); p.rw = lerp(p.rw || 0, busy ? 0 : runW, Math.min(1, dt * 10));
+  const idleW = busy ? 0 : 1 - p.rw - p.gsd; p.gi = lerp(p.gi, Math.max(0, idleW), Math.min(1, dt * 8));
+  const idc = p.gk ? 'gkidle' : (CLIPS.idle ? 'idle' : null); if (idc && p.gi > .02) clipLayer(M, idc, (p.lp / CLIPS[idc].len) % 1, p.gi, { hips: true });
+  loco(p, M, dt, p.rw);
+  if (p.gsd > .02) { p.sl = (p.sl || 0) + dt * clamp(sp / 2.2, .7, 1.6); clipLayer(M, 'gkside', (p.sl / CLIPS.gkside.len) % 1, p.gsd * .9, { hips: true }); }
   if (ac.id && ac.w > .01) clipLayer(M, ac.id, ac.u, ac.w, { hips: true }); M.apply(); }
 P.forEach((p, i) => attachG(p, GMIX[i])); GK.forEach((k, i) => attachG(k, KMIX[i]));
 const useGK = () => G && G.type === 'keepers';
-function stepKeeper(k, dt) { const s = k.i === 0 ? 1 : -1, gz = s * (HL - .6); const o = owner();
+function stepKeeper(k, dt) { if (k.blk > 0) k.blk -= dt; const s = k.i === 0 ? 1 : -1, gz = s * (HL - .6); const o = owner();
   if (k.hold > 0) { k.hold -= dt; ball.pos.set(k.pos.x, 1.05, k.pos.z - s * .35); ball.vel.set(0, 0, 0); ball.ownT = 1; ball.owner = -1; if (k.hold <= 0) { const mate = P[k.i]; const d = mate.pos.clone().sub(k.pos).setY(0); const L = d.length(); d.normalize(); const v = Math.min(15, 4 + L * .8); ball.vel.set(d.x * v, 3 + L * .12, d.z * v); ball.ownT = .45; ball.lastTouch = k.i; k.kickT = 0; kickSnd(.5); } k.vel.set(0, 0, 0); return; }
   let tx = clamp(ball.pos.x * .45, -GW + .5, GW - .5), tz = gz; const incoming = ball.owner < 0 && ball.vel.z * s > 2 && Math.abs(ball.pos.z - gz) < 13;
   if (incoming) { const tt = (gz - ball.pos.z) / ball.vel.z; if (tt > 0 && tt < 1.6) tx = clamp(ball.pos.x + ball.vel.x * tt, -GW - .2, GW + .2); }
@@ -123,14 +143,23 @@ function stepKeeper(k, dt) { const s = k.i === 0 ? 1 : -1, gz = s * (HL - .6); c
   const dx = ball.pos.x - k.pos.x, dz = ball.pos.z - k.pos.z, hd = Math.hypot(dx, dz);
   if (incoming && hd < 2.6 && Math.abs(dx) > .55 && k.dive <= 0 && ball.pos.y < 2.4) { k.dive = .55; k.diveDir = Math.sign(dx); }
   if (ball.owner < 0 && !k.saved && ball.vel.z * s > 0 && hd < 1.2 + (k.dive > 0 ? .55 : 0) && ball.pos.y < 2.35) { k.saved = true; const sp = Math.hypot(ball.vel.x, ball.vel.z); const chance = clamp((1.25 - sp / 25) * L, .18, .9);
-    if (Math.random() < chance) { if (sp < 10.5) { k.hold = .9; bigText('🧤 ' + T('תפס!', 'CAUGHT!'), '', 900); } else { ball.vel.z = -ball.vel.z * .4; ball.vel.x += (k.diveDir || (Math.random() < .5 ? -1 : 1)) * 4; ball.vel.y = Math.abs(ball.vel.y) * .4 + 2.5; ball.ownT = .3; bigText('🧤 ' + T('הצלה!', 'SAVE!'), '', 1000); } roar(.8, 1.4); A.noise(.1, 'lowpass', 700, 1, .2); kickSnd(.3); } }
+    if (Math.random() < chance) { if (sp < 10.5) { k.hold = .9; k.catchId = ball.pos.y > 1.55 ? 'gkhigh' : ball.pos.y < .45 ? 'scoop' : 'catch'; bigText('🧤 ' + T('תפס!', 'CAUGHT!'), '', 900); } else { ball.vel.z = -ball.vel.z * .4; ball.vel.x += (k.diveDir || (Math.random() < .5 ? -1 : 1)) * 4; ball.vel.y = Math.abs(ball.vel.y) * .4 + 2.5; ball.ownT = .3; bigText('🧤 ' + T('הצלה!', 'SAVE!'), '', 1000); } roar(.8, 1.4); A.noise(.1, 'lowpass', 700, 1, .2); kickSnd(.3); } }
   if (ball.vel.z * s <= 0 || hd > 4) k.saved = false;
-  if (o && o.i !== k.i && o.pos.distanceTo(k.pos) < .85 && Math.random() < dt * 2.5) { ball.owner = -1; k.hold = .9; A.tone(160, .08, 'sine', .1); bigText('🧤 ' + T('השוער לקח!', 'Keeper grabs it!'), '', 900); } }
+  if (o && o.i !== k.i && o.pos.distanceTo(k.pos) < .85 && Math.random() < dt * 2.5) { ball.owner = -1; k.hold = 1.5; k.blk = .9; k.catchId = 'scoop'; A.tone(160, .08, 'sine', .1); bigText('🧤 ' + T('השוער לקח!', 'Keeper grabs it!'), '', 900); } }
 function animKeeper(k, dt) { animate(k, dt, 1); const m = k.m; if (k.dive > 0 && k.M) { m.body.rotation.z = 0; } else if (k.dive > 0) { const u = 1 - k.dive / .55; m.body.rotation.z = -k.diveDir * 1.35 * Math.sin(Math.min(1, u * 2.2) * Math.PI / 2); m.body.position.y = .95 - .45 * u; for (const a of m.arms) { a.sh.rotation.x = -2.9; a.el.rotation.x = 0; } } else if (k.hold > 0) { for (const a of m.arms) { a.sh.rotation.x = -1.3; a.el.rotation.x = -.6; } } else { for (const a of m.arms) { a.sh.rotation.z = (a === m.arms[0] ? 1 : -1) * .5; } }  driveG(k, dt); }
 /* ---------- keepy-uppy ---------- */
-function jugReset() { const p = P[0]; ball.owner = -1; ball.pos.set(p.pos.x + Math.sin(p.face) * .3, 3.0, p.pos.z + Math.cos(p.face) * .3); ball.vel.set(0, 0, 0); ball.ownT = 1; G.jug = 0; G.jdead = 0; $('jugN').textContent = '0'; $('jugB').textContent = T('שיא: ', 'Best: ') + S.jbest; }
-function jugKick() { const p = P[0]; const hx = ball.pos.x - p.pos.x, hz = ball.pos.z - p.pos.z, hd = Math.hypot(hx, hz); if (G.jdead > 0) return; if (hd > 2.3 || ball.pos.y > 2.7 || ball.vel.y > 2.5) { A.tone(220, .08, 'sine', .04); return; }
-  const head = ball.pos.y > 1.7; const perfect = !head && ball.pos.y > .2 && ball.pos.y < 1.0; const lvl = Math.min(1, G.jug / 30); const drift = (perfect ? .15 : .45) + lvl * .7; const a = Math.random() * Math.PI * 2; ball.vel.set(Math.cos(a) * drift - hx * 1.2, head ? 5 : 6.2, Math.sin(a) * drift - hz * 1.2); G.jug++; p.kickT = 0; kickSnd(.25);
+function jugReset() { const p = P[0]; ball.owner = -1; ball.pos.set(p.pos.x + Math.sin(p.face) * .3, 3.0, p.pos.z + Math.cos(p.face) * .3); ball.vel.set(0, 0, 0); ball.ownT = 1; G.jug = 0; G.jdead = 0; G.pend = null; $('jugN').textContent = '0'; $('jugB').textContent = T('שיא: ', 'Best: ') + S.jbest; }
+const JBR = .12, _jv = V3(), _jw = V3();
+function jugPart(p, part) { const M = p.M; if (!M) return null; p.m.g.updateMatrixWorld(true); const B = M.B;
+  if (part === 'head') { const b = B.HeadTop_End || B.Head; b.getWorldPosition(_jv); if (!B.HeadTop_End) _jv.y += .14; _jv.y += JBR * .7; return _jv; }
+  if (part === 'knee') { const a = B.RightLeg, b = B.LeftLeg; a.getWorldPosition(_jv); b.getWorldPosition(_jw); if (_jw.y > _jv.y) _jv.copy(_jw); _jv.y += JBR + .04; return _jv; }
+  const fa = B.RightToeBase || B.RightFoot, fb = B.LeftToeBase || B.LeftFoot; fa.getWorldPosition(_jv); fb.getWorldPosition(_jw); if (_jw.y > _jv.y) _jv.copy(_jw); _jv.y += JBR + .03; return _jv; }
+function jugKick() { const p = P[0]; const hx = ball.pos.x - p.pos.x, hz = ball.pos.z - p.pos.z, hd = Math.hypot(hx, hz); if (G.jdead > 0 || G.pend) return; if (hd > 1.7 || ball.pos.y > 2.7 || ball.vel.y > 2.5) { A.tone(220, .08, 'sine', .04); return; }
+  const tc = .16, py = ball.pos.y + ball.vel.y * tc - 3.5 * tc * tc; if (py < JBR * .6) { A.tone(220, .08, 'sine', .04); return; }
+  const part = py > 1.45 ? 'head' : py > .72 ? 'knee' : 'foot'; p.kickT = 0; p.jk = part; G.pend = { part, t: 0, py: -1, perfect: part === 'foot' && py > .25 };
+  if (!p.M) jugHit(); }
+function jugHit() { const p = P[0], pd = G.pend; G.pend = null; const head = pd.part === 'head', perfect = pd.perfect;
+  const lvl = Math.min(1, G.jug / 30); const drift = (perfect ? .15 : .45) + lvl * .7; const a = Math.random() * Math.PI * 2; const fx = p.pos.x + Math.sin(p.face) * .38 - ball.pos.x, fz = p.pos.z + Math.cos(p.face) * .38 - ball.pos.z; ball.vel.set(Math.cos(a) * drift + fx / 1.6, head ? 5 : pd.part === 'knee' ? 5.6 : 6.2, Math.sin(a) * drift + fz / 1.6); G.jug++; kickSnd(.25); FX.burst(ball.pos.clone(), 5, [[1, 1, 1], [.9, .95, 1]], 1.2, .03, .25, 3);
   $('jugN').textContent = G.jug; const n = $('jugN'); n.style.transform = 'scale(1.3)'; setTimeout(() => n.style.transform = '', 120);
   if (perfect) { A.tone(1047, .1, 'triangle', .07); bigText('', T('✨ מושלם!', '✨ PERFECT!'), 600); } else if (head) bigText('', T('🙆 נגיחה!', '🙆 HEADER!'), 600);
   if (G.jug % 10 === 0) { roar(1, 2); FX.burst(V3(p.pos.x, 2.5, p.pos.z), 50, CONFETTI, 5, .12, 1.6, 5); bigText('🔥 ' + G.jug + '!', '', 1300); A.voice('yay', 1.2); }
@@ -138,12 +167,16 @@ function jugKick() { const p = P[0]; const hx = ball.pos.x - p.pos.x, hz = ball.
 addEventListener('pointerdown', e => { if (state === 'play' && G && G.type === 'juggle' && !e.target.closest('button') && !e.target.closest('.joy')) { inp[0].shoot = true; } });
 function stepJuggle(dt) { const p = P[0]; if (inp[0].shoot) { inp[0].shoot = false; jugKick(); } inp[0].shootDown = false; p.charge = -1; inp[0].tackle = false; stepPlayer(p, dt);
   if (G.jdead > 0) { G.jdead -= dt; if (G.jdead <= 0) jugReset(); }
-  if (G.jdead <= 0) { const tx = ball.pos.x, tz = ball.pos.z; const dx = tx - p.pos.x, dz = tz - p.pos.z; const dl = Math.hypot(dx, dz); if (dl > .35 && Math.hypot(inp[0].mx, inp[0].mz) < .1) { const k = Math.min(dl, 3.2 * dt); p.pos.x += dx / dl * k; p.pos.z += dz / dl * k; p.face = Math.atan2(dx, dz); p.vel.set(dx / dl * 3, 0, dz / dl * 3); } }
-  { const hd2 = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z); const can = G.jdead <= 0 && hd2 < 2.3 && ball.pos.y < 2.7 && ball.vel.y < 2.5; p.ring.material.color.set(can ? '#5aff7a' : '#ff6a6a'); p.ring.scale.setScalar(can ? 1.35 + Math.sin(performance.now() / 80) * .1 : 1); $('jugB').textContent = can ? T('👟 עכשיו! לחצו', '👟 NOW! Tap') : (G.jug >= S.jbest && G.jug > 0 ? T('🏆 שיא חדש!', '🏆 New best!') : T('שיא: ', 'Best: ') + S.jbest); }
+  if (G.jdead <= 0) { const tx = ball.pos.x, tz = ball.pos.z; const dx = tx - p.pos.x, dz = tz - p.pos.z; const dl = Math.hypot(dx, dz); if (dl > .5 && !G.pend && Math.hypot(inp[0].mx, inp[0].mz) < .1) { const k = Math.min(dl - .38, 3.6 * dt); p.pos.x += dx / dl * k; p.pos.z += dz / dl * k; p.face = Math.atan2(dx, dz); p.vel.set(dx / dl * 3, 0, dz / dl * 3); } }
+  { const hd2 = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z); const can = G.jdead <= 0 && !G.pend && hd2 < 1.7 && ball.pos.y < 2.7 && ball.vel.y < 2.5; p.ring.material.color.set(can ? '#5aff7a' : '#ff6a6a'); p.ring.scale.setScalar(can ? 1.35 + Math.sin(performance.now() / 80) * .1 : 1); $('jugB').textContent = can ? T('👟 עכשיו! לחצו', '👟 NOW! Tap') : (G.jug >= S.jbest && G.jug > 0 ? T('🏆 שיא חדש!', '🏆 New best!') : T('שיא: ', 'Best: ') + S.jbest); }
   ball.vel.y -= 7 * dt; ball.pos.addScaledVector(ball.vel, dt); ball.pos.x = clamp(ball.pos.x, -HW, HW); ball.pos.z = clamp(ball.pos.z, -HL, HL);
-  if (ball.pos.y < BR) { ball.pos.y = BR; if (G.jdead <= 0 && ball.vel.y < -1) { G.jdead = 1.6; bigText(G.jug + ' ' + T('הקפצות', 'juggles'), G.jug >= S.jbest && G.jug > 0 ? T('🏆 שיא!', '🏆 Best!') : T('נסו שוב!', 'Try again!'), 1500); A.voice(G.jug >= 10 ? 'wow' : 'aww', 1); } ball.vel.y *= -.45; ball.vel.x *= .8; ball.vel.z *= .8; }
-  const hv = V3(ball.vel.x, 0, ball.vel.z); const sp = hv.length(); if (sp > .01) { const ax = V3(hv.z, 0, -hv.x).normalize(); ballM.rotateOnWorldAxis(ax, sp * dt / BR); } ballM.rotation.x += dt * 3;
-  ballM.position.copy(ball.pos); ballSh.position.set(ball.pos.x, .015, ball.pos.z); const hgt = ball.pos.y - BR; ballSh.scale.setScalar(1 + hgt * .3); ballSh.material.opacity = .35 / (1 + hgt * .6); }
+  if (G.pend && G.jdead <= 0) { const pd = G.pend; pd.t += dt; const c = jugPart(p, pd.part); if (!c) jugHit(); else {
+      const w = Math.min(1, pd.t / .14); const k = Math.min(1, dt * (6 + 30 * w * w)); ball.pos.x += (c.x - ball.pos.x) * k; ball.pos.z += (c.z - ball.pos.z) * k; if (ball.pos.y < c.y || w >= 1) ball.pos.y += (c.y - ball.pos.y) * k;
+      const sx = ball.pos.x - c.x, sz = ball.pos.z - c.z; p.pos.x += sx * Math.min(1, dt * 10); p.pos.z += sz * Math.min(1, dt * 10);
+      const rising = pd.py < 0 || c.y > pd.py + .002; pd.py = c.y; if (pd.t > .3 || (pd.t > .07 && !rising && Math.abs(ball.pos.y - c.y) < .12)) { ball.pos.copy(c); jugHit(); } } }
+  if (ball.pos.y < JBR) { ball.pos.y = JBR; if (G.jdead <= 0 && ball.vel.y < -1) { G.jdead = 1.6; G.pend = null; bigText(G.jug + ' ' + T('הקפצות', 'juggles'), G.jug >= S.jbest && G.jug > 0 ? T('🏆 שיא!', '🏆 Best!') : T('נסו שוב!', 'Try again!'), 1500); A.voice(G.jug >= 10 ? 'wow' : 'aww', 1); } ball.vel.y *= -.45; ball.vel.x *= .8; ball.vel.z *= .8; }
+  const hv = V3(ball.vel.x, 0, ball.vel.z); const sp = hv.length(); if (sp > .01) { const ax = V3(hv.z, 0, -hv.x).normalize(); ballM.rotateOnWorldAxis(ax, sp * dt / JBR); } ballM.rotation.x += dt * 3;
+  ballM.scale.setScalar(JBR / BR); ballM.position.copy(ball.pos); ballSh.position.set(ball.pos.x, .015, ball.pos.z); const hgt = ball.pos.y - JBR; ballSh.scale.setScalar((JBR / BR) * (1 + hgt * .3)); ballSh.material.opacity = .35 / (1 + hgt * .6); }
 
 /* ================= BALL ================= */
 function ballTex() { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f6f6f2'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#16161c';
@@ -164,12 +197,12 @@ function crowdBed() { if (!A.loop('crowd')) A.loopOn('crowd', 'bandpass', 700, .
 let state = 'title', G = null; const keys = {};
 const inp = [0, 1].map(() => ({ mx: 0, mz: 0, shoot: false, shootDown: false, tackle: false }));
 function start() { $('title').hidden = true; $('endS').hidden = true; $('hud').hidden = false; $('menuBtn').hidden = false; $('c0').hidden = !isTouch && false; $('c1').hidden = S.mode !== '2p';
-  const juggle = S.type === 'juggle'; if (juggle) $('c1').hidden = true; document.body.classList.toggle('two', S.mode === '2p' && !juggle); applyTheme(S.pitch); G = { type: S.type, mode: juggle ? 'solo' : S.mode, sc: [0, 0], time: 180, len: S.len, over: false, pause: 0, kickoff: 1, cel: 0, scorer: -1 };
+  const juggle = S.type === 'juggle'; ballM.scale.setScalar(juggle ? JBR / BR : 1); ballSh.scale.setScalar(1); if (juggle) $('c1').hidden = true; document.body.classList.toggle('two', S.mode === '2p' && !juggle); applyTheme(S.pitch); G = { type: S.type, mode: juggle ? 'solo' : S.mode, sc: [0, 0], time: 180, len: S.len, over: false, pause: 0, kickoff: 1, cel: 0, scorer: -1 };
   $('n0').textContent = S.mode === 'cpu' ? T('אתה', 'YOU') : TEAMS[0].name; $('n1').textContent = S.mode === 'cpu' ? T('מחשב', 'CPU') : TEAMS[1].name; updHud();
   GK.forEach(k => { k.m.g.visible = S.type === 'keepers'; k.pos.set(0, 0, (k.i ? -1 : 1) * (HL - .7)); k.hold = 0; k.dive = 0; }); P[1].m.g.visible = P[1].ring.visible = !juggle; $('jug').hidden = !juggle; $('hud').hidden = juggle; $('c0').querySelector('.bt').hidden = juggle; $('c0').querySelector('.bs').textContent = juggle ? T('⚽ הקפצה', '⚽ Kick') : T('⚽ בעיטה', '⚽ Shoot');
   if (juggle) { P[0].pos.set(0, 0, 4); P[0].vel.set(0, 0, 0); P[0].face = Math.PI; P[1].pos.set(0, 0, -40); jugReset(); state = 'play'; crowdBed(); bigText(T('🤹 הקפצות!', '🤹 Keepy-uppy!'), T('הקישו על המסך כשהעיגול ירוק 🟢', 'Tap the screen when the ring turns green 🟢'), 2600); $('c0').querySelector('.bt').textContent = '🤹'; return; }
   kickoff(Math.random() < .5 ? 0 : 1); state = 'play'; crowdBed(); A.startMusic && 0; }
-function kickoff(k) { GK.forEach(q => { q.pos.set(0, 0, (q.i ? -1 : 1) * (HL - .7)); q.hold = 0; q.dive = 0; }); P[0].pos.set(0, 0, 5.5); P[1].pos.set(0, 0, -5.5); P[0].face = Math.PI; P[1].face = 0; for (const p of P) { p.vel.set(0, 0, 0); p.kickT = p.tackT = -1; p.charge = -1; p.stun = 0; }
+function kickoff(k) { GK.forEach(q => { q.pos.set(0, 0, (q.i ? -1 : 1) * (HL - .7)); q.hold = 0; q.dive = 0; q.blk = 0; }); P[0].pos.set(0, 0, 5.5); P[1].pos.set(0, 0, -5.5); P[0].face = Math.PI; P[1].face = 0; for (const p of P) { p.vel.set(0, 0, 0); p.kickT = p.tackT = -1; p.charge = -1; p.stun = 0; p.hdT = -1; p.trip = 0; }
   P[k].pos.set(0, 0, k ? -1 : 1); ball.pos.set(0, BR, 0); ball.vel.set(0, 0, 0); ball.owner = -1; G.pause = 1.4; whistle(1); bigText(T('שריקת פתיחה!', 'KICK-OFF!'), '', 1000); }
 function updHud() { $('sc').textContent = `${G.sc[0]} : ${G.sc[1]}`; if (G.len === 't') { const s = Math.max(0, Math.ceil(G.time)); $('tm').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; } else $('tm').textContent = '🏁 ' + G.len; }
 let bigT = 0; function bigText(a, b, ms = 1800) { const el = $('big'); el.innerHTML = a + (b ? `<small dir="ltr">${b}</small>` : ''); el.className = ''; void el.offsetWidth; el.className = 'on'; clearTimeout(bigT); bigT = setTimeout(() => el.className = '', ms); }
@@ -203,7 +236,7 @@ function ai(dt) { const me = P[1], op = P[0], L = AIL[S.diff]; const I = inp[1];
 /* ================= SIMULATION ================= */
 const MAXV = 6.6, ACC = 26;
 function owner() { return ball.owner >= 0 ? P[ball.owner] : null; }
-function kick(p, power, dir, lift) { p.kpow = power; ball.owner = -1; ball.lastTouch = p.i; ball.ownT = .35; const v = 9 + power * 19; ball.vel.set(dir.x * v, lift, dir.z * v); ball.spin.set(rnd(-1, 1) * power * 2.2, 0, 0); p.kickT = 0; kickSnd(power); FX.burst(ball.pos.clone().setY(.05), 6, [[.4, .8, .3], [.6, .9, .4]], 1.5, .06, .5, 6); }
+function kick(p, power, dir, lift) { p.kpow = power; p.jk = null; ball.owner = -1; ball.lastTouch = p.i; ball.ownT = .35; const v = 9 + power * 19; ball.vel.set(dir.x * v, lift, dir.z * v); ball.spin.set(rnd(-1, 1) * power * 2.2, 0, 0); p.kickT = 0; kickSnd(power); FX.burst(ball.pos.clone().setY(.05), 6, [[.4, .8, .3], [.6, .9, .4]], 1.5, .06, .5, 6); }
 function shoot(p, power) { const toGoal = V3(rnd(-GW * .55, GW * .55), 0, p.goalDir * HL).sub(p.pos); toGoal.y = 0; toGoal.normalize(); const f = V3(Math.sin(p.face), 0, Math.cos(p.face));
   const aimTo = f.dot(toGoal) > .35 ? f.clone().lerp(toGoal, .4).normalize() : f; const lift = .9 + power * power * 5.6 + rnd(-.3, .3); kick(p, power, aimTo, lift); }
 function stepPlayer(p, dt) { const I = inp[p.i]; let mx = I.mx, mz = I.mz; const L = p.i === 1 && G.mode === 'cpu' ? AIL[S.diff].spd : 1;
@@ -220,7 +253,7 @@ function stepPlayer(p, dt) { const I = inp[p.i]; let mx = I.mx, mz = I.mz; const
   p.cd -= dt; }
 function stepBall(dt) { const o = owner();
   if (o) { const f = V3(Math.sin(o.face), 0, Math.cos(o.face)); const sp = Math.hypot(o.vel.x, o.vel.z); const tgt = o.pos.clone().addScaledVector(f, .62 + sp * .05); tgt.y = BR; const prev = ball.pos.clone(); ball.pos.lerp(tgt, Math.min(1, dt * 14)); ball.vel.copy(ball.pos.clone().sub(prev).divideScalar(Math.max(dt, 1e-4)));
-    const other = P[1 - o.i]; if (other.tackT >= 0 && other.tackT < .45 && other.pos.distanceTo(ball.pos) < 1.15) { ball.owner = -1; ball.ownT = .3; ball.lastTouch = other.i; const away = ball.pos.clone().sub(other.pos).setY(0).normalize(); ball.vel.set(away.x * 7 + other.vel.x * .5, 1.5, away.z * 7 + other.vel.z * .5); o.stun = .55; kickSnd(.4); roar(.5, 1.2); A.voice('huh', 1.1); }
+    const other = P[1 - o.i]; if (other.tackT >= 0 && other.tackT < .45 && other.pos.distanceTo(ball.pos) < 1.15) { ball.owner = -1; ball.ownT = .3; ball.lastTouch = other.i; const away = ball.pos.clone().sub(other.pos).setY(0).normalize(); ball.vel.set(away.x * 7 + other.vel.x * .5, 1.5, away.z * 7 + other.vel.z * .5); o.stun = 1.15; o.trip = 1.15; kickSnd(.4); roar(.5, 1.2); A.voice('huh', 1.1); }
     else if (other.tackT < 0 && other.pos.distanceTo(ball.pos) < .55 && Math.random() < dt * 2.2) { ball.owner = other.i; ball.ownT = .4; A.tone(160, .08, 'sine', .1); } }
   else { ball.ownT -= dt; ball.vel.y -= 9.8 * dt; ball.vel.x += ball.spin.x * dt * (ball.pos.y > BR + .05 ? 1 : 0) * Math.sign(ball.vel.z || 1) * .6; ball.pos.addScaledVector(ball.vel, dt);
     if (ball.pos.y < BR) { ball.pos.y = BR; if (ball.vel.y < -1.2) { ball.vel.y *= -.52; A.noise(.05, 'lowpass', 400, 1, Math.min(.12, -ball.vel.y * .02)); } else ball.vel.y = 0; const fr = Math.pow(.62, dt); ball.vel.x *= fr; ball.vel.z *= fr; ball.spin.multiplyScalar(Math.pow(.2, dt)); }
@@ -235,6 +268,8 @@ function stepBall(dt) { const o = owner();
       if (inMouth && s * ball.pos.z > HL + BR && G && !G.cel) scored(s < 0 ? 0 : 1);
       if (s * ball.pos.z > HL + 1.45) { ball.pos.z = s * (HL + 1.45); ball.vel.z *= -.15; ball.vel.x *= .4; } }
     if (G && !G.cel && !G.over && Math.abs(ball.pos.z) > HL + .25) { G.outT = (G.outT || 0) + dt; if (G.outT > .9) { G.outT = 0; goalKick(ball.pos.z < 0 ? 1 : 0); } } else if (G) G.outT = 0;
+    // headers: a loose ball at head height meets a player
+    if (ball.ownT <= 0 && ball.pos.y > 1.3 && ball.pos.y < 2.25 && G && !G.cel) for (const p of P) { if (p.stun > 0 || p.tackT >= 0 || (p.hdT >= 0)) continue; const d = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z); if (d < .7) { const tg = V3(rnd(-GW * .5, GW * .5), 0, p.goalDir * HL).sub(p.pos).setY(0).normalize(); const f = V3(Math.sin(p.face), 0, Math.cos(p.face)); const dir = f.dot(tg) > -.2 ? f.lerp(tg, .6).normalize() : f; const v = 8 + Math.hypot(ball.vel.x, ball.vel.z) * .25; ball.vel.set(dir.x * v, 1.2, dir.z * v); ball.ownT = .35; ball.lastTouch = p.i; p.hdT = 0; p.face = Math.atan2(dir.x, dir.z); kickSnd(.35); A.tone(220, .06, 'sine', .08); bigText('', T('🙆 נגיחה!', '🙆 HEADER!'), 700); break; } }
     // pickup
     if (ball.ownT <= 0 && ball.pos.y < .8 && !G.cel) for (const p of P) { if (p.stun > 0 || p.tackT >= 0) { if (p.tackT >= 0 && p.pos.distanceTo(V3(ball.pos.x, 0, ball.pos.z)) < 1.1) { ball.vel.add(V3(Math.sin(p.face), .3, Math.cos(p.face)).multiplyScalar(5)); ball.ownT = .3; kickSnd(.3); } continue; }
       const d = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z); const rel = Math.hypot(ball.vel.x - p.vel.x, ball.vel.z - p.vel.z); if (d < .85 && rel < 13) { ball.owner = p.i; ball.lastTouch = p.i; A.tone(150, .06, 'sine', .1); A.noise(.05, 'lowpass', 600, 1, .08); break; } } }
@@ -242,7 +277,7 @@ function stepBall(dt) { const o = owner();
   const hv = V3(ball.vel.x, 0, ball.vel.z); const sp = hv.length(); if (sp > .01) { const ax = V3(hv.z, 0, -hv.x).normalize(); ballM.rotateOnWorldAxis(ax, sp * dt / BR); }
   ballM.position.copy(ball.pos); ballSh.position.set(ball.pos.x, .015, ball.pos.z); const hgt = ball.pos.y - BR; ballSh.scale.setScalar(1 + hgt * .3); ballSh.material.opacity = .35 / (1 + hgt * .6); }
 function goalKick(k) { whistle(1); bigText(T('בעיטת שער', 'Goal kick'), '', 1000); const s = k === 1 ? -1 : 1; ball.pos.set(0, BR, s * (HL - 3)); ball.vel.set(0, 0, 0); ball.owner = k; ball.ownT = .5; P[k].pos.set(0, 0, s * (HL - 2.3)); P[k].face = k === 1 ? 0 : Math.PI; P[k].vel.set(0, 0, 0); const o = P[1 - k]; if (Math.abs(o.pos.z - P[k].pos.z) < 5) o.pos.z = s * (HL - 8); G.pause = .8; }
-function scored(team) { if (G.cel) return; G.sc[team]++; G.cel = 3.2; G.scorer = team; ball.owner = -1; updHud(); whistle(1); roar(1.3, 3.5); setTimeout(() => roar(1, 2.5), 900); A.voice('yay', 1.2); for (let k = 0; k < 4; k++) A.tone(523 * Math.pow(2, [0, 4, 7, 12][k] / 12), .4, 'triangle', .07, .1 + k * .12);
+function scored(team) { if (G.cel) return; G.sc[team]++; P[team].celId = ['cheer', 'hiphop', 'dance3', 'rumba'][G.sc[team] % 4]; G.cel = 3.2; G.scorer = team; ball.owner = -1; updHud(); whistle(1); roar(1.3, 3.5); setTimeout(() => roar(1, 2.5), 900); A.voice('yay', 1.2); for (let k = 0; k < 4; k++) A.tone(523 * Math.pow(2, [0, 4, 7, 12][k] / 12), .4, 'triangle', .07, .1 + k * .12);
   const net = nets.find(n => n.s === (team === 0 ? -1 : 1)); net.bulge = 1; net.bx = ball.pos.x / GW; net.by = ball.pos.y / GH;
   const who = G.mode === 'cpu' ? (team === 0 ? T('גוווול! 🎉', 'GOOOAL! 🎉') : T('גול למחשב 😬', 'CPU scores 😬')) : 'GOOOAL!'; bigText(who, `${G.sc[0]} : ${G.sc[1]}`, 2600);
   for (let k = 0; k < 5; k++) setTimeout(() => FX.burst(V3(rnd(-GW, GW), 2.5, (team === 0 ? -1 : 1) * HL), 40, CONFETTI, 5, .12, 2, 4), k * 200);
@@ -261,6 +296,7 @@ function animate(p, dt, noDrive) { const m = p.m; const sp = Math.hypot(p.vel.x,
   if (p.tackT >= 0) { m.body.position.y = .55; m.body.rotation.x = -.75; m.legs[1].hip.rotation.x = 1.4; m.legs[1].kn.rotation.x = 0; m.legs[0].hip.rotation.x = .9; m.legs[0].kn.rotation.x = 1.2; m.arms[0].sh.rotation.z = 1; m.arms[1].sh.rotation.z = -1; }
   if (p.stun > 0) { m.body.rotation.z = Math.sin(p.stun * 20) * .15; } else m.body.rotation.z = 0;
   if (G && G.cel > 0 && G.scorer === p.i) { m.body.position.y = .95 + Math.abs(Math.sin(G.cel * 7)) * .35; for (const a of m.arms) { a.sh.rotation.x = -2.8; a.el.rotation.x = 0; } }
+  if (p.hdT >= 0) { p.hdT += dt; if (p.hdT > .8) p.hdT = -1; } if (p.M && CLIPS.run_f) { m.body.position.y = .95; m.body.rotation.x = 0; m.body.rotation.z = 0; }
   p.ring.position.set(p.pos.x, .02, p.pos.z); p.ring.material.opacity = ball.owner === p.i ? .95 : .45; p.ring.scale.setScalar(ball.owner === p.i ? 1.15 + Math.sin(performance.now() / 120) * .06 : 1); if (!noDrive) driveG(p, dt); }
 function stepNets(dt) { for (const n of nets) { if (n.bulge <= 0) continue; n.bulge = Math.max(0, n.bulge - dt * 1.1); const a = n.back.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const bx = n.base[i * 3] / GW, by = n.base[i * 3 + 1] / GH + .5; const d = Math.hypot(bx - n.bx, (by - n.by) * 1.4); const f = Math.max(0, 1 - d * 1.3) * Math.sin(n.bulge * Math.PI) * .9; a.setZ(i, n.base[i * 3 + 2] + f * n.s); } a.needsUpdate = true; } }
 
@@ -312,4 +348,4 @@ for (const i of [0, 1]) { $('c' + i).querySelector('.bs').textContent = T('⚽ �
 $('playBtn').textContent = T('▶ למגרש!', '▶ Kick off!'); $('eMenu').textContent = T('תפריט', 'Menu'); $('eAgain').textContent = T('🔁 משחק חוזר', '🔁 Rematch');
 E.onResize.push(() => {}); E.resize(); camP.set(0, 27, 17); camT.set(0, 0, 0); showTitle();
 setTimeout(() => { $('loading').hidden = true; requestAnimationFrame(frame); window.__goalOK = true; }, 30);
-window.__gd = { get G() { return G; }, P, GK, ball, inp, start, scored, S, applyTheme };
+window.__gd = { get G() { return G; }, camera, P, GK, ball, inp, start, scored, S, applyTheme };
