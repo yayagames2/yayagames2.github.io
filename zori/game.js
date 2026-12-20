@@ -5,22 +5,27 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadMix, MixRig } from '../lib/mixchar.js';
 import { loadClips, clipLayer, clipU, CLIPS } from '../lib/mixclips.js';
-loadClips(); loadClips('lib/anim/zori.json'); loadClips('lib/anim/gest.json');
+loadClips(); loadClips('lib/anim/zori.json'); loadClips('lib/anim/gest.json'); loadClips('zori/moves.json');
 const ZCL = { t: 0, w: 0, last: 0, id: null, d: 0 };
+function gest(k, d) { if (CLIPS[k] && !(ZCL.gT > 0)) { ZCL.gk = k; ZCL.gT = ZCL.g0 = d; } }
 function zoriPre(m) { const now = performance.now() / 1000, dt = Math.min(.05, now - (ZCL.last || now)); ZCL.last = now; ZCL.t += dt;
   if (state === 'title' || state === 'done') { let id = state === 'done' ? (ZCL.cel || (ZCL.cel = ['cheer', 'hiphop', 'cheer', 'rumba', 'g_happy'][Math.floor(Math.random() * (CLIPS.g_happy ? 5 : 4))])) : ['dance2', 'wave', 'hiphop', 'g_cocky', 'dance1', 'rumba'][ZCL.d % 6]; if (id !== ZCL.id) ZCL.t = 0; ZCL.id = id; if (state === 'title' && (ZCL.t > (id === 'wave' || id === 'g_cocky' ? 3 : 8) || !CLIPS[id])) ZCL.d++; ZCL.w += (1 - ZCL.w) * Math.min(1, dt * 5); clipLayer(m, id, clipU(id, ZCL.t), ZCL.w); return; }
   if (state !== 'play') return; ZCL.id = null; ZCL.cel = null; const UP = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'], ARMS = UP.slice(5);
   // landing detection
-  if (P.ground && !ZCL.g && ZCL.vy < -7 && !P.vine && !P.zip) ZCL.landT = .42; ZCL.g = P.ground && !P.vine && !P.zip; ZCL.vy = P.vel.y; ZCL.landT = Math.max(0, (ZCL.landT || 0) - dt);
+  if (P.ground && !ZCL.g && !P.vine && !P.zip) { const hs = Math.hypot(P.vel.x, P.vel.z); if (ZCL.vy < -15 && CLIPS.z_hard) { if (hs > RUN * .55) ZCL.rollT = .8; else ZCL.hardT = .7; } else if (ZCL.vy < -7) ZCL.landT = .42; if ((ZCL.airT || 0) > 1.3 && !P.dead && ZCL.vy > -15) gest('g_sigh', 1.6); } ZCL.rollT = P.ground ? Math.max(0, (ZCL.rollT || 0) - dt) : 0; ZCL.hardT = P.ground ? Math.max(0, (ZCL.hardT || 0) - dt) : 0; ZCL.g = P.ground && !P.vine && !P.zip; ZCL.vy = P.vel.y; ZCL.landT = Math.max(0, (ZCL.landT || 0) - dt);
   ZCL.airT = ZCL.g || P.vine || P.zip ? 0 : (ZCL.airT || 0) + dt; ZCL.hangT = P.vine || P.zip ? (ZCL.hangT || 0) + dt : 0;
   const sp = Math.hypot(P.vel.x, P.vel.z);
   if (P.vine || P.zip) clipLayer(m, 'hang', clipU('hang', ZCL.hangT), Math.min(1, ZCL.hangT * 6), { rel: 1, only: ARMS });
   else if (!P.ground && !P.dead) { if (P.vel.y > 0 && ZCL.airT < .7) clipLayer(m, 'jump', Math.min(1, .46 + ZCL.airT * .9), .85); else clipLayer(m, 'fallidle', clipU('fallidle', ZCL.airT), Math.min(.85, Math.max(0, ZCL.airT - .25) * 3)); }
+  else if (ZCL.rollT > 0) clipLayer(m, 'z_roll', Math.min(1, (.8 - ZCL.rollT) / .8 * 1.05), Math.min(1, ZCL.rollT * 5), { hips: 1 });
+  else if (ZCL.hardT > 0) clipLayer(m, 'z_hard', Math.min(1, (.7 - ZCL.hardT) / .7 * .75), Math.min(1, ZCL.hardT * 4), { hips: 1 });
   else if (ZCL.landT > 0 && sp < 3) clipLayer(m, 'land', .34 + (.42 - ZCL.landT) / .42 * .5, Math.min(1, ZCL.landT * 5), { hips: 1 });
   else if (ZRUN.a > .05) clipLayer(m, 'run', ((P.phase / (Math.PI * 2)) % 1 + 1) % 1, Math.min(1, ZRUN.a * 1.2));
-  ZCL.idleT = P.ground && !P.vine && !P.zip && sp < .3 && ZRUN.a < .05 ? (ZCL.idleT || 0) + dt : 0; if (ZCL.idleT > 3) clipLayer(m, 'look', clipU('look', ZCL.idleT - 3), Math.min(.9, (ZCL.idleT - 3) * 2), { only: UP });
+  if (P.ground && !P.vine && !P.zip && (ZCL.raP || 0) > .6 && ZRUN.a < .3 && CLIPS.z_stop) ZCL.stopT = .45; ZCL.raP = ZRUN.a; ZCL.stopT = Math.max(0, (ZCL.stopT || 0) - dt); if (ZCL.stopT > 0 && P.ground && !P.vine) clipLayer(m, 'z_stop', .35 + (.45 - ZCL.stopT) / .45 * .6, Math.min(1, ZCL.stopT * 4) * (1 - ZRUN.a), { hips: 1 });
+  ZCL.idleT = P.ground && !P.vine && !P.zip && sp < .3 && ZRUN.a < .05 ? (ZCL.idleT || 0) + dt : 0; if (ZCL.idleT > .15 && CLIPS.z_idle && !(ZCL.landT > 0) && !(ZCL.hardT > 0) && !(ZCL.rollT > 0) && !(ZCL.stopT > 0)) clipLayer(m, 'z_idle', clipU('z_idle', ZCL.idleT), Math.min(1, (ZCL.idleT - .15) * 3)); if (ZCL.idleT > 3) clipLayer(m, 'look', clipU('look', ZCL.idleT - 3), Math.min(.9, (ZCL.idleT - 3) * 2), { only: UP });
   ZCL.thrT = Math.max(0, (ZCL.thrT || 0) - dt); if (ZCL.thrT > 0) clipLayer(m, 'throw', .18 + (.55 - ZCL.thrT) / .55 * .4, Math.min(1, ZCL.thrT * 8), { rel: 1, only: UP });
-  ZCL.hitT = Math.max(0, (ZCL.hitT || 0) - dt); if (ZCL.hitT > 0) clipLayer(m, 'hit', .1 + (.6 - ZCL.hitT) / .6 * .55, Math.min(1, ZCL.hitT * 6), { rel: 1, only: UP }); }
+  ZCL.hitT = Math.max(0, (ZCL.hitT || 0) - dt); if (ZCL.hitT > 0) clipLayer(m, 'hit', .1 + (.6 - ZCL.hitT) / .6 * .55, Math.min(1, ZCL.hitT * 6), { rel: 1, only: UP });
+  ZCL.gT = Math.max(0, (ZCL.gT || 0) - dt); if (ZCL.gT > 0 && !(ZCL.hitT > 0) && !(ZCL.thrT > 0) && !P.vine && !P.zip) clipLayer(m, ZCL.gk, Math.min(.98, (ZCL.g0 - ZCL.gT) / ZCL.g0), Math.min(1, ZCL.gT * 3, (ZCL.g0 - ZCL.gT) * 4) * (ZRUN.a > .3 ? .55 : 1), { only: UP }); }
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -665,7 +670,7 @@ scene.add(HERO.root);
 // real (Mixamo) Zori driven by the procedural rig; the cartoon body stays until the model has loaded
 let ZMX = null; const _zq = new THREE.Quaternion(), _z0 = new THREE.Vector3();
 const ZMAP = [['body', 'Hips'], ['head', 'Head'], ['armL', 'LeftArm'], ['foreL', 'LeftForeArm'], ['handL', 'LeftHand'], ['armR', 'RightArm'], ['foreR', 'RightForeArm'], ['handR', 'RightHand'], ['legL', 'LeftUpLeg'], ['shinL', 'LeftLeg'], ['legR', 'RightUpLeg'], ['shinR', 'RightLeg']];
-loadMix('lib/chars/zori.glb').then(src => { if (!src) return; ZMX = new MixRig(src, 1.72); ZMX.pre = zoriPre; HERO.root.add(ZMX.holder); HERO.root.traverse(o => { if (o.isMesh && !ZMX.meshes.includes(o)) o.visible = false; }); });
+loadMix('lib/chars/rosalet.glb').then(src => { if (!src) return; ZMX = new MixRig(src, 1.72); ZMX.pre = zoriPre; HERO.root.add(ZMX.holder); HERO.root.traverse(o => { if (o.isMesh && !ZMX.meshes.includes(o)) o.visible = false; }); });
 const _zx = new THREE.Vector3(1, 0, 0), _zz = new THREE.Vector3(0, 0, 1), _za = new THREE.Quaternion(), _zb = new THREE.Quaternion(), ZRUN = { a: 0 };
 // fwd: swing forward (radians), side: outward tilt; built in character space on top of the rest pose (arms first hang down)
 function zSet(b, fwd, side, corr) { _za.setFromAxisAngle(_zx, -fwd); if (side) _za.multiply(_zb.setFromAxisAngle(_zz, side)); if (corr) _za.multiply(corr); ZMX.set(b, _za.clone().multiply(ZMX.restW[b])); }
@@ -714,7 +719,7 @@ function respawn(first) {
   P.pos.copy(P.cp); P.vel.set(0, 0, 0); P.vine = null; P.zip = null; P.ground = true; P.prevY = P.pos.y; P.inv = first ? 0 : 1.5; P.dead = false; P.face = 0;
   camPos.set(P.pos.x, P.pos.y + 4, P.pos.z - 9); HERO.root.visible = true;
 }
-function hurt(knock) { ZCL.hitT = .6;
+function hurt(knock) { ZCL.hitT = .6; setTimeout(() => { if (!P.dead) gest(Math.random() < .5 ? 'g_annoyed' : 'g_no', 1.5); }, 550);
   if (P.inv > 0 || state !== 'play') return;
   P.hearts--; P.inv = 1.4; sfx.hurt(); buzz([40, 30, 60]); flashHurt();
   if (knock) { P.vel.add(knock); P.ground = false; }
@@ -893,7 +898,7 @@ function updateEnemies(dt) {
     if (hit || s.life <= 0) { W.group.remove(s.m); stones.splice(i, 1); }
   }
 }
-function killEnemy(e) { e.alive = false; burst(e.hit.x, e.hit.y, e.hit.z, e.type === 'snake' ? '#7fe05a' : '#ffd21f', 18, 5); sfx.pop(); P.fruit += 2; toast('+2 🥭', 700); updateHud(); }
+function killEnemy(e) { if (Math.random() < .6) gest(Math.random() < .5 ? 'g_cocky' : 'g_happy', 1.4); e.alive = false; burst(e.hit.x, e.hit.y, e.hit.z, e.type === 'snake' ? '#7fe05a' : '#ffd21f', 18, 5); sfx.pop(); P.fruit += 2; toast('+2 🥭', 700); updateHud(); }
 
 function updateCollect(dt, t) {
   const fm = W.fruitMesh, fl = W.fruitLeaf, hx = P.pos.x, hy = P.pos.y + 1, hz = P.pos.z;
@@ -1110,4 +1115,4 @@ state = 'title'; showScreens();
 requestAnimationFrame(frame);
 setTimeout(() => { $('loading').hidden = true; }, 300);
 window.__zoriOK = true;
-window.__z = { startLevel, respawn, grabVine, P, get W() { return W; }, get state() { return state; }, keys, inp, releaseVine };
+window.__z = { ZCL, gest, startLevel, respawn, grabVine, P, get W() { return W; }, get state() { return state; }, keys, inp, releaseVine };

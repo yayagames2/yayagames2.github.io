@@ -404,7 +404,7 @@ function buildCrowd(par, z0, L) {
 
 
 /* ================= racers ================= */
-const CHARS = [{ id: 'remy', n: 'Remy' }, { id: 'luna', n: 'Luna' }, { id: 'kai', n: 'Kai' }, { id: 'nia', n: 'Nia' }, { id: 'aj', n: 'AJ' }, { id: 'rio', n: 'Rio' }, { id: 'ty', n: 'Ty' }, { id: 'zori', n: 'Zori' }, { id: 'leo', n: 'Leo' }, { id: 'max', n: 'Max' }, { id: 'zoe', n: 'Zoe' }];
+const CHARS = [{ id: 'remy', n: 'Remy' }, { id: 'luna', n: 'Luna' }, { id: 'kai', n: 'Kai' }, { id: 'nia', n: 'Nia' }, { id: 'aj', n: 'AJ' }, { id: 'rio', n: 'Rio' }, { id: 'ty', n: 'Ty' }, { id: 'zori', n: 'Zori' }, { id: 'leo', n: 'Leo' }, { id: 'max', n: 'Max' }, { id: 'zoe', n: 'Zoe' }, { id: 'ruth', n: 'Ruth' }, { id: 'chad', n: 'Chad' }, { id: 'erika', n: 'Erika' }];
 const RCOL = ['#ffd24a', '#ff4a6a', '#3ac8ff', '#7ae07a', '#b45aff', '#ff8a1a', '#ffffff', '#5ae0c8'];
 const MSRC = {}; const mixReady = id => MSRC[id] || (MSRC[id] = loadMix('lib/chars/' + id + '.glb'));
 let RACERS = [], ME = null;
@@ -566,7 +566,7 @@ function startRace(mode, li) { if (mode === 'level') { try { var _P = parent !==
   else buildCourse(LEVELS[LI].mods);
   buildScenery(mode === 'endless' ? 4000 : COURSE.len);
   const me = S.char % CHARS.length; ME = makeRacer(me, true, 0); RACERS.push(ME);
-  if (mode !== 'endless') { const others = CHARS.map((c, i) => i).filter(i => i !== me); for (let k = 0; k < (LOW ? 3 : 5); k++) { const r = makeRacer(others[k % others.length], false, k + 1); r.ai.skill = clamp(LEVELS[LI].ai + .14 + rnd(-.1, .08), .55, .97); RACERS.push(r); } }
+  if (mode !== 'endless') { const others = CHARS.map((c, i) => i).filter(i => i !== me).sort(() => Math.random() - .5); for (let k = 0; k < (LOW ? 3 : 5); k++) { const r = makeRacer(others[k % others.length], false, k + 1); r.ai.skill = clamp(LEVELS[LI].ai + .14 + rnd(-.1, .08), .55, .97); RACERS.push(r); } }
   RACERS.forEach((r, i) => { r.onG = true; r.p.set(((i % 3) - 1) * 2.4, TOPY, -3.2 - Math.floor(i / 3) * 2.2); r.face = Math.PI; r.cp = 0; r.ai.tx = rnd(-1.5, 1.5); });
   $('title').hidden = true; $('lvSheet').hidden = true; $('endSheet').hidden = true; $('pauseSheet').hidden = true; $('hud').hidden = false; $('prog').hidden = mode === 'endless'; $('joy').hidden = false; $('btns').hidden = false;
   $('fallN').textContent = mode === 'endless' ? '' : '💦 0'; syncHearts(); buildProg();

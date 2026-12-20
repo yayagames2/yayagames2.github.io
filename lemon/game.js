@@ -373,7 +373,7 @@ function buildLoc(K) { const L = K || loc().k; curLoc = L; clearExtras(); for (c
 
 
 /* ---------- people (our Mixamo characters) ---------- */
-const PEOPLE = [['remy', 1.76], ['kai', 1.7], ['aj', 1.32], ['ty', 1.4], ['nia', 1.62], ['leo', 1.78], ['max', 1.72], ['zoe', 1.68]], VENDOR = ['rio', 1.62];
+const PEOPLE = [['remy', 1.76], ['kai', 1.7], ['aj', 1.32], ['ty', 1.4], ['nia', 1.62], ['leo', 1.78], ['max', 1.72], ['zoe', 1.68], ['ruth', 1.68], ['chad', 1.8], ['erika', 1.7]], VENDOR = ['rio', 1.62];
 const SRC = {}; let srcReady = 0; [...PEOPLE, VENDOR].forEach(([k]) => loadMix('lib/chars/' + k + '.glb').then(s => { if (s) { SRC[k] = s; srcReady++; } }));
 const FREE = {}, walkers = []; let vendor = null;
 const FWD = V3(0, .1, 1).normalize(), _v = V3(), _p = V3();
