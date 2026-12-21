@@ -319,7 +319,7 @@ function buildLevel(idx) {
       fruitRow(z + 1, z + len - 1, y + 1.2, Math.max(3, len / 3 | 0)); z += len;
     }
     else if (k === 'wasp') { for (let i = 0; i < 1 + d.extra; i++) W.enemies.push({ type: 'wasp', hx: xAt(z + 4 + i * 5), hy: y + 3.2, hz: z + 4 + i * 5, x: 0, y: 0, z: 0, ph: R() * 6, hp: 1, alive: true }); }
-    else if (k === 'end') { P({ kind: 'ground', x: xAt(z + 6), z: z + 6, w: 10, d: 12, y }); W.end = new THREE.Vector3(xAt(z + 8), y, z + 8); z += 12; }
+    else if (k === 'end') { P({ kind: 'ground', x: xAt(z + 8), z: z + 8, w: 11, d: 16, y }); W.end = new THREE.Vector3(xAt(z + 8), y, z + 8); z += 16; }
   }
   W.len = z;
   W.hazY = Math.min(...W.plats.map(p => p.y)) - 13;
@@ -869,6 +869,9 @@ function step(dt) {
     }
   }
   if (P.ground) P.coyote = .2; else P.coyote -= dt;
+  if (P.ground && P.plat && P.plat.kind !== 'bounce' && !P.plat.cr) { const sp = P.plat, hw = (sp.cw || sp.w) / 2; P.safe = { p: sp, x: clamp(P.pos.x, sp.x - hw + Math.min(.8, hw * .5), sp.x + hw - Math.min(.8, hw * .5)), z: clamp(P.pos.z, sp.z - sp.d / 2 + Math.min(.8, sp.d * .25), sp.z + sp.d / 2 - Math.min(.8, sp.d * .25)) }; }
+  if (SAVE.diff === 'easy' && P.safe && !P.ground && !P.vine && !P.zip && !P.dead && P.vel.y < 0 && P.pos.y < P.safe.p.y - 3 && !W.plats.some(q => q.solid && q.y < P.pos.y && platAt(q, P.pos.x, P.pos.z, .4))) { // easy mode: you can't fall – a bubble lifts you back
+    burst(P.pos.x, P.pos.y + 1, P.pos.z, '#bff6ff', 22, 4); P.pos.set(P.safe.x, P.safe.p.y + .02, P.safe.z); P.vel.set(0, 0, 0); P.ground = true; P.plat = P.safe.p; P.prevY = P.pos.y; P.coyote = .2; P.inv = Math.max(P.inv || 0, .8); burst(P.pos.x, P.pos.y + 1, P.pos.z, '#bff6ff', 28, 3.5); sfx.boing(); }
   { let lp = null; if (!P.ground && !P.vine && !P.zip) for (const p of W.plats) { if (!p.solid || p.y > P.pos.y + .05 || !platAt(p, P.pos.x, P.pos.z, .3)) continue; if (!lp || p.y > lp.y) lp = p; }
     landRing.visible = !!lp; if (lp) { landRing.position.set(P.pos.x, lp.y + .04, P.pos.z); const h = clamp((P.pos.y - lp.y) / 6, 0, 1); landRing.scale.setScalar(1.3 - h * .5); landRing.material.opacity = .7 - h * .35; } }
   if (!P.ground && was === true) P.plat = null;
@@ -972,7 +975,8 @@ function updateCollect(dt, t) {
     c.gem.rotation.y += dt * 2;
   }
   if (W.portal) { W.portal.ring.rotation.z += dt * .4; W.portal.core.material.opacity = .45 + Math.sin(t * 3) * .12;
-    if (P.pos.distanceTo(W.end) < 3.2 && state === 'play') { if (BOSS && !BOSS.dead) { if (!W.lockT || W.lockT < t) { W.lockT = t + 2; toast('🔒 🦍👑 → 🪨🪨🪨', 1500); } } else levelDone(); } }
+    const pdx = P.pos.x - W.end.x, pdz = P.pos.z - W.end.z;
+    if (state === 'play' && !P.dead && Math.abs(pdx) < 4.2 && pdz > -2.6 && P.pos.y > W.end.y - 2.5) { if (BOSS && !BOSS.dead) { if (pdz > -2.6) { P.pos.z = W.end.z - 2.6; if (P.vel.z > 0) P.vel.z = 0; } if (!W.lockT || W.lockT < t) { W.lockT = t + 2; toast('🔒 🦍👑 → 🪨🪨🪨', 1500); } } else levelDone(); } }
   for (const tip of W.tips) if (!tip.shown && P.pos.z > tip.z) { tip.shown = true; toast(tip.txt, 3200); }
 }
 
@@ -1160,4 +1164,4 @@ state = 'title'; showScreens();
 requestAnimationFrame(frame);
 setTimeout(() => { $('loading').hidden = true; }, 300);
 window.__zoriOK = true;
-window.__z = { ZCL, gest, startLevel, respawn, grabVine, P, get W() { return W; }, get state() { return state; }, keys, inp, releaseVine, step };
+window.__z = { ZCL, gest, startLevel, respawn, grabVine, P, get W() { return W; }, get state() { return state; }, keys, inp, releaseVine, step, get BOSS() { return BOSS; }, get state() { return state; }, SAVE, updateCollect };
