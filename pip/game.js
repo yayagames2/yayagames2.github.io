@@ -82,9 +82,9 @@ glowT.wrapS = glowT.wrapT = bubT.wrapS = bubT.wrapT = THREE.ClampToEdgeWrapping;
 /* ================= model loading ================= */
 const MODELS = {}, SPEC = {
   pip: [.2, 8, 1.4], guppy: [.24, 9, 1.0], neon: [.18, 10, 1.0], tang: [.16, 6, 1.3], parrot: [.16, 5, 1.5], butterfly: [.14, 7, 1.0], lion: [.14, 4, 1.4], puffer: [.08, 7, 1.0],
-  sunfish: [.08, 2.5, 1.6], shark: [.5, 3, 3.0], hammer: [.45, 3, 2.8], angler: [.12, 5, 1.2], lantern: [.18, 9, .9], blob: [.06, 3, 1.1], sword: [.2, 6, 1.8], barracuda: [.2, 6, 2.0], narwhal: [.35, 2.5, 2.8],
+  sunfish: [.08, 2.5, 1.6], shark: [.5, 3, 3.0], hammer: [.45, 3, 2.8], angler: [.12, 5, 1.2], lantern: [.18, 9, .9], blob: [.06, 3, 1.1], sword: [.2, 6, 1.8], barracuda: [.2, 6, 2.0], narwhal: [.35, 2.5, 2.8], dolphin: [.3, 3, 2.4],
 };
-const NAMES = ['ship', 'ruins', 'diver', 'pip', 'guppy', 'neon', 'tang', 'parrot', 'butterfly', 'lion', 'puffer', 'sunfish', 'shark', 'hammer', 'angler', 'lantern', 'blob', 'sword', 'barracuda', 'narwhal', 'turtle', 'octopus', 'eel', 'paw', 'castle', 'chest', 'brain', 'branch', 'fan', 'anemone', 'clam', 'starfish', 'anchor', 'wreck'];
+const NAMES = ['ship', 'ruins', 'diver', 'pip', 'guppy', 'neon', 'tang', 'parrot', 'butterfly', 'lion', 'puffer', 'sunfish', 'shark', 'hammer', 'angler', 'lantern', 'blob', 'sword', 'barracuda', 'narwhal', 'dolphin', 'turtle', 'octopus', 'eel', 'paw', 'castle', 'chest', 'brain', 'branch', 'fan', 'anemone', 'clam', 'starfish', 'anchor', 'wreck'];
 async function loadModels(onP) {
   const L = new GLTFLoader(); let n = 0;
   await Promise.all(NAMES.map(k => new Promise(res => L.load('pip/m/' + k + '.glb', g => {
@@ -168,7 +168,7 @@ function buildWorld(i) {
     stalk: new Pool(GEO.stalk, causify(new THREE.MeshStandardMaterial({ color: C('#c8a07a'), roughness: .8 }), .8), 120, true),
   };
   if (L.k === 'tank') buildTank(len);
-  W.genD = 34; W.decoD = -40; W.d0 = 0; W.schD = undefined; W.lastK = '';
+  W.genD = 34; W.decoD = -40; W.d0 = 0; W.schD = undefined; W.lastK = ''; W.rideDone = 0; W.letI = 0; W.letZ = [];
 }
 /* the aquarium: glass side walls with a cosy room behind them */
 function buildTank(len) {
@@ -304,7 +304,7 @@ function preyP(z) { const k = pick(PREY[W.L.k]), n = 4 + Math.floor(Math.random(
     const e = obj(o, zz, (dt, t) => { if (!e.alive) return; const dx = sp.x - F.p.x, dy = sp.y - F.p.y, dz = sp.z - F.p.z, d = Math.hypot(dx, dy, dz);
       if (d < 3.5 && dz < 2) { sp.x = clamp(sp.x + Math.sign(dx || 1) * dt * 1.4, -LANE.x - .5, LANE.x + .5); sp.y = clamp(sp.y + Math.sign(dy || 1) * dt * 1, 1, 8.8); sp.z -= dt * 1.5; }
       else { sp.x += Math.sin(t * 2 + ph) * dt * .6; sp.y += Math.cos(t * 1.7 + ph) * dt * .4; }
-      e.z = sp.z; if (G.st === 'play' && (d < 1.05 * F.sc + .45 || (F.pow === 'magnet' && d < 5 && (sp.lerp(F.p, dt * 4), 0)))) eat(e, 1); }); e.prey = 1; }
+      e.z = sp.z; if (G.st === 'play' && (d < 1.05 * F.sc + .45 || ((F.pow === 'magnet' || F.pow === 'ride') && d < 5 && (sp.lerp(F.p, dt * 4), 0)))) eat(e, 1); }); e.prey = 1; }
   return 8; }
 /* a friend stuck in a bubble – touch to free it and it joins your school */
 function friendP(z) { const x = rnd(-LANE.x + .8, LANE.x - .8), y = rnd(2.2, 7), g = new THREE.Group(), k = pick(PREY[W.L.k]);
@@ -333,16 +333,42 @@ function nearMiss(p) { combo(2); addScore(15, p, T('😮 כמעט!', '😮 Close
 const POPV = V3(); function pop(txt, p, cls = '') { const el = document.createElement('div'); el.className = 'fpop ' + cls; el.textContent = txt; POPV.copy(p).project(camera);
   el.style.left = clamp((POPV.x * .5 + .5) * innerWidth, 70, innerWidth - 70) + 'px'; el.style.top = clamp((-POPV.y * .5 + .5) * innerHeight - 50, 120, innerHeight - 160) + 'px'; $('pops').appendChild(el); setTimeout(() => el.remove(), 1300); }
 /* power-ups: shield, magnet, giant */
-const POW = { shield: { e: '🛡️', he: 'מגן', en: 'Shield', t: 10 }, magnet: { e: '🧲', he: 'מגנט', en: 'Magnet', t: 9 }, giant: { e: '💪', he: 'ענק', en: 'Giant', t: 6 } };
-function powerP(z) { const k = pick(Object.keys(POW)), x = rnd(-LANE.x + .8, LANE.x - .8), y = rnd(2.4, 7), g = new THREE.Group();
+const POW = { shield: { e: '🛡️', he: 'מגן', en: 'Shield', t: 10 }, magnet: { e: '🧲', he: 'מגנט', en: 'Magnet', t: 9 }, giant: { e: '💪', he: 'ענק', en: 'Giant', t: 6 }, ride: { e: '🐬', he: 'רכיבה', en: 'Ride', t: 6.5 } };
+function powerP(z) { const k = pick(['shield', 'magnet', 'giant']), x = rnd(-LANE.x + .8, LANE.x - .8), y = rnd(2.4, 7), g = new THREE.Group();
   const orb = new THREE.Mesh(new THREE.SphereGeometry(.75, 24, 16), new THREE.MeshBasicMaterial({ color: C(k === 'shield' ? '#5ad8ff' : k === 'magnet' ? '#ff6a8a' : '#ffd23a').multiplyScalar(1.6), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(orb);
   const ic = emoSprite(POW[k].e, 1.0); g.add(ic); add(g, x, y, z);
   const e = obj(g, z, (dt, t) => { g.position.y = y + Math.sin(t * 2) * .3; orb.scale.setScalar(1 + Math.sin(t * 6) * .08); if (e.alive && G.st === 'play' && F.p.distanceTo(g.position) < 1.3 * F.sc + .3) { e.alive = false; W.g.remove(g); givePower(k); } }); return 6; }
-let shieldM = null;
-function givePower(k) { F.pow = k; F.powT = POW[k].t; sfx.turbo(); burstAt(F.p, 24, [[1, 1, .6], [.6, 1, 1]], 3); pop(POW[k].e + ' ' + T(POW[k].he + '!', POW[k].en + '!'), F.p, 'big');
+/* N-O-N-I letters hidden in air bubbles – collect all four for a bonus */
+const LETS = () => [...T('נוני', 'NONI')];
+const LTX = {}; function letTex(ch) { return LTX[ch] || (LTX[ch] = tex(128, 128, (x, w) => { x.font = '900 92px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 14; x.strokeStyle = '#0a3a5a'; x.lineJoin = 'round'; x.strokeText(ch, 64, 70); const g = x.createLinearGradient(0, 24, 0, 110); g.addColorStop(0, '#fff6a0'); g.addColorStop(1, '#ffb020'); x.fillStyle = g; x.fillText(ch, 64, 70); })); }
+function letterP(z, i) { const edge = Math.random() < .5, x = edge ? (Math.random() < .5 ? -1 : 1) * (LANE.x - .5) : rnd(-2, 2), y = edge ? rnd(2.5, 6) : rnd(6.8, 7.8), g = new THREE.Group();
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(.95, 28, 18), new THREE.MeshBasicMaterial({ color: C('#bff4ff').multiplyScalar(1.4), transparent: true, opacity: .26, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(orb);
+  const hl = emoSprite('⚪', .28); hl.position.set(-.38, .42, .5); hl.material.opacity = .7; g.add(hl);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: letTex(LETS()[i]), transparent: true, depthWrite: false, fog: false })); sp.scale.setScalar(1.15); g.add(sp); add(g, x, y, z);
+  const e = obj(g, z, (dt, t) => { g.position.y = y + Math.sin(t * 1.8 + i) * .3; orb.scale.setScalar(1 + Math.sin(t * 4 + i) * .07); sp.material.rotation = Math.sin(t * 2 + i) * .15;
+    if (e.alive && G.st === 'play' && F.p.distanceTo(g.position) < 1.25 * F.sc + .35) { e.alive = false; W.g.remove(g); gotLetter(i, g.position); } }); return 6; }
+function gotLetter(i, p) { F.lets |= 1 << i; burstAt(p, 26, [[1, 1, .7], [.8, 1, 1]], 4); sfx.pop(); const n = [0, 1, 2, 3].filter(k => F.lets >> k & 1).length;
+  [0, 4, 7].slice(0, 1 + Math.min(2, n - 1)).forEach((st, k) => A.tone(659 * Math.pow(2, (st + n * 2) / 12), .16, 'sine', .04, k * .07)); pop('🫧 ' + LETS()[i], p, 'big'); updLets();
+  if (F.lets === 15) { setTimeout(() => { if (G.st !== 'play') return; sfx.win(); addScore(500, F.p, '🎉 ' + T('נוני! +500', 'NONI! +500')); if (F.hp < 3) { F.hp++; pop('❤️ +1', F.p, 'good'); } else givePower('shield'); updHUD(); $('lets').classList.add('full'); }, 350); } }
+function updLets() { const L = LETS(); $('lets').innerHTML = '🫧' + L.map((c, k) => `<i class="${F.lets >> k & 1 ? 'on' : ''}">${c}</i>`).join(''); $('lets').classList.toggle('full', F.lets === 15); }
+let shieldM = null, rideM = null;
+const rideK = () => ['reef', 'kelp'].includes(W.L.k) ? 'turtle' : 'dolphin';
+/* a rare friendly ride: dolphin (or turtle) inside a big bubble */
+function rideP(z) { const k = rideK(), x = rnd(-LANE.x + 1, LANE.x - 1), y = rnd(3, 6.5), g = new THREE.Group();
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(1.25, 28, 18), new THREE.MeshBasicMaterial({ color: C('#8ae8ff').multiplyScalar(1.5), transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(orb);
+  const m = model(k, k === 'turtle' ? .45 : .3); m.rotation.y = -Math.PI / 2; g.add(m); const ic = emoSprite('✨', .8); ic.position.set(.9, 1.1, 0); g.add(ic); add(g, x, y, z);
+  const e = obj(g, z, (dt, t) => { g.position.y = y + Math.sin(t * 2) * .35; m.rotation.y = -Math.PI / 2 + Math.sin(t * 1.5) * .5; orb.scale.setScalar(1 + Math.sin(t * 5) * .06); ic.material.rotation = t;
+    if (e.alive && G.st === 'play' && F.p.distanceTo(g.position) < 1.6 * F.sc + .4) { e.alive = false; W.g.remove(g); givePower('ride'); } }); return 8; }
+function givePower(k) { if (F.pow === 'ride') endPower(); F.pow = k; F.powT = POW[k].t; sfx.turbo(); burstAt(F.p, 24, [[1, 1, .6], [.6, 1, 1]], 3);
+  if (k === 'ride') { const a = rideK(); rideM = model(a, a === 'turtle' ? .8 : .72); rideM.rotation.y = Math.PI; rideM.position.set(0, a === 'turtle' ? -.7 : -.68, .35); heroRig.add(rideM); sfx.yay(); shake = .3;
+    pop(a === 'turtle' ? T('🐢 יאללה עם הצב!', '🐢 Turtle ride!') : T('🐬 יאללה עם הדולפין!', '🐬 Dolphin ride!'), F.p, 'big'); }
+  else pop(POW[k].e + ' ' + T(POW[k].he + '!', POW[k].en + '!'), F.p, 'big');
   if (!shieldM) { shieldM = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshBasicMaterial({ color: C('#7ae8ff'), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false })); heroRig.add(shieldM); } shieldM.visible = k === 'shield';
-  $('pow').hidden = false; $('powI').textContent = POW[k].e; }
-function endPower() { F.pow = null; F.powT = 0; if (shieldM) shieldM.visible = false; $('pow').hidden = true; }
+  $('pow').hidden = false; $('powI').textContent = k === 'ride' && rideK() === 'turtle' ? '🐢' : POW[k].e; }
+function endPower() { F.pow = null; F.powT = 0; if (shieldM) shieldM.visible = false; $('pow').hidden = true;
+  if (rideM) { const r = rideM; rideM = null; const wp = V3(); r.getWorldPosition(wp); heroRig.remove(r); r.scale.multiplyScalar(heroRig.scale.x); r.position.copy(wp); r.rotation.set(0, Math.PI, 0); if (W.g) W.g.add(r); else scene.add(r);
+    if (G.st === 'play') pop(T('👋 תודה, חבר!', '👋 Thanks, buddy!'), F.p, 'good');
+    let tt = 0; obj(r, wp.z, dt => { tt += dt; r.position.y -= dt * (2.5 + tt * 2); r.position.x += dt * 3; r.position.z -= dt * 22; r.rotation.z = -tt * .6; if (tt > 3) r.visible = false; }); } }
 /* surprises: ocean currents, whirlpools, split paths */
 function currentP(z) { const x = rnd(-LANE.x + 1.2, LANE.x - 1.2), y = rnd(2.5, 6.5), g = new THREE.Group(), len = 16;
   const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uT: U.uT },
@@ -366,13 +392,13 @@ function splitP(z) { const len = 14, rich = Math.random() < .5 ? -1 : 1, col = [
   return len + 3; }
 /* the shark chase at the end of every ocean level */
 function startChase() { const L = W.L; const sh = model(L.danger === 'hammer' ? 'hammer' : 'shark', 1.15); sh.rotation.y = Math.PI; sh.position.set(F.p.x, F.p.y, F.p.z + 18); W.g.add(sh); G.chase = { gap: 12, sh, bite: 0 };
-  MUS.level(3); sfx.shark(); const al = $('alert'); al.hidden = false; al.textContent = T('🦈 הכריש רודף! טורבו ושחו מהר!', '🦈 The shark is chasing! Turbo & swim fast!'); setTimeout(() => { if (G.chase) al.hidden = true; }, 2600); $('chase').hidden = false; }
+  MUS.play('chase', 3); sfx.shark(); const al = $('alert'); al.hidden = false; al.textContent = T('🦈 הכריש רודף! טורבו ושחו מהר!', '🦈 The shark is chasing! Turbo & swim fast!'); setTimeout(() => { if (G.chase) al.hidden = true; }, 2600); $('chase').hidden = false; }
 function updChase(dt, t, base, spd) { const c = G.chase; if (!c) return; const shSp = base * 1.13; c.gap += (spd - shSp) * dt; c.gap = clamp(c.gap, 0, 16); c.bite = Math.max(0, c.bite - dt);
   const sh = c.sh; sh.position.set(lerp(sh.position.x, F.p.x, dt * 2), lerp(sh.position.y, F.p.y - .2, dt * 2), F.p.z + c.gap + 2.6); sh.rotation.set(0, Math.PI + (F.p.x - sh.position.x) * .1, Math.sin(t * 2) * .05); sh.scale.setScalar(1.15 * (1 + Math.sin(t * 9) * .015));
   $('chaseFill').style.width = (clamp(c.gap / 14, 0, 1) * 100) + '%'; $('chase').classList.toggle('near', c.gap < 5);
   if (c.gap < 2 && c.bite <= 0) { c.bite = 1.5; sfx.chomp(); shake = .7; hit(V3(0, .5, 1), true); c.gap = 7.5; }
-  if (Math.random() < dt * (c.gap < 5 ? 3 : 1)) A.tone(70, .25, 'sawtooth', .05); }
-function endChase(ok) { const c = G.chase; if (!c) return; G.chase = null; $('chase').hidden = true; MUS.level(2); const sh = c.sh; obj(sh, sh.position.z, dt => { sh.position.y -= dt * 4; sh.position.z += dt * 6; sh.rotation.x += dt * .4; });
+  if (Math.random() < dt * (c.gap < 5 ? 2 : .6)) A.tone(82, .3, 'triangle', .045, 0, 70); }
+function endChase(ok) { const c = G.chase; if (!c) return; G.chase = null; $('chase').hidden = true; if (ok) { MUS.play(W.L.mus, 2); [0, 4, 7, 12].forEach((n, i) => A.tone(392 * Math.pow(2, n / 12), i === 3 ? .5 : .16, 'triangle', .05, i * .11)); } else MUS.level(2); const sh = c.sh; obj(sh, sh.position.z, dt => { sh.position.y -= dt * 4; sh.position.z += dt * 6; sh.rotation.x += dt * .4; });
   if (ok) { toast(T('😅 ניצלת מהכריש!', '😅 You escaped the shark!'), 1800); sfx.phew(); addScore(200, F.p, '🦈 +' + 200 * F.mult); } }
 /* small edible / danger badges above creatures */
 function updBadges(dt, t) { for (const e of W.objs) { if (!e.alive || !e.sz || !e.o) continue; const can = F.stage > e.sz, o = e.o;
@@ -463,22 +489,37 @@ const TUT = { step: -1, moved: 0, turbo: 0, t: 0, base: 0, pearl0: 0 };
 function startLevel(i) {
   G.lv = i; buildWorld(i); G.d = 0; G.t = 0; G.speed = LV[i].sp; G.sm = 1; G.ev = null; G.evI = 0; G.done = false; G.endT = 0; G.chaseDone = 0; G.endSpawned = 0; G.eatHint = 0;
   F.p.set(0, 4, 0); F.tx = 0; F.ty = 4; F.v.set(0, 0, 0); F.hp = 3; F.inv = 0; F.boost = 0; F.energy = 1; F.pearls = 0; F.hits = 0; F.hidden = false; F.spin = 0; heroRig.visible = true; heroRig.scale.setScalar(1);
-  F.stage = 1; F.food = 0; F.sc = 1; F.score = 0; F.combo = 0; F.mult = 1; F.ate = 0; F.saved = 0; clearFriends(); endPower(); if (G.chase) { G.chase = null; } $('chase').hidden = true; $('scoreC').textContent = 0; G.powN = 0;
+  F.stage = 1; F.food = 0; F.sc = 1; F.score = 0; F.combo = 0; F.mult = 1; F.ate = 0; F.saved = 0; F.lets = 0; clearFriends(); endPower(); if (G.chase) { G.chase = null; } $('chase').hidden = true; $('scoreC').textContent = 0; G.powN = 0;
   camPos.set(0, 6.5, 7); camLook.set(0, 4, -10);
   G.tut = false; TUT.step = G.tut ? 0 : -1; TUT.moved = 0; TUT.turbo = 0; TUT.t = 0; G.tutLen = 0;
   if (G.tut) W.genD = 99999; // the tutorial places its own things
+  W.letZ = [.17, .37, .57, .74].map(f => levelLen() * f + rnd(-15, 15)); W.letI = 0; updLets();
   decorate(20, -110); W.decoD = -110;
   $('alert').hidden = true; $('tip').hidden = true; $('hand').hidden = true; arrowTo(null);
   G.st = 'play'; showHUD(1); updHUD(); MUS.play(LV[i].mus, 2); MUS.muffle(false);
   if (!G.tut) toast(LV[i].ic + ' ' + LN(i), 2200); else tutStep(0);
 }
-const levelLen = () => LV[G.lv].len + G.tutLen;
+const levelLen = () => G.endless ? G.eLen : LV[G.lv].len + G.tutLen;
+/* ================= Open Ocean: endless mode (unlocked after the last level) ================= */
+const endlessOpen = () => (S.stars[LV.length - 1] || 0) > 0;
+function startEndless() { A.ac(); sheet(null); $('title').hidden = true; fade(1, .25); setTimeout(() => { if (OUT) OUT.visible = false; SNOW.uniforms.uA.value = .5;
+  const o = [1, 2, 3, 4, 5]; for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+  G.endless = 1; G.eSeg = 0; G.eTot = 0; G.eOrder = o; G.eLen = 520; startLevel(o[0]); applyEndless(); fade(0, .5); }, 260); }
+function applyEndless() { G.speed = LV[G.lv].sp * Math.min(1.6, 1 + G.eSeg * .08); $('prog').hidden = true; $('distP').hidden = false;
+  toast('🌊 ' + T('האוקיינוס הפתוח – קטע ', 'Open Ocean – stage ') + (G.eSeg + 1) + (G.eSeg ? T(' · מהר יותר!', ' · faster!') : ''), 2200); }
+function nextSeg() { const c = { hp: F.hp, score: F.score + F.friends.length * 100, stage: F.stage, food: F.food, pearls: F.pearls, ate: F.ate, saved: F.saved, hits: F.hits };
+  G.eTot += G.d; G.eSeg++; G.st = 'trans'; fade(1, .3); sfx.yay();
+  setTimeout(() => { startLevel(G.eOrder[G.eSeg % G.eOrder.length]); Object.assign(F, c); F.sc = 1 + (F.stage - 1) * .28; updHUD(); applyEndless(); fade(0, .5); }, 320); }
+function endlessOver() { const dist = Math.round(G.eTot + G.d), rec = F.score > (S.eBest || 0); S.eBest = Math.max(S.eBest || 0, F.score); S.eDist = Math.max(S.eDist || 0, dist); S.pearls = (S.pearls || 0) + F.pearls; S.save();
+  $('eT').textContent = '🌊 ' + T('האוקיינוס הפתוח', 'Open Ocean'); $('eStars').innerHTML = '';
+  $('eP').innerHTML = `<b class="big">⭐ ${F.score}</b>${rec ? ' ' + T('🏆 שיא חדש!', '🏆 New record!') : ''}<br>📏 ${dist} ${T('מטר', 'm')} &nbsp; 🌊 ${G.eSeg + 1}<br>✨ ${F.pearls} &nbsp; 😋 ${F.ate} &nbsp; 🐟 ${F.saved}<br>🏆 ${T('שיא', 'Best')}: ${S.eBest} · ${S.eDist} ${T('מטר', 'm')}`;
+  $('eNext').hidden = true; sheet('endSheet'); MUS.play('title', 1); }
 function stream() { // spawn content ahead and drop what's behind
   const L = W.L; const ahead = G.d + 95;
   const sp = G.speed * (1 + Math.min(.25, G.d / 3000));
   while (W.genD < ahead && W.genD < levelLen() - 14) { const evNear = false;
     let k = G.chase && Math.random() < .3 ? 'current' : pick(L.obs); if (k === W.lastK && L.obs.length > 2) k = pick(L.obs); W.lastK = k; const used = PAT[k](-W.genD); const gap = Math.max(sp * rnd(2.4, 2.9), used * .75);
-    W.powN = (W.powN || 0) + 1; if (W.powN % 5 === 0 && !G.tut) powerP(-(W.genD + gap * .5)); else if (Math.random() < .7) preyP(-(W.genD + gap * .45)); else pearlArc(-(W.genD + gap * .5), 6, 4);
+    W.powN = (W.powN || 0) + 1; if (W.letI < 4 && W.genD >= W.letZ[W.letI]) letterP(-(W.genD + gap * .5), W.letI++); else if (W.powN % 5 === 0 && !G.tut) { if (!W.rideDone && W.powN >= 10 && W.L.k !== 'tank' && !G.chase) { W.rideDone = 1; rideP(-(W.genD + gap * .5)); } else powerP(-(W.genD + gap * .5)); } else if (Math.random() < .7) preyP(-(W.genD + gap * .45)); else pearlArc(-(W.genD + gap * .5), 6, 4);
     if (G.chase && Math.random() < .5) currentP(-(W.genD + gap * .4)); W.genD += gap; }
   if (W.schD === undefined) W.schD = G.d + 30; while (W.schD < ahead) { if (L.schools.length) makeSchool(pick(L.schools), 10, -W.schD, true); W.schD += rnd(30, 50); }
   if (-W.decoD < ahead + 30) { decorate(W.decoD, W.decoD - 40); W.decoD -= 40; }
@@ -491,7 +532,7 @@ function collide() { if (F.hidden) return; const fr = .48 * F.sc * (F.pow === 'g
     for (const c of e.col) { let d2, rr, n;
       if (c.t === 0) { const dx = p.x - c.x, dy = p.y - c.y, dz = p.z - c.z; d2 = dx * dx + dy * dy + dz * dz; rr = c.r + fr; n = [dx, dy, dz]; }
       else { if (p.y < c.y0 - fr || p.y > c.y1 + fr) continue; const sx = c.sway ? kelpSway(c.x, c.z, p.y - c.y0) : 0; const dx = p.x - (c.x + sx), dz = p.z - c.z; d2 = dx * dx + dz * dz; rr = c.r + fr; n = [dx, 0, dz]; }
-      if (d2 < rr * rr) { if (e.sz && F.stage > e.sz) { eat(e, 4); break; } if (F.pow === 'giant') { smash(e); break; } if (F.inv > 0) continue; return hit(V3(...n)); }
+      if (d2 < rr * rr) { if (e.sz && F.stage > e.sz) { eat(e, 4); break; } if (F.pow === 'giant' || F.pow === 'ride') { smash(e); break; } if (F.inv > 0) continue; return hit(V3(...n)); }
       if (!e.nm && d2 < (rr + nm) * (rr + nm) && n[2] > -.2 && n[2] < .6 && F.inv <= 0) { e.nm = 1; nearMiss(p); } } } }
 function smash(e) { e.alive = false; if (e.o) W.g.remove(e.o); else for (const c of e.col) burstAt(V3(c.x, c.t ? F.p.y : c.y, c.z), 6, [[1, 1, 1]], 2); sfx.bonk(); shake = .35; burstAt(F.p, 20, [[1, .9, .5], [1, 1, 1]], 4); addScore(25, F.p, '💥 +' + 25 * F.mult); combo(1); }
 function hit(n, bite = false) { if (G.tut) { F.inv = 1; n.y = 0; F.tx = clamp(F.tx + Math.sign(n.x || 1) * 1.6, -LANE.x, LANE.x); sfx.bonk(); shake = .3; return; }
@@ -722,40 +763,42 @@ function tankEnd(z) { // end glass of the aquarium with a sign
   const arr = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: tex(128, 128, (x, w) => { x.font = '100px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('⬆️', 64, 70); }), transparent: true, depthWrite: false })); add(arr, 0, 6, z - 5.6);
   obj(arr, z, (dt, t) => { arr.position.y = 6 + Math.sin(t * 4) * .4; }); }
 function finishLevel() { const i = G.lv; const pct = W.pearlsN ? F.pearls / W.pearlsN : 1; const st = 1 + (pct >= .45 || F.stage >= 3 ? 1 : 0) + (F.hits === 0 ? 1 : 0); F.score += F.friends.length * 100;
-  S.stars[i] = Math.max(S.stars[i] || 0, st); const rec = F.score > (S.best[i] || 0); S.best[i] = Math.max(S.best[i] || 0, F.score); clearFriends(); endPower(); S.un = Math.max(S.un, Math.min(LV.length, i + 2)); S.pearls = (S.pearls || 0) + F.pearls; S.save();
+  S.stars[i] = Math.max(S.stars[i] || 0, st); if (!S.lets) S.lets = []; if (F.lets === 15) S.lets[i] = 1; const rec = F.score > (S.best[i] || 0); S.best[i] = Math.max(S.best[i] || 0, F.score); clearFriends(); endPower(); S.un = Math.max(S.un, Math.min(LV.length, i + 2)); S.pearls = (S.pearls || 0) + F.pearls; S.save();
   G.st = 'end'; fade(0, .5); sfx.win(); MUS.play('title', 1);
   const last = i === LV.length - 1; $('eT').textContent = last ? T('🏆 הגעתם הביתה! כל האוקיינוס עבר!', '🏆 You made it! The whole ocean is done!') : i === 0 ? T('🌊 בריחה מושלמת! נוני באוקיינוס!', '🌊 Great escape! Noni is in the ocean!') : T('🎉 השלב הושלם!', '🎉 Level complete!');
   $('eStars').innerHTML = [0, 1, 2].map(k => `<i class="${k < st ? 'on' : ''}" style="animation-delay:${.2 + k * .25}s">★</i>`).join('');
-  $('eP').innerHTML = `<b class="big">⭐ ${F.score}</b>${rec ? ' ' + T('🏆 שיא חדש!', '🏆 New record!') : ''}<br>✨ ${F.pearls} &nbsp; 😋 ${F.ate} &nbsp; 🐟 ${F.saved} &nbsp; 💪 ${F.stage}/4<br>${F.hits ? '💥 ' + F.hits : T('❤️ בלי מכות!', '❤️ No bumps!')}`;
+  $('eP').innerHTML = `<b class="big">⭐ ${F.score}</b>${rec ? ' ' + T('🏆 שיא חדש!', '🏆 New record!') : ''}<br>✨ ${F.pearls} &nbsp; 😋 ${F.ate} &nbsp; 🐟 ${F.saved} &nbsp; 💪 ${F.stage}/4<br>${F.hits ? '💥 ' + F.hits : T('❤️ בלי מכות!', '❤️ No bumps!')}<br>🫧 ${LETS().map((c, k) => F.lets >> k & 1 ? c : '·').join(' ')}${F.lets === 15 ? ' ✅' : ''}`;
   $('eNext').hidden = last; $('eNext').textContent = last ? '' : T('לשלב הבא ▶ ', 'Next ▶ ') + LV[i + 1].ic; if (last) { fade(0, .3); playCine(HOME, () => { G.st = 'end'; sheet('endSheet'); MUS.play('title', 1); }); } else sheet('endSheet'); }
-function fail() { endChase(false); clearFriends(); endPower(); G.st = 'fail'; sfx.lose(); MUS.stop(); showHUD(0); $('alert').hidden = true; arrowTo(null); setTimeout(() => sheet('failSheet'), 700); }
+function fail() { endChase(false); F.score += F.friends.length * 100; clearFriends(); endPower(); G.st = 'fail'; sfx.lose(); MUS.stop(); showHUD(0); $('alert').hidden = true; arrowTo(null); setTimeout(() => G.endless ? endlessOver() : sheet('failSheet'), 700); }
 
 /* ================= HUD / menus ================= */
 function sheet(id) { $('jumpBtn').hidden = true; for (const s of ['lvSheet', 'endSheet', 'failSheet', 'pauseSheet']) $(s).hidden = s !== id; }
-function showHUD(on) { $('hud').hidden = !on; $('turboBtn').hidden = !on; $('prog').hidden = !on; $('hud2').hidden = !on; if (!on) { $('chase').hidden = true; $('pow').hidden = true; } }
+function showHUD(on) { $('distP').hidden = !on || !G.endless; $('hud').hidden = !on; $('turboBtn').hidden = !on; $('prog').hidden = !on; $('hud2').hidden = !on; if (!on) { $('chase').hidden = true; $('pow').hidden = true; } }
 function updHUD() { $('hearts').textContent = G.tut ? '❤️❤️❤️' : '❤️'.repeat(Math.max(0, F.hp)) + '🤍'.repeat(Math.max(0, 3 - F.hp)); $('scoreC').textContent = F.score;
   const nx = [6, 16, 30], f0 = [0, 6, 16, 30][F.stage - 1], f1 = nx[F.stage - 1]; $('growL').textContent = F.stage; $('growFill').style.width = (F.stage >= 4 ? 100 : clamp((F.food - f0) / (f1 - f0), 0, 1) * 100) + '%';
   $('friendC').textContent = F.friends.length; $('friends').hidden = !F.friends.length; $('combo').hidden = F.mult < 2; $('combo').textContent = '×' + F.mult + ' 🔥'; }
 let fadeT = 0; function fade(to, s) { const el = $('fade'); el.style.transition = `opacity ${s}s`; el.style.opacity = to; }
-function showTitle() { G.st = 'title'; showHUD(0); sheet(null); $('title').hidden = false; $('tip').hidden = true; $('hand').hidden = true; buildWorld(Math.max(0, Math.min(S.un - 1, LV.length - 1))); decorate(20, -110); W.genD = 20; for (let k = 0; k < 6; k++) stream0();
+function showTitle() { G.endless = 0; G.st = 'title'; showHUD(0); sheet(null); $('title').hidden = false; $('tip').hidden = true; $('hand').hidden = true; buildWorld(Math.max(0, Math.min(S.un - 1, LV.length - 1))); decorate(20, -110); W.genD = 20; for (let k = 0; k < 6; k++) stream0();
   heroRig.visible = true; F.p.set(0, 4.2, 0); heroRig.position.copy(F.p); if (OUT) OUT.visible = false; W.g.visible = true; SNOW.uniforms.uA.value = .5; fade(0, .4); MUS.play('title', 1);
   $('tStars').textContent = S.stars.reduce((a, b) => a + (b || 0), 0); }
 function stream0() { const L = W.L; W.genD += PAT[pick(L.schools.length ? ['school', 'pearls'] : ['pearls'])](-W.genD) + 4; }
-function lvGrid() { $('lvGrid').innerHTML = LV.map((l, i) => { const lock = i >= S.un, st = S.stars[i] || 0; return `<button class="lv ${lock ? 'lock' : ''}" data-i="${i}" style="--c:${l.bg}"><span class="ic">${lock ? '🔒' : l.ic}</span><b>${i + 1}. ${LN(i)}</b><span class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span></button>`; }).join('');
-  for (const b of $('lvGrid').querySelectorAll('.lv')) b.onclick = () => { const i = +b.dataset.i; if (i >= S.un) { toast(T('🔒 סיימו את השלב הקודם קודם', '🔒 Finish the previous level first')); return; } go(i); }; }
-function go(i) { A.ac(); sheet(null); $('title').hidden = true; if (i === 0 && !S.story) { S.story = 1; S.save(); fade(1, .25); setTimeout(() => { fade(0, .4); playCine(INTRO, () => go(0)); }, 260); return; } fade(1, .25); setTimeout(() => { if (OUT) OUT.visible = false; SNOW.uniforms.uA.value = .5; G.jumped = G.spl = G.fin = G.wee = G.sw = 0; startLevel(i); fade(0, .5); }, 260); }
+function lvGrid() { $('lvGrid').innerHTML = LV.map((l, i) => { const lock = i >= S.un, st = S.stars[i] || 0; return `<button class="lv ${lock ? 'lock' : ''}" data-i="${i}" style="--c:${l.bg}"><span class="ic">${lock ? '🔒' : l.ic}</span><b>${i + 1}. ${LN(i)}</b><span class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}${S.lets && S.lets[i] ? ' 🫧' : ''}</span></button>`; }).join('');
+  const eo = endlessOpen(); $('lvGrid').insertAdjacentHTML('beforeend', `<button class="lv endless ${eo ? '' : 'lock'}" id="endlessBtn"><span class="ic">${eo ? '🌊' : '🔒'}</span><b>${T('האוקיינוס הפתוח – אינסופי', 'Open Ocean – endless')}</b><span class="st">${eo ? (S.eBest ? '🏆 ' + S.eBest + ' · ' + (S.eDist || 0) + T(' מ׳', 'm') : T('כמה רחוק תגיעו?', 'How far can you go?')) : T('רק למי שסיים את כל השלבים', 'Finish all levels to unlock')}</span></button>`);
+  $('endlessBtn').onclick = () => { if (!endlessOpen()) { toast(T('🔒 סיימו את כל 6 השלבים כדי לפתוח', '🔒 Finish all 6 levels to unlock')); return; } startEndless(); };
+  for (const b of $('lvGrid').querySelectorAll('.lv:not(.endless)')) b.onclick = () => { const i = +b.dataset.i; if (i >= S.un) { toast(T('🔒 סיימו את השלב הקודם קודם', '🔒 Finish the previous level first')); return; } go(i); }; }
+function go(i) { G.endless = 0; A.ac(); sheet(null); $('title').hidden = true; if (i === 0 && !S.story) { S.story = 1; S.save(); fade(1, .25); setTimeout(() => { fade(0, .4); playCine(INTRO, () => go(0)); }, 260); return; } fade(1, .25); setTimeout(() => { if (OUT) OUT.visible = false; SNOW.uniforms.uA.value = .5; G.jumped = G.spl = G.fin = G.wee = G.sw = 0; startLevel(i); fade(0, .5); }, 260); }
 
 /* ================= main update ================= */
-function camFollow(dt, k = 4) { const p = F.p, ch = G.chase ? 1 : 0, gs = (F.sc - 1) * 2 + (F.pow === 'giant' ? 1.6 : 0); G.camC = lerp(G.camC || 0, ch, dt * 1.5); const cc = G.camC; camPos.lerp(P3.set(p.x * .6 + 1.7 * (1 - cc), p.y * .55 + 3.0 + cc * 3.4 + gs * .4, p.z + 4.7 + cc * 6.5 + gs), 1 - Math.exp(-dt * k)); camLook.lerp(P3.set(p.x * .8 + .2, p.y * .75 + 1.0, p.z - 9), 1 - Math.exp(-dt * k * 1.4));
+function camFollow(dt, k = 4) { const p = F.p, ch = G.chase ? 1 : 0, gs = (F.sc - 1) * 2 + (F.pow === 'giant' ? 1.6 : F.pow === 'ride' ? 1.3 : 0); G.camC = lerp(G.camC || 0, ch, dt * 1.5); const cc = G.camC; camPos.lerp(P3.set(p.x * .6 + 1.7 * (1 - cc), p.y * .55 + 3.0 + cc * 3.4 + gs * .4, p.z + 4.7 + cc * 6.5 + gs), 1 - Math.exp(-dt * k)); camLook.lerp(P3.set(p.x * .8 + .2, p.y * .75 + 1.0, p.z - 9), 1 - Math.exp(-dt * k * 1.4));
   camera.position.copy(camPos); if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .3; camera.position.y += rnd(-1, 1) * shake * .3; } camera.lookAt(camLook); }
 function update(dt, t) { G.t += dt;
   // speed
   const base = G.speed * (1 + Math.min(.25, G.d / 3000)); F.boost = Math.max(0, F.boost - dt); F.energy = Math.min(1, F.energy + dt / 7);
-  const spd = base * G.sm * (F.boost > 0 ? 1.9 : 1) * (F.pow === 'giant' ? 1.15 : 1); G.d += spd * dt; F.p.z = -G.d;
+  const spd = base * G.sm * (F.boost > 0 ? 1.9 : 1) * (F.pow === 'giant' ? 1.15 : F.pow === 'ride' ? 1.55 : 1); G.d += spd * dt; F.p.z = -G.d;
   if (F.pow) { F.powT -= dt; $('powFill').style.width = (clamp(F.powT / POW[F.pow].t, 0, 1) * 100) + '%'; if (F.powT <= 0) endPower(); }
   if (F.comboT > 0) { F.comboT -= dt; if (F.comboT <= 0 && F.mult > 1) { F.combo = 0; F.mult = 1; updHUD(); } }
   F.sc = lerp(F.sc, 1 + (F.stage - 1) * .28, dt * 3); F.mouth = Math.max(0, F.mouth - dt); F.whirl = Math.max(0, F.whirl - dt);
-  if (F.pow === 'magnet') for (const q of W.pearls) { if (q.got || Math.abs(q.z - F.p.z) > 8) continue; const dx = F.p.x - q.x, dy = F.p.y - q.y, dz = F.p.z - q.z; if (dx * dx + dy * dy + dz * dz < 36) { q.x += dx * dt * 5; q.y += dy * dt * 5; q.z += dz * dt * 5; W.P.pearl.m.setMatrixAt(q.i, mtx(q.x, q.y, q.z, 1)); W.P.pearl.m.instanceMatrix.needsUpdate = true; } }
+  if (F.pow === 'magnet' || F.pow === 'ride') for (const q of W.pearls) { if (q.got || Math.abs(q.z - F.p.z) > 8) continue; const dx = F.p.x - q.x, dy = F.p.y - q.y, dz = F.p.z - q.z; if (dx * dx + dy * dy + dz * dz < 36) { q.x += dx * dt * 5; q.y += dy * dt * 5; q.z += dz * dt * 5; W.P.pearl.m.setMatrixAt(q.i, mtx(q.x, q.y, q.z, 1)); W.P.pearl.m.instanceMatrix.needsUpdate = true; } }
   // steering
   if (keys.ArrowLeft || keys.KeyA) F.tx -= dt * 7; if (keys.ArrowRight || keys.KeyD) F.tx += dt * 7; if (keys.ArrowUp || keys.KeyW) F.ty += dt * 6; if (keys.ArrowDown || keys.KeyS) F.ty -= dt * 6;
   F.tx = clamp(F.tx, -LANE.x, LANE.x); F.ty = clamp(F.ty, LANE.y0, LANE.y1);
@@ -764,7 +807,7 @@ function update(dt, t) { G.t += dt;
   const ax = (F.tx - F.p.x) * 26 - F.v.x * 9, ay = (F.ty - F.p.y) * 26 - F.v.y * 9; F.v.x += ax * dt; F.v.y += ay * dt; F.p.x += F.v.x * dt; F.p.y += F.v.y * dt;
   F.inv = Math.max(0, F.inv - dt); shake = Math.max(0, shake - dt * 1.6); F.spin = Math.max(0, F.spin - dt * 1.4);
   heroRig.position.copy(F.p); heroRig.rotation.set(F.v.y * .07, -F.v.x * .08, -F.v.x * .1 + F.spin * Math.PI * 2 * 0); F.o.rotation.z = F.spin * TAU * 2;
-  heroRig.visible = F.inv <= 0 || Math.floor(t * 14) % 2 === 0 || F.hidden || F.pow === 'giant';
+  heroRig.visible = F.inv <= 0 || Math.floor(t * 14) % 2 === 0 || F.hidden || F.pow === 'giant' || F.pow === 'ride'; if (F.pow === 'ride' && Math.random() < dt * 30) FXA.emit(V3(F.p.x + rnd(-.3, .3), F.p.y - .5, F.p.z + 1.2), V3(rnd(-.5, .5), rnd(.5, 1.5), 3), [1.6, 2.2, 2.6], rnd(.1, .22), .9, -.3, .95);
   const tsc = F.sc * (F.pow === 'giant' ? 1.7 : 1) * (1 + F.mouth * .6); heroRig.scale.setScalar(lerp(heroRig.scale.x, tsc, dt * 8)); if (F.whirl > 0) F.o.rotation.z += dt * 9;
   for (const m of heroMats) { m.userData.freq.value = F.boost > 0 ? 16 : F.hidden ? 3 : 8 + Math.abs(F.v.x) * .6; m.userData.amp.value = F.boost > 0 ? .28 : .2; }
   if (F.boost > 0 && Math.random() < dt * 40) FXB.emit(V3(F.p.x + rnd(-.2, .2), F.p.y, F.p.z + .7), V3(rnd(-.4, .4), rnd(0, .6), rnd(1, 3)), [1, 1, 1], rnd(.08, .16), .8, -1, .95);
@@ -774,7 +817,8 @@ function update(dt, t) { G.t += dt;
   collect(); collide(); updTut(dt); updFriends(dt, t); updBadges(dt, t); updChase(dt, t, base, spd);
   const L = W.L; if (!G.tut && !G.chase && !G.chaseDone && L.k !== 'tank' && G.d > levelLen() - L.sp * 15) { G.chaseDone = 1; startChase(); }
   if (!G.endSpawned && W.genD >= levelLen() - 12 && !G.tut) { G.endSpawned = 1; if (L.k === 'tank') tankEnd(-levelLen()); else gateAt(-levelLen()); }
-  if (!G.tut && G.d >= levelLen()) { G.endSpawned = 0; endChase(true); beginOutro(); }
+  if (!G.tut && G.d >= levelLen()) { G.endSpawned = 0; endChase(true); if (G.endless) nextSeg(); else beginOutro(); }
+  if (G.endless && (G.dT = (G.dT || 0) + dt) > .25) { G.dT = 0; $('distP').textContent = '📏 ' + Math.round(G.eTot + G.d) + T(' מ׳', 'm'); }
   if (G.ev) G.endSpawned = G.endSpawned || 0;
   if (L.k === 'tank' && G.d > levelLen() - 12) F.ty = Math.min(LANE.y1, F.ty + dt * 4);
   // progress bar
@@ -804,7 +848,7 @@ async function boot() {
   $('homeT').innerHTML = ICO.home('#ffffff'); soundButton('sndBtn', S, A, '#ffffff'); qualityButton('qBtn', S); hubButtons(['homeT'], A);
   $('playBtn').textContent = T('▶ שחקו', '▶ Play'); $('lvBtn').textContent = T('🗺️ שלבים', '🗺️ Levels'); $('tSub').textContent = T('הבריחה הגדולה מהאקווריום', 'The great aquarium escape');
   $('playBtn').onclick = () => go(Math.min(S.un - 1, LV.length - 1)); $('lvBtn').onclick = () => { lvGrid(); sheet('lvSheet'); }; $('lvClose').onclick = () => sheet(null); $('lvT').textContent = T('🗺️ בחרו מקום באוקיינוס', '🗺️ Pick a place in the ocean'); $('lvClose').textContent = T('סגור', 'Close');
-  $('eMenu').textContent = T('תפריט', 'Menu'); $('eAgain').textContent = T('שוב ↻', 'Again ↻'); $('eMenu').onclick = () => { sheet(null); showTitle(); }; $('eAgain').onclick = () => go(G.lv); $('eNext').onclick = () => go(G.lv + 1);
+  $('eMenu').textContent = T('תפריט', 'Menu'); $('eAgain').textContent = T('שוב ↻', 'Again ↻'); $('eMenu').onclick = () => { sheet(null); showTitle(); }; $('eAgain').onclick = () => G.endless ? startEndless() : go(G.lv); $('eNext').onclick = () => go(G.lv + 1);
   $('fT').textContent = T('😵 אוי! נוני צריך לנוח', '😵 Oops! Noni needs a rest'); $('fP').textContent = T('נסו שוב – אתם יכולים!', 'Try again – you can do it!'); $('fMenu').textContent = T('תפריט', 'Menu'); $('fAgain').textContent = T('נסו שוב ↻', 'Try again ↻'); $('fMenu').onclick = () => { sheet(null); showTitle(); }; $('fAgain').onclick = () => go(G.lv);
   $('pauseBtn').onclick = () => { if (G.st !== 'play') return; G.st = 'pause'; MUS.muffle(true); sheet('pauseSheet'); }; $('pT').textContent = T('⏸ הפסקה', '⏸ Paused'); $('pGo').textContent = T('המשך ▶', 'Resume ▶'); $('pMenu').textContent = T('תפריט', 'Menu');
   $('pGo').onclick = () => { sheet(null); G.st = 'play'; MUS.muffle(false); }; $('pMenu').onclick = () => { sheet(null); showTitle(); };
@@ -816,5 +860,5 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.st === 'play') $('pauseBtn').onclick(); });
   showTitle(); requestAnimationFrame(loop);
 }
-window.__pip = { sim(sec) { for (let i = 0; i < sec * 30; i++) { U.uT.value += 1 / 30; if (G.st === 'play') update(1 / 30, U.uT.value); else if (G.st === 'cine') updCine(1 / 30, U.uT.value); else if (G.st === 'outro') { outro(1 / 30, U.uT.value); outAmbient(1 / 30, U.uT.value); } FXB.update(1 / 30); FXA.update(1 / 30); } return { st: G.st, d: +G.d.toFixed(1), hp: F.hp, pearls: F.pearls, tut: TUT.step, ev: G.ev && G.ev.st }; }, G, F, W, S, camera, THREE, scene, renderer, E, finishLevel, playCine, INTRO, HOME, nextShot, CINE, PAT, startChase, givePower, eat, startLevel, go, startEvent, tutStep, TUT, get st() { return G.st; } };
+window.__pip = { sim(sec) { for (let i = 0; i < sec * 30; i++) { U.uT.value += 1 / 30; if (G.st === 'play') update(1 / 30, U.uT.value); else if (G.st === 'cine') updCine(1 / 30, U.uT.value); else if (G.st === 'outro') { outro(1 / 30, U.uT.value); outAmbient(1 / 30, U.uT.value); } FXB.update(1 / 30); FXA.update(1 / 30); } return { st: G.st, d: +G.d.toFixed(1), hp: F.hp, pearls: F.pearls, tut: TUT.step, ev: G.ev && G.ev.st }; }, G, F, W, S, camera, THREE, scene, renderer, E, finishLevel, startEndless, givePower, letterP, lvGrid, fail, playCine, INTRO, HOME, nextShot, CINE, PAT, startChase, givePower, eat, startLevel, go, startEvent, tutStep, TUT, get st() { return G.st; } };
 boot();
